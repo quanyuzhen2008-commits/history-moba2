@@ -102,404 +102,69 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-
-window.__frontlineModuleStarted=true;window.__frontlineSetProgress?.(10,'游戏脚本已启动，正在创建核心战场…');
-const backgroundJobs=[];let backgroundJobTimer=null,backgroundTasksTotal=0,backgroundTasksDone=0,pendingAsyncAssets=0,asyncLoadsStarted=0,asyncLoadsFinished=0,backgroundStarted=false,backgroundFinishNotified=false,recentFrameMs=16.7;
-function queueBackgroundJob(job,delay=75){backgroundJobs.push({job,delay});backgroundTasksTotal++;}
-function beginAsyncAsset(){pendingAsyncAssets++;asyncLoadsStarted++;updateBackgroundProgress();}
-function endAsyncAsset(){pendingAsyncAssets=Math.max(0,pendingAsyncAssets-1);asyncLoadsFinished++;updateBackgroundProgress();}
-function updateBackgroundProgress(){if(!backgroundStarted)return;const q=backgroundTasksTotal?backgroundTasksDone/backgroundTasksTotal:1,t=terrainReady?1:(terrainTotal?terrainCursor/terrainTotal:0),a=asyncLoadsStarted?Math.min(1,asyncLoadsFinished/asyncLoadsStarted):0;const p=40+55*(q*.45+t*.30+a*.25);window.__frontlineSetProgress?.(Math.min(99,p),pendingAsyncAssets>0?'正在加载战场模型与贴图…（剩余 '+pendingAsyncAssets+' 项）':'正在部署战场细节… '+backgroundTasksDone+'/'+backgroundTasksTotal);if(!backgroundFinishNotified&&backgroundJobs.length===0&&pendingAsyncAssets===0&&terrainReady){backgroundFinishNotified=true;window.__frontlineSetProgress?.(100,'完整战场加载完成');window.__frontlineAllAssetsReady?.();}}
-function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>requestAnimationFrame(buildTerrainChunk),450);const run=()=>{if(!backgroundJobs.length){backgroundJobTimer=null;updateBackgroundProgress();return;}if(document.visibilityState!=='visible'||recentFrameMs>18){backgroundJobTimer=setTimeout(run,300);return;}const item=backgroundJobs.shift();try{item.job()}catch(err){console.warn('Background scene task failed:',err)}backgroundTasksDone++;updateBackgroundProgress();backgroundJobTimer=setTimeout(run,Math.max(item.delay,260))};backgroundJobTimer=setTimeout(run,520);}
+window.__frontlineModuleStarted=true;
+const set=(p,m)=>window.__frontlineSetProgress?.(p,m);
+set(10,'最简战场脚本启动…');
 const root=document.querySelector('#game');
-const assetLoader=new GLTFLoader();
-const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb',ifv:'./models/tracked-ifv.glb'};
-const assetStatus={infantry:false,tank:false};
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',precision:'mediump'});}catch(e){window.__frontlineShowError?.('WebGL 初始化失败：'+(e?.message||e));throw e;}
-renderer.setPixelRatio(Math.min(devicePixelRatio,.95));renderer.setSize(innerWidth,innerHeight);window.__frontlineSetProgress?.(27,'图形引擎就绪，正在部署核心单位…');renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
-scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
-const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-90,135,75);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;sun.shadow.camera.near=1;sun.shadow.camera.far=420;sun.shadow.bias=-0.00045;sun.shadow.normalBias=0.065;sun.shadow.radius=4;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=false;scene.add(sun);
-const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-const pbrLoader=new THREE.TextureLoader(),pbrSets={},pbrTargets={};
-function applyPbr(name,maps,material,rx,ry){
- const local={};for(const [key,source] of Object.entries(maps)){const tex=source.clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;local[key]=tex}
- material.color.set(0xffffff);material.map=local.map;material.normalMap=local.normal;material.roughnessMap=local.rough;material.normalScale.set(.72,.72);material.needsUpdate=true;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x879087);
+scene.fog=new THREE.Fog(0x879087,90,240);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,500);
+camera.position.set(0,17,24);
+let renderer;
+try {
+ renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power',precision:'lowp',stencil:false,depth:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,.55));
+ renderer.setSize(innerWidth,innerHeight,false);
+ renderer.shadowMap.enabled=false;
+ root.appendChild(renderer.domElement);
+} catch(e) {
+ window.__frontlineShowError?.('最低画质图形初始化失败：'+(e?.message||e));
+ throw e;
 }
-function bindPbr(name,material,rx,ry){(pbrTargets[name]??=[]).push({material,rx,ry});if(pbrSets[name])applyPbr(name,pbrSets[name],material,rx,ry)}
-function loadPbr(name,base){const files={map:`./textures/${base}_diff_2k.jpg`,normal:`./textures/${base}_nor_dx_2k.jpg`,rough:`./textures/${base}_rough_2k.jpg`},maps={};for(const [key,url] of Object.entries(files)){beginAsyncAsset();pbrLoader.load(url,tex=>{if(key==='map')tex.colorSpace=THREE.SRGBColorSpace;maps[key]=tex;if(Object.keys(maps).length===3){pbrSets[name]=maps;for(const t of pbrTargets[name]||[])applyPbr(name,maps,t.material,t.rx,t.ry)}endAsyncAsset()},undefined,err=>{console.warn('PBR texture unavailable:',url,err);endAsyncAsset()})}}
-const pbrJobs=[['dirt','dirt'],['asphalt','asphalt_01'],['concrete','concrete'],['rubble','rocks_ground_08'],['gravel','gravel'],['grassPath','grass_path_3'],['wood','rough_wood']];
-const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4),wood:mat(0x55412d)};
-bindPbr('dirt',mats.ground,14,14);bindPbr('asphalt',mats.road,1,36);bindPbr('gravel',mats.ru,5,5);bindPbr('grassPath',mats.mud,9,9);bindPbr('wood',mats.wood,2,2);
-function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-// Deep soil slab plus a real displaced terrain skin. The slab is 4m thick;
- // its top sits below the lowest excavated terrain so craters/trenches are never filled in.
-const ground=box(scene,720,5.2,720,mats.ground,0,-5.1,0);
-ground.castShadow=false;ground.receiveShadow=false;
-const dirtCanvas=document.createElement('canvas');dirtCanvas.width=256;dirtCanvas.height=256;const cx=dirtCanvas.getContext('2d');cx.fillStyle='#69715c';cx.fillRect(0,0,256,256);
-const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(5,5);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
-queueBackgroundJob(()=>{for(let i=0;i<900;i++){const v=['#5e6754','#7b795e','#4f5c4c','#89836a','#5c5545'][Math.floor(Math.random()*5)];cx.fillStyle=v;cx.globalAlpha=.07+Math.random()*.18;cx.beginPath();cx.ellipse(Math.random()*256,Math.random()*256,2+Math.random()*8,2+Math.random()*6,Math.random()*3,0,Math.PI*2);cx.fill()}cx.globalAlpha=1;tex.needsUpdate=true},55);
-const craterCenters=[];
-for(let i=0;i<115;i++){let x,z;if(i<1){x=0;z=0}else{x=(Math.random()-.5)*670;z=(Math.random()-.5)*670}if(Math.abs(z)<18&&Math.abs(x)<120){i--;continue}craterCenters.push({x,z,r:5.2+Math.random()*5.4,depth:1.25+Math.random()*.85})}
-const trenchRoutes=[
-[[-260,-70],[-245,-70],[-245,-52],[-210,-52],[-210,-34],[-178,-34],[-178,-12],[-145,-12],[-145,8],[-110,8],[-110,28],[-72,28],[-72,48],[-36,48],[-36,68],[4,68],[4,88],[42,88],[42,108],[78,108],[78,126],[116,126]],
-[[150,-180],[150,-160],[176,-160],[176,-140],[205,-140],[205,-118],[236,-118],[236,-96],[265,-96],[265,-74],[292,-74]],
-[[-300,150],[-280,150],[-280,170],[-250,170],[-250,190],[-220,190],[-220,210],[-190,210],[-190,230]]
-];
-// Spatial buckets keep high-resolution terrain generation responsive on Android.
-const TERRAIN_CELL=24, craterBuckets=new Map(), trenchBuckets=new Map();
-const bucketKey=(x,z)=>Math.floor(x/TERRAIN_CELL)+','+Math.floor(z/TERRAIN_CELL);
-function addBucket(map,x,z,item){const k=bucketKey(x,z);if(!map.has(k))map.set(k,[]);map.get(k).push(item)}
-for(const c of craterCenters)addBucket(craterBuckets,c.x,c.z,c);
-for(const route of trenchRoutes)for(let i=0;i<route.length-1;i++){
- const a=route[i],b=route[i+1],dx=b[0]-a[0],dz=b[1]-a[1],seg={a,dx,dz,l2:dx*dx+dz*dz};
- const minX=Math.floor((Math.min(a[0],b[0])-7)/TERRAIN_CELL),maxX=Math.floor((Math.max(a[0],b[0])+7)/TERRAIN_CELL);
- const minZ=Math.floor((Math.min(a[1],b[1])-7)/TERRAIN_CELL),maxZ=Math.floor((Math.max(a[1],b[1])+7)/TERRAIN_CELL);
- for(let ix=minX;ix<=maxX;ix++)for(let iz=minZ;iz<=maxZ;iz++){const k=ix+','+iz;if(!trenchBuckets.has(k))trenchBuckets.set(k,[]);trenchBuckets.get(k).push(seg)}
+set(27,'最低画质图形引擎已启动，正在建立可操作战场…');
+const hemi=new THREE.HemisphereLight(0xffffff,0x59604f,1.35);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,1.0);sun.position.set(-8,15,9);scene.add(sun);
+const groundMat=new THREE.MeshLambertMaterial({color:0x68745d});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),groundMat);
+ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
+const grid=new THREE.GridHelper(220,22,0x737d65,0x77816d);grid.position.y=-.04;scene.add(grid);
+const soldier=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.85,2,5),new THREE.MeshLambertMaterial({color:0x555f48}));
+body.position.y=.85;soldier.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.25,7,5),new THREE.MeshLambertMaterial({color:0xb69d7d}));
+head.position.y=1.55;soldier.add(head);
+const pack=new THREE.Mesh(new THREE.BoxGeometry(.48,.58,.25),new THREE.MeshLambertMaterial({color:0x343c32}));
+pack.position.set(0,1.0,-.35);soldier.add(pack);
+const rifle=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,1.05),new THREE.MeshLambertMaterial({color:0x242622}));
+rifle.position.set(.35,1.0,.12);soldier.add(rifle);
+scene.add(soldier);
+const marker=new THREE.Mesh(new THREE.RingGeometry(.65,.82,20),new THREE.MeshBasicMaterial({color:0xe1d09a,side:THREE.DoubleSide}));
+marker.rotation.x=-Math.PI/2;marker.position.y=.02;scene.add(marker);
+const enemies=[];
+function makeEnemy(x,z){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CapsuleGeometry(.4,.8,2,5),new THREE.MeshLambertMaterial({color:0x67504a}));b.position.y=.8;g.add(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.23,7,5),new THREE.MeshLambertMaterial({color:0xb69d7d}));h.position.y=1.48;g.add(h);g.position.set(x,0,z);scene.add(g);enemies.push(g);}
+const target=new THREE.Vector3(0,0,0),ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
+let dragging=false,lastX=0,lastY=0,yaw=0,distance=25;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;camera.position.y=Math.max(8,Math.min(35,camera.position.y+dy*.045));});
+renderer.domElement.addEventListener('pointerup',e=>{dragging=false;pointer.x=e.clientX/innerWidth*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(pointer,camera);const hit=ray.intersectObject(ground);if(hit.length){target.copy(hit[0].point);}});
+let joyX=0,joyY=0;const stick=document.querySelector('#moveStick');if(stick){stick.style.display='block';stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);joyX=0;joyY=0});stick.addEventListener('pointermove',e=>{if(e.buttons){const r=stick.getBoundingClientRect();joyX=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width*.42)));joyY=Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height/2))/(r.height*.42)));stick.style.setProperty('--stick-x',(joyX*38)+'px');stick.style.setProperty('--stick-y',(joyY*38)+'px')}});stick.addEventListener('pointerup',()=>{joyX=0;joyY=0;stick.style.setProperty('--stick-x','0px');stick.style.setProperty('--stick-y','0px')});}
+let last=performance.now(),frames=0,terrainStep=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
+ const move=new THREE.Vector3(joyX,0,joyY);if(move.lengthSq()>.01){move.normalize().multiplyScalar(dt*4);soldier.position.x+=move.x;soldier.position.z+=move.z;target.copy(soldier.position);}
+ else {const d=soldier.position.distanceTo(target);if(d>.25){const step=Math.min(d,dt*2.8);soldier.position.lerp(target,step/d);}}
+ const desired=new THREE.Vector3(soldier.position.x+Math.sin(yaw)*distance, Math.max(8,camera.position.y), soldier.position.z+Math.cos(yaw)*distance);
+ camera.position.lerp(desired,.08);camera.lookAt(soldier.position.x,0,soldier.position.z);
+ marker.position.x=soldier.position.x;marker.position.z=soldier.position.z;
+ renderer.render(scene,camera);
+ if(frames===0){set(40,'已进入最低画质战场；地图细节正在后台生成…');window.__frontlineBootComplete?.();}
+ frames++;
 }
-function terrainHeight(x,z){
- let h=0;const ix=Math.floor(x/TERRAIN_CELL),iz=Math.floor(z/TERRAIN_CELL);
- for(let bx=ix-1;bx<=ix+1;bx++)for(let bz=iz-1;bz<=iz+1;bz++){
-  const cs=craterBuckets.get(bx+','+bz);if(cs)for(const c of cs){const d=Math.hypot(x-c.x,z-c.z);if(d<c.r){const t=d/c.r;h=Math.min(h,-c.depth*Math.pow(1-t*t,1.35))}else if(d<c.r*1.28){const t=(d-c.r)/(.28*c.r);h=Math.max(h,.18*Math.sin(Math.PI*t))}}
- }
- const segs=trenchBuckets.get(ix+','+iz)||[];
- for(const seg of segs){const {a,dx,dz,l2}=seg,t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1),d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
- return h;
-}
-const terrainGeo=new THREE.PlaneGeometry(720,720,320,320);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
-const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
-let terrainReady=false,terrainCursor=0;
-const terrainTotal=tp.count,terrainChunk=1024;
-function buildTerrainChunk(){
- try{
-  const end=Math.min(terrainCursor+terrainChunk,terrainTotal);
-  for(let i=terrainCursor;i<end;i++){const j=i*3,x=terrainPos[j],z=terrainPos[j+2];terrainPos[j+1]=terrainHeight(x,z)}
-  terrainCursor=end;
-  tp.needsUpdate=true;
-  if(terrainCursor<terrainTotal){updateBackgroundProgress();requestAnimationFrame(buildTerrainChunk);return}
-  terrainGeo.computeVertexNormals();terrainReady=true;updateBackgroundProgress();
- }catch(err){console.error('Terrain generation failed; continuing with fallback ground:',err);terrainReady=true;tp.needsUpdate=true;try{terrainGeo.computeVertexNormals()}catch(_){}updateBackgroundProgress();}
-}
-const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
-// No repeated transverse road bars: keep the road surface clean and avoid a grid-like appearance.
-const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);bindPbr('concrete',brickMat,2,2);bindPbr('rubble',brokenMat,2,2);bindPbr('concrete',roofMat,2,2);const buildingMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});bindPbr('concrete',buildingMaterial,1.25,1.25);
-function mergedBoxMesh(parts){const positions=[],normals=[],uvs=[],colors=[],indices=[];let offset=0;for(const p of parts){const [w,h,d,x,y,z,rot,color]=p;const geo=new THREE.BoxGeometry(w,h,d);const m=new THREE.Matrix4().makeRotationY(rot||0);m.setPosition(x,y,z);geo.applyMatrix4(m);const pa=geo.getAttribute('position'),na=geo.getAttribute('normal'),uv=geo.getAttribute('uv'),idx=geo.index;const c=new THREE.Color(color||0x75604e);for(let i=0;i<pa.count;i++){positions.push(pa.getX(i),pa.getY(i),pa.getZ(i));normals.push(na.getX(i),na.getY(i),na.getZ(i));uvs.push(uv.getX(i),uv.getY(i));colors.push(c.r,c.g,c.b)}for(let i=0;i<idx.count;i++)indices.push(idx.getX(i)+offset);offset+=pa.count;geo.dispose()}const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));out.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));out.setIndex(indices);return out}
-function villageHouse(x,z,w=12,depth=9,floors=2,damage=.45,rot=0){
- const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
- const parts=[],fh=3.1,total=floors*fh,brick=[0x75604e,0x6d6252,0x827767,0x65584b][Math.floor(Math.random()*4)],trim=0x49443b,glass=0x202c2b,broken=0x37332d;
- // Ground floor is an open arcade: columns and lintels, not solid east/west walls.
- parts.push([.48,fh,.48,-w/2+.35,fh/2,-depth/2+.35,0,brick],[.48,fh,.48,w/2-.35,fh/2,-depth/2+.35,0,brick],
- [.48,fh,.48,-w/2+.35,fh/2,depth/2-.35,0,brick],[.48,fh,.48,w/2-.35,fh/2,depth/2-.35,0,brick],
- [w,.34,.48,0,fh-.17,-depth/2+.35,0,brick],[w,.34,.48,0,fh-.17,depth/2-.35,0,brick],
- [w-.7,.18,depth-.7,0,.08,0,0,trim]);
- // Upper floors have solid side walls and window bays.
- for(let f=1;f<floors;f++){const y=f*fh+fh/2;
-  parts.push([w*.42,fh,.38,-w*.29,y,depth/2,0,brick],[w*.42,fh,.38,w*.29,y,depth/2,0,brick],
-  [.38,fh,depth,-w/2,y,0,0,brick],[.38,fh,depth,w/2,y,0,0,brick],
-  [w-.5,.2,depth-.5,0,f*fh,0,0,trim]);
-  for(let c=-1;c<=1;c++){parts.push([1.2,1.45,.14,c*w*.27,y+.15,depth/2+.22,0,glass],[1.2,1.45,.14,c*w*.27,y+.15,-depth/2-.22,0,glass])}
- }
- // A visible, walkable stair flight along the interior side wall.
- const stairMat=0x66513c;for(let n=0;n<10;n++){const rise=(n+1)*fh/10,run=(n+.5)*(depth-1)/10;
-  parts.push([1.35,.16,1.0,-w*.27,rise/2, -depth/2+run,0,stairMat]);
- }
- parts.push([w,.28,depth,0,total+.12,0,0,trim]);
- if(damage>.25){parts.push([w*.42,.18,depth*.5,-w*.2,total+.28,-depth*.16,.18,broken],[.55,total*.8,.55,w*.36,total*.35,depth*.34,0,broken]);for(let i=0;i<Math.floor(5+damage*7);i++)parts.push([.35+Math.random()*.9,.18+Math.random()*.35,.35+Math.random()*.8,(Math.random()-.5)*w*1.4,.12,(Math.random()-.5)*depth*1.5,Math.random()*2,i%2?brick:broken])}
- const mesh=new THREE.Mesh(mergedBoxMesh(parts),buildingMaterial);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
- // Separate contrasting façade bands and broken roof sections make buildings less repetitive.
- const facade=mat(brick),roof=mat(0x46423b);box(g,w,.16,depth,roof,0,total+.28,0);
- for(let side of [-1,1]){box(g,.12,.22,depth,facade,side*(w/2-.12),fh+.16,0)}
- return g;
-}
-function building(x,z,w=12,d=9,damage=.2){return villageHouse(x,z,w,d,2,damage)}
-// Dense town blocks stream in after the first playable frame, one building per task.
-for(let i=0;i<17;i++){const x=-300+i*37,floors=2+(i%3);queueBackgroundJob(()=>villageHouse(x,22+(i%2)*3,12+(i%3)*2,10,floors,.18+(i%4)*.16,0),65);queueBackgroundJob(()=>villageHouse(x,-23-(i%2)*3,13+(i%2)*2,11,2+(i%2),.22+(i%3)*.18,0),65)}
-// Secondary farm lanes stream in gradually.
-for(let i=0;i<8;i++){const z=-280+i*78;queueBackgroundJob(()=>villageHouse(-28,z,13,10,2+(i%2),.35,.08),65);queueBackgroundJob(()=>villageHouse(31,z+14,15,11,3,.55,-.06),65)}
-// Ruined structures with open doorways and blast-broken upper floors
-for(const args of [[-86,-64,18,13,3,.82,.08],[96,72,17,12,4,.76,-.1],[188,-118,20,14,3,.9,.05],[-206,145,16,12,2,.68,.12],[252,166,19,14,4,.8,-.08]])queueBackgroundJob(()=>villageHouse(...args),220);
-// Detailed CC0 battlefield set dressing. Models are loaded asynchronously so the playable scene is not blocked.
-const battlefieldAssets=[
- ['ruined-apartment-shell',[-232,0,92],23,.18],['military-guard-tower',[278,0,-220],14,-.4],
- ['timber-sandbag-bunker',[-70,0,56],7,.6],['sandbag-firing-position',[42,0,92],4,-.2],
- ['rubble-heap-large',[106,0,76],13,.9],['burnt-truck-cab',[-164,0,-42],7,1.1],
- ['wrecked-bus',[205,0,12],13,-.7],['wrecked-pickup',[-250,0,-188],6,.3],
- ['military-utility-vehicle',[82,0,-152],6,2.1],['tyre-and-pallet-barricade',[156,0,132],5,-.9]
-];
-function addBattlefieldAsset(name,pos,targetSize,rotation){
- beginAsyncAsset();
- assetLoader.load('./models/'+name+'.glb',gltf=>{
-  const model=gltf.scene;model.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-  const maxDim=Math.max(size.x,size.y,size.z)||1,scale=targetSize/maxDim;model.scale.setScalar(scale);
-  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-  model.rotation.y=rotation;model.position.x+=pos[0];model.position.z+=pos[2];
-  model.position.y+=terrainHeight(pos[0],pos[2]);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const arr=Array.isArray(o.material)?o.material:[o.material];o.material=arr.map(m=>{const n=m.clone();if(n.map){n.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());n.map.generateMipmaps=true}return n})}}});
-  scene.add(model);endAsyncAsset();
- },undefined,err=>{console.warn('Battlefield asset unavailable:',name,err);endAsyncAsset()});
-}
-battlefieldAssets.forEach(([name,pos,size,rot])=>queueBackgroundJob(()=>addBattlefieldAsset(name,pos,size,rot),90));
-
-// Bare, snapped and scorched trees: no green foliage. Instancing keeps the wide map affordable.
-function buildBurntTrees(){const burntMat=mat(0x282a25),branchMat=mat(0x34332d);
-const trunkGeo=new THREE.CylinderGeometry(.12,.28,1,6),branchGeo=new THREE.CylinderGeometry(.035,.085,1,5);
-const trunkInst=new THREE.InstancedMesh(trunkGeo,burntMat,145),branchInst=new THREE.InstancedMesh(branchGeo,branchMat,145*3),dummy=new THREE.Object3D();let branchN=0;
-for(let i=0;i<145;i++){const x=(Math.random()-.5)*680,z=(Math.random()-.5)*680;if(Math.abs(z)<28||Math.abs(x)<20){i--;continue}
- const h=2.4+Math.random()*3.4;dummy.position.set(x,h/2,z);dummy.scale.set(1,h,1);dummy.rotation.set(0,Math.random()*Math.PI,0);dummy.updateMatrix();trunkInst.setMatrixAt(i,dummy.matrix);
- for(let b=0;b<3;b++){const a=Math.random()*Math.PI*2,len=.9+Math.random()*1.5;dummy.position.set(x+Math.cos(a)*len*.35,h*(.45+Math.random()*.4),z+Math.sin(a)*len*.35);dummy.scale.set(1,len,1);dummy.rotation.set(Math.cos(a)*.9,0,Math.sin(a)*.9);dummy.updateMatrix();branchInst.setMatrixAt(branchN++,dummy.matrix)}
-}
-trunkInst.count=145;branchInst.count=branchN;scene.add(trunkInst,branchInst);}
-queueBackgroundJob(buildBurntTrees,260);
-// Excavated craters are carved into the terrain heightfield above, not painted discs.
- // Add broken-earth fragments around selected crater lips to make the excavation readable.
-function buildCraterDebris(){const craterDebrisGeo=new THREE.DodecahedronGeometry(.22,0),craterDebrisMat=mat(0x514637);
-const craterDebris=new THREE.InstancedMesh(craterDebrisGeo,craterDebrisMat,craterCenters.length*7),cd=new THREE.Object3D();let cdn=0;
-for(const c of craterCenters){for(let k=0;k<7;k++){const a=Math.random()*Math.PI*2,rr=c.r*(.94+Math.random()*.36);cd.position.set(c.x+Math.cos(a)*rr,terrainHeight(c.x+Math.cos(a)*rr,c.z+Math.sin(a)*rr)+.12,c.z+Math.sin(a)*rr);const sc=.45+Math.random()*1.5;cd.scale.set(sc,.35+Math.random()*.7,sc);cd.rotation.set(Math.random(),Math.random()*Math.PI,Math.random());cd.updateMatrix();craterDebris.setMatrixAt(cdn++,cd.matrix)}}
-craterDebris.count=cdn;craterDebris.instanceMatrix.needsUpdate=true;craterDebris.castShadow=true;craterDebris.receiveShadow=true;scene.add(craterDebris);}
-queueBackgroundJob(buildCraterDebris,240);
-
-// 90-degree communication trenches with a real lowered floor, raised revetments and sandbags on BOTH lips.
-function sandbag(parent,x,y,z,rot=0){const b=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.48,3,6),mat(0xaaa080));b.position.set(x,y,z);b.rotation.z=Math.PI/2;b.rotation.y=rot;b.castShadow=false;b.receiveShadow=false;parent.add(b)}
-function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);const floorY=-1.78,width=6.6;
- const floor=new THREE.Mesh(new THREE.BoxGeometry(length,.16,width),mat(0x39372e));floor.position.set(0,floorY,0);g.add(floor);
- for(const side of [-1,1]){const wall=new THREE.Mesh(new THREE.BoxGeometry(length,1.75,.42),mat(0x655b45));wall.position.set(0,-.53,side*3.02);g.add(wall);
-  for(let i=0;i<Math.floor(length/1.35);i++){const xx=-length/2+.7+i*1.35;sandbag(g,xx,.28,side*3.22);if(i%2===0)sandbag(g,xx+.22,.62,side*3.22)}
-  // timber revetment is fixed against the trench wall, never down the walking centre
-  for(let i=0;i<Math.floor(length/5);i++){const xx=-length/2+2.5+i*5;const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),mats.wood);post.position.set(xx,-.53,side*2.78);g.add(post);const plank=new THREE.Mesh(new THREE.BoxGeometry(4.8,.13,.13),mats.wood);plank.position.set(xx,-.3,side*2.8);g.add(plank)}
- }
-}
-function trenchPath(points){for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<2)continue;trenchSegment((a[0]+b[0])/2,(a[1]+b[1])/2,len,-Math.atan2(dz,dx))}}
-for(const route of trenchRoutes)for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len>=2)queueBackgroundJob(()=>trenchSegment((a[0]+b[0])/2,(a[1]+b[1])/2,len,-Math.atan2(dz,dx)),65)}
-// 3D crater-like dugout mouths, with support timbers placed along the outer shoulders.
-function dugout(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);box(g,5,.12,4,mat(0x39372e),0,-.95,0);for(const side of [-1,1]){box(g,.16,1.3,4,mat(0x3c3429),side*2.05,-.45,0);box(g,5,.16,.16,mat(0x514638),0,-.25,side*2.05)}box(g,.18,.18,4,mat(0x514638),-2.05,.18,0);box(g,.18,.18,4,mat(0x514638),2.05,.18,0)}
-for(const args of [[-90,54,0],[18,68,Math.PI/2],[210,-138,Math.PI/2]])queueBackgroundJob(()=>dugout(...args),220);
-
-const teams={RU:{name:'俄军小队',color:0x66745a,band:0xb43c3c,side:'RU'},UA:{name:'乌军小队',color:0x697d80,band:0xe5c342,side:'UA'},IF:{name:'国际志愿兵',color:0x88785e,band:0xd8d2bd,side:'IF'}};
-const units=[];
-function soldier(team,x,z,index){
- const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const cloth=mat(teams[team].color),skin=mat(0xb99b7b),gear=mat(0x303a32),boots=mat(0x242a27),band=mat(teams[team].band,.65),metal=mat(0x252b2a);
- const cloth2=mat(0x465044),plate=mat(0x3d473b),fabric=mat(0x59604d),rubber=mat(0x202521),wood=mat(0x493b2c);
- const sphere=(parent,r,material,x,y,z,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m};
- const limbMesh=(parent,r,len,material,x,y,z)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.05,len-r*2),5,9),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.42,5,12),cloth);torso.position.set(0,1.02,0);torso.scale.set(1,.98,.72);torso.castShadow=true;g.add(torso);
- box(g,.43,.25,.29,gear,0,.61,0);cylinder(g,.105,.11,.16,skin,0,1.36,0,10);
- box(g,.52,.48,.16,plate,0,1.08,.17);box(g,.48,.12,.19,fabric,0,1.32,.14);
- for(const side of [-1,1]){
-  box(g,.075,.48,.07,gear,side*.19,1.12,.205,side*.08);
-  for(let row=0;row<2;row++)box(g,.13,.105,.07,fabric,side*.13,1.12-row*.16,.265);
-  box(g,.12,.22,.12,gear,side*.31,.91,.1);box(g,.13,.19,.11,cloth2,side*.31,.83,.16);
- }
- box(g,.16,.22,.12,gear,-.28,1.02,-.02);box(g,.11,.28,.1,metal,-.28,1.23,-.02);
- const backpack=box(g,.4,.52,.22,gear,0,1.08,-.25);
- box(g,.3,.13,.13,fabric,0,1.24,-.38);box(g,.14,.18,.1,gear,-.12,.91,-.39);box(g,.14,.18,.1,gear,.12,.91,-.39);
- const head=sphere(g,.16,skin,0,1.59,.01,.9,1.12,.88);sphere(g,.115,skin,0,1.51,.045,.9,.82,.9);
- for(const side of [-1,1]){sphere(g,.045,skin,side*.155,1.59,0,.7,1,1);sphere(g,.018,metal,side*.065,1.63,.145,.8,.65,.5)}
- const nose=new THREE.Mesh(new THREE.ConeGeometry(.035,.095,7),skin);nose.position.set(0,1.59,.16);nose.rotation.x=Math.PI/2;g.add(nose);
- box(g,.07,.018,.018,mat(0x49372f),0,1.535,.145);
- const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,16,12,0,Math.PI*2,0,Math.PI/2),mat(0x3c493b));helmet.position.set(0,1.75,-.005);helmet.scale.set(1.1,.82,1.2);helmet.castShadow=true;g.add(helmet);
- const brim=new THREE.Mesh(new THREE.CylinderGeometry(.205,.22,.045,16),mat(0x343f34));brim.position.set(0,1.72,0);brim.castShadow=true;g.add(brim);
- box(g,.22,.055,.045,gear,0,1.79,-.08);
- for(const side of [-1,1]){sphere(g,.065,gear,side*.19,1.65,-.005,.8,1.1,.7);box(g,.055,.12,.045,fabric,side*.205,1.64,-.015)}
- const arm=(side)=>{const shoulder=new THREE.Group();shoulder.position.set(side*.34,1.25,.02);g.add(shoulder);
-  limbMesh(shoulder,.105,.39,cloth,0,-.2,.025);sphere(shoulder,.115,cloth,0,-.04,0);
-  const elbow=new THREE.Group();elbow.position.set(0,-.39,.06);shoulder.add(elbow);
-  limbMesh(elbow,.085,.34,cloth2,0,-.17,.055);sphere(elbow,.09,gear,0,-.025,.015);
-  const hand=sphere(elbow,.075,skin,0,-.36,.13,.9,1,.85),glove=sphere(elbow,.083,gear,0,-.35,.12,1,1,1);
-  return {shoulder,elbow,hand,glove};
- };
- const leftArm=arm(-1),rightArm=arm(1);
- const leg=(side)=>{const hip=new THREE.Group();hip.position.set(side*.16,.61,0);g.add(hip);
-  limbMesh(hip,.12,.39,cloth2,0,-.2,0);box(hip,.22,.17,.12,gear,0,-.31,.075);
-  const knee=new THREE.Group();knee.position.set(0,-.4,.015);hip.add(knee);
-  sphere(knee,.115,gear,0,0,.025,1,.9,.8);limbMesh(knee,.095,.38,cloth2,0,-.19,0);
-  box(knee,.21,.18,.2,gear,0,-.03,.08);box(knee,.19,.13,.32,boots,0,-.42,.1);box(knee,.18,.12,.3,rubber,0,-.47,.12);
-  return {hip,knee};
- };
- const leftLeg=leg(-1),rightLeg=leg(1);
- const rifle=new THREE.Group();rifle.position.set(.16,1.08,.27);rifle.rotation.x=.08;g.add(rifle);
- box(rifle,.105,.12,.36,wood,0,0,-.34);box(rifle,.12,.14,.34,gear,0,0,.015);
- box(rifle,.11,.12,.38,fabric,0,.005,.36);box(rifle,.035,.055,.48,metal,0,.025,.78);
- const barrel=cylinder(rifle,.022,.026,.68,metal,0,.03,1.0,10);barrel.rotation.x=Math.PI/2;
- box(rifle,.095,.22,.13,gear,0,-.17,.15,-.08);box(rifle,.065,.11,.19,metal,0,.12,.04);
- box(rifle,.05,.08,.11,metal,0,.13,.57);box(rifle,.09,.22,.13,gear,0,-.16,-.02,.12);
- box(rifle,.025,.46,.025,band,-.13,-.16,.22,.18);
- const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6,mixer:null,walkAction:null,idleAction:null,isMoving:false,animState:'idle',helmetMesh:helmet,vestMesh:torso,backpackMesh:backpack,rifleGroup:rifle,limbs:{leftArm,rightArm,leftLeg,rightLeg}};
- units.push(u);return u;
-}
-function tank(team,x,z){
- const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const u={id:units.length+1,team,group:g,hp:520,maxHp:520,target:null,alive:true,kind:'TANK',vehicleName:'T-72 主战坦克',speed:.62,phase:0};units.push(u);
- const paint=mat(teams[team].color),dark=mat(0x252b28),track=mat(0x202522),steel=mat(0x4a5149);
- box(g,3.1,.82,6.4,paint,0,.95,0);box(g,2.8,.72,4.7,mat(0x5b6550),0,1.55,-.25);
- for(const side of [-1,1]){box(g,.48,.88,6.35,track,side*1.68,.76,0);for(let i=0;i<9;i++){const wheel=cylinder(g,.34,.34,.16,steel,side*1.72,.62,-2.55+i*.63,12);wheel.rotation.z=Math.PI/2}for(let i=0;i<6;i++)box(g,.52,.18,.55,dark,side*1.68,.25,-2.45+i*.82)}
- const turret=new THREE.Group();turret.position.set(0,1.95,-.35);g.add(turret);cylinder(turret,1.28,1.42,.46,paint,0,0,0,12);
- const dome=new THREE.Mesh(new THREE.SphereGeometry(1.05,12,8,0,Math.PI*2,0,Math.PI/2),paint);dome.position.y=.18;dome.scale.set(1.05,.72,1.25);turret.add(dome);
- box(turret,.22,.22,3.7,steel,0,.18,2.15);const barrel=cylinder(turret,.095,.11,3.9,dark,0,.18,2.2,10);barrel.rotation.x=Math.PI/2;box(turret,.7,.18,.8,dark,.65,.65,-.2);
- for(const side of [-1,1])for(let i=0;i<3;i++)box(turret,.42,.26,.5,mat(0x65705c),side*.8,.36,-.65+i*.52,.12);
- const crewActor=new THREE.Group();crewActor.position.set(0,2.1,-.65);crewActor.visible=false;g.add(crewActor);
- const crewCloth=mat(teams[team].color),crewHelmet=mat(0x3d493b),crewGear=mat(0x303a32);
- const crewBody=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.42,4,8),crewCloth);crewBody.position.y=.45;crewBody.castShadow=true;crewActor.add(crewBody);
- const crewHead=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),mat(0xb99b7b));crewHead.position.y=.82;crewActor.add(crewHead);
- const crewCap=new THREE.Mesh(new THREE.SphereGeometry(.17,10,7,0,Math.PI*2,0,Math.PI/2),crewHelmet);crewCap.position.y=.92;crewActor.add(crewCap);
- box(crewActor,.36,.28,.22,crewGear,0,.46,.14);
- u.crewActor=crewActor;
- queueBackgroundJob(()=>{beginAsyncAsset();assetLoader.load(assetUrls.tank,gltf=>{if(!u.alive){endAsyncAsset();return;}const model=gltf.scene;model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const scale=7.4/(Math.max(size.x,size.z)||1);model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const arr=Array.isArray(o.material)?o.material:[o.material];o.material=arr.map(m=>{const n=m.clone();if(n.color)n.color.multiply(new THREE.Color(teams[team].color).lerp(new THREE.Color(0xffffff),.18));return n})}}});while(g.children.length)g.remove(g.children[0]);g.add(model);g.add(crewActor);u.model=model;u.tankLength=7.4;endAsyncAsset()},undefined,err=>{console.warn('Tank GLB failed; detailed T-72-style fallback retained',err);endAsyncAsset()})},75);
- return u;
-}
-function armoredVehicle(team,x,z,type){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const paint=mat(teams[team].color),dark=mat(0x242a27),metal=mat(0x4b5348);
- const isIFV=type==='BMP-2',isMTLB=type==='MT-LB',isTracked=isIFV||isMTLB,width=isIFV?2.7:2.55,length=isIFV?5.9:isMTLB?6.5:6.2;
- const u={id:units.length+1,team,group:g,hp:isIFV?360:300,maxHp:isIFV?360:300,target:null,alive:true,kind:isIFV?'IFV':'APC',vehicleName:isIFV?'BMP-2 步兵战车':isMTLB?'MT-LB 多用途装甲车':'BTR-80 轮式装甲输送车',speed:isIFV?.82:1.05,phase:0};units.push(u);
- box(g,width,.9,length,paint,0,.86,0);box(g,width*.78,.68,length*.64,mat(0x596451),0,1.55,-.18);
- if(isTracked){for(const side of [-1,1]){box(g,.42,.78,length*.9,dark,side*1.52,.62,0);for(let i=0;i<8;i++){const wheel=cylinder(g,.28,.28,.12,metal,side*1.55,.55,-length*.4+i*length*.115,8);wheel.rotation.z=Math.PI/2}}}else{for(let side of [-1,1])for(let i=0;i<4;i++){const wheel=cylinder(g,.43,.43,.22,dark,side*1.18,.58,-2.05+i*1.35,10);wheel.rotation.z=Math.PI/2}}
- if(isIFV){const turret=new THREE.Group();turret.position.set(0,1.82,-.25);g.add(turret);cylinder(turret,.62,.72,.48,metal,0,0,0,10);box(turret,.18,.16,2.3,dark,0,.1,1.25);const gun=cylinder(turret,.045,.06,2.5,dark,0,.1,1.35,8);gun.rotation.x=Math.PI/2}
- else if(!isMTLB){const turret=new THREE.Group();turret.position.set(0,1.72,-.1);g.add(turret);cylinder(turret,.5,.58,.34,metal,0,0,0,10);const gun=cylinder(turret,.055,.07,1.65,dark,0,.08,.9,8);gun.rotation.x=Math.PI/2}else{box(g,.6,.24,.8,metal,0,1.75,-.15)}
- for(let side of [-1,1])box(g,.18,.22,length*.76,dark,side*width*.52,.38,0);
- box(g,.55,.24,.35,windowMat,-.45,1.45,length*.3);box(g,.55,.24,.35,windowMat,.45,1.45,length*.3);
- if(isIFV){queueBackgroundJob(()=>{beginAsyncAsset();assetLoader.load(assetUrls.ifv,gltf=>{if(!u.alive){endAsyncAsset();return;}const model=gltf.scene;model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const scale=Math.min(5.9/(size.z||1),2.6/(size.x||1),2.7/(size.y||1));model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});while(g.children.length)g.remove(g.children[0]);g.add(model);u.model=model;endAsyncAsset()},undefined,err=>{console.warn('Tracked IFV GLB failed; procedural IFV fallback retained',err);endAsyncAsset()})},75)}
- return u;
-}
-soldier('RU',-10,-10,0);window.__frontlineSetProgress?.(37,'首个可操作单位已部署，准备进入战场…');
-// Enter with one controllable soldier first. Tanks and opposing forces are streamed in after the first frame.
-const delayedUnits=[()=>tank('RU',-16,-8),()=>soldier('UA',10,10,0),()=>tank('UA',16,8),()=>soldier('RU',-12,-11,1),()=>armoredVehicle('RU',-24,-12,'BMP-2'),()=>armoredVehicle('RU',-29,-18,'BTR-80'),()=>armoredVehicle('RU',-34,-24,'MT-LB'),()=>soldier('UA',12,11,1),()=>armoredVehicle('UA',24,12,'BMP-2'),()=>armoredVehicle('UA',29,18,'BTR-80'),()=>armoredVehicle('UA',34,24,'MT-LB'),()=>soldier('IF',-3,13,0),()=>soldier('IF',-5,14,1)];
-const unitsEl=document.querySelector('#units');let selected=units[0],mode='move',paused=false;
-function renderUnits(){unitsEl.innerHTML='';units.forEach(u=>{const d=document.createElement('div');d.className='unit'+(u===selected?' active':'');d.innerHTML='<b>'+u.team+' · '+(u.kind==='TANK'?'主战坦克':u.kind==='IFV'?'步兵战车':u.kind==='APC'?'装甲输送车':'步兵')+' #'+u.id+'</b><div class="hp"><i style="width:'+(u.hp/u.maxHp*100)+'%"></i></div>';d.onclick=()=>select(u);unitsEl.appendChild(d)})}
-function select(u){selected=u;renderUnits();toast('已选中 '+u.team+' '+(u.kind==='TANK'?'主战坦克':u.kind==='IFV'?'步兵战车':u.kind==='APC'?'装甲输送车':'步兵'))}
-function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1500)}
-renderUnits();
-document.querySelector('#move').onclick=()=>setMode('move');document.querySelector('#attack').onclick=()=>setMode('attack');
-function setMode(m){mode=m;document.querySelector('#move').classList.toggle('selected',m==='move');document.querySelector('#attack').classList.toggle('selected',m==='attack');toast(m==='move'?'移动指令：点击地面':'交战指令：点击敌方单位')}
-document.querySelector('#camera').onclick=()=>{camera.position.set(150,138,178);controls.target.set(0,0,0);controls.update()};
-document.querySelector('#pause').onclick=()=>{paused=!paused;document.querySelector('#pause').textContent=paused?'继续':'暂停';toast(paused?'演示已暂停':'演示继续')};
-const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.target!==renderer.domElement)return;if(directControl&&viewMode!=='strategic')return;pointer.x=e.clientX/innerWidth*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(units.filter(u=>u.alive).map(u=>u.group),true);let found=null;if(hits.length){let o=hits[0].object;while(o&&!units.some(u=>u.group===o))o=o.parent;found=units.find(u=>u.group===o)}
-if(found){if(mode==='attack'&&selected.team!==found.team){found.hp=Math.max(0,found.hp-(selected.kind==='TANK'?35:18));if(found.hp===0){found.alive=false;scene.remove(found.group);toast('目标单位已退出演习')}else toast('命中判定：目标受损');renderUnits()}else select(found);return}
-if(ray.ray.intersectPlane(plane,hit)){if(mode==='move'&&selected.alive){selected.target=hit.clone();toast('移动目标已下达')}else if(mode==='attack'){toast('请点击敌方单位作为目标')}}});
-let lookPointer=null,lastLookX=0,lastLookY=0,lookPitch=0;
-renderer.domElement.addEventListener('pointerdown',e=>{if(viewMode!=='strategic'&&directControl&&e.target===renderer.domElement){lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)}});
-renderer.domElement.addEventListener('pointermove',e=>{if(lookPointer!==e.pointerId||!selected?.alive)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;selected.group.rotation.y-=dx*.006;lookPitch=THREE.MathUtils.clamp(lookPitch+dy*.003,-.55,.55)});
-renderer.domElement.addEventListener('pointerup',e=>{if(lookPointer===e.pointerId)lookPointer=null});renderer.domElement.addEventListener('pointercancel',()=>lookPointer=null);
-function moveUnit(u,dt,t){if(!u.alive)return;u.isMoving=false;if(u.target){const dx=u.target.x-u.group.position.x,dz=u.target.z-u.group.position.z,dist=Math.hypot(dx,dz);if(dist>.25){const step=Math.min(dist,u.speed*dt);u.group.position.x+=dx/dist*step;u.group.position.z+=dz/dist*step;u.group.rotation.y=Math.atan2(dx,dz);u.isMoving=true}else u.target=null}
-if(u.kind==='INFANTRY'){const swing=u.isMoving?Math.sin(t*8+u.phase)*.52:Math.sin(t*1.8+u.phase)*.025;u.group.position.y=u.isMoving?Math.abs(Math.sin(t*8+u.phase))*.035:0;if(u.limbs){u.limbs.leftArm.shoulder.rotation.z=-.16+swing*.42;u.limbs.rightArm.shoulder.rotation.z=.16-swing*.42;u.limbs.leftArm.elbow.rotation.z=-.38;u.limbs.rightArm.elbow.rotation.z=-.38;u.limbs.leftLeg.hip.rotation.z=-swing*.58;u.limbs.rightLeg.hip.rotation.z=swing*.58;u.limbs.leftLeg.knee.rotation.z=Math.max(0,swing)*.28;u.limbs.rightLeg.knee.rotation.z=Math.max(0,-swing)*.28}}
-if(u.mixer){const nextState=u.isMoving&&u.walkAction?'walk':'idle';if(nextState!==u.animState){if(nextState==='walk'){u.idleAction?.fadeOut(.2);u.walkAction?.reset().fadeIn(.2).play()}else{u.walkAction?.fadeOut(.2);u.idleAction?.reset().fadeIn(.2).play()}u.animState=nextState}u.mixer.update(dt)}}
-
-// Touch joystick and camera modes; no WASD or arrow-key movement controls.
-let directControl=false,crewControl=false,driveVector={x:0,z:0},fireCooldown=0,viewMode='strategic';
-const stick=document.querySelector('#moveStick');
-function setDirect(on){directControl=on;if(on&&selected)selected.target=null;stick.style.display=on?'block':'none';document.querySelector('#fireBtn').style.display=on?'block':'none';document.querySelector('#directBtn').classList.toggle('selected',on);toast(on?'单兵操控已开启：左侧摇杆移动，右侧开火':'已返回小队指挥模式')}
-document.querySelector('#directBtn').onclick=()=>setDirect(!directControl);
-document.querySelector('#crewBtn').onclick=()=>{const tankUnit=selected.kind==='TANK'?selected:units.find(u=>u.kind==='TANK'&&u.team===selected.team&&u.alive);if(!tankUnit){toast('当前小队没有可用主战坦克');return}select(tankUnit);crewControl=!crewControl;if(tankUnit.crewActor)tankUnit.crewActor.visible=crewControl;setDirect(true);toast(crewControl?'已切换坦克乘员角色':'已切换坦克驾驶操控')};
-function setViewMode(mode){viewMode=mode;controls.enabled=mode==='strategic';document.querySelector('#viewStrategic').classList.toggle('selected',mode==='strategic');document.querySelector('#viewThird').classList.toggle('selected',mode==='third');document.querySelector('#viewFirst').classList.toggle('selected',mode==='first');document.querySelector('#viewHint').textContent=mode==='strategic'?'大战场指挥视角 · 拖动旋转 / 双指缩放':mode==='third'?'第三人称跟随视角 · 拖动观察':'第一人称视角 · 拖动转向';document.querySelector('#crosshair').style.display=mode==='first'?'block':'none'}
-document.querySelector('#viewStrategic').onclick=()=>{setDirect(false);setViewMode('strategic')};document.querySelector('#viewThird').onclick=()=>{setDirect(true);setViewMode('third')};document.querySelector('#viewFirst').onclick=()=>{setDirect(true);setViewMode('first')};
-let stickPointer=null;function updateStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,lim=r.width*.34,len=Math.hypot(dx,dy)||1,k=Math.min(1,lim/len);driveVector={x:dx/len*k,z:dy/len*k};stick.style.setProperty('--stick-x',(driveVector.x*lim)+'px');stick.style.setProperty('--stick-y',(driveVector.z*lim)+'px')}
-stick.addEventListener('pointerdown',e=>{e.preventDefault();stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)updateStick(e)});function resetStick(){stickPointer=null;driveVector={x:0,z:0};stick.style.setProperty('--stick-x','0px');stick.style.setProperty('--stick-y','0px')}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
-document.querySelector('#openVehicles').onclick=()=>{const panel=document.querySelector('#vehiclePanel'),list=document.querySelector('#vehicleChoices');list.innerHTML='';units.filter(u=>u.kind!=='INFANTRY'&&u.alive).forEach(u=>{const b=document.createElement('button');b.className='vehicleChoice';b.textContent=u.team+' · '+u.vehicleName;b.onclick=()=>{select(u);panel.style.display='none';toast('已选择 '+u.vehicleName)};list.appendChild(b)});panel.style.display='block'};document.querySelector('#closeVehicles').onclick=()=>document.querySelector('#vehiclePanel').style.display='none';
-const projectiles=[];
-function muzzleEffect(u){
- const origin=new THREE.Vector3(0,u.kind==='TANK'?2.3:u.kind==='INFANTRY'?1.35:1.65,u.kind==='TANK'?4.4:u.kind==='INFANTRY'?1.1:2.5);
- u.group.localToWorld(origin);
- const direction=new THREE.Vector3(0,0,1).applyQuaternion(u.group.quaternion).normalize();
- const isTank=u.kind==='TANK',isRifle=u.kind==='INFANTRY';
- const flash=new THREE.Mesh(new THREE.SphereGeometry(isTank?.7:isRifle?.16:.28,10,8),new THREE.MeshBasicMaterial({color:isTank?0xff8a35:0xffd18a,transparent:true,opacity:.95}));
- flash.position.copy(origin);scene.add(flash);setTimeout(()=>{scene.remove(flash);flash.geometry.dispose();flash.material.dispose()},100);
- const shell=new THREE.Mesh(new THREE.SphereGeometry(isTank?.22:isRifle?.035:.075,8,6),new THREE.MeshBasicMaterial({color:isTank?0xff9b43:isRifle?0xffe0a0:0xffc16a}));
- shell.position.copy(origin);scene.add(shell);
- projectiles.push({mesh:shell,origin:origin.clone(),direction,speed:isTank?95:isRifle?210:145,ttl:isTank?1.6:.55,damage:isTank?260:isRifle?12:30,radius:isTank?7:0.7,team:u.team,kind:u.kind,travel:0});
-}
-function fireSelected(){if(!directControl||!selected?.alive||fireCooldown>0)return;muzzleEffect(selected);fireCooldown=selected.kind==='TANK'?.95:selected.kind==='INFANTRY'?.22:.42}
-document.querySelector('#fireBtn').onclick=fireSelected;
-document.querySelector('#armorChoice').onchange=()=>{};document.querySelector('#applyLoad').onclick=()=>{const u=selected;if(u.kind!=='INFANTRY'){toast('请先选择步兵单位配置装备');return}const heavy=document.querySelector('#armorChoice').value==='heavy',helmet=document.querySelector('#helmetChoice').value;u.hp=u.maxHp=heavy?135:100;u.vestMesh.scale.set(heavy?1.28:.96,heavy?1.16:1,heavy?1.22:1);u.helmetMesh.scale.set(helmet==='heavy'?1.28:1,helmet==='heavy'?1.12:.78,helmet==='heavy'?1.25:1.08);u.backpackMesh.scale.set(document.querySelector('#kitChoice').value==='recon'?.72:1,document.querySelector('#kitChoice').value==='recon'?.8:1,document.querySelector('#kitChoice').value==='recon'?.72:1);u.loadout={armor:heavy?'heavy':'light',helmet,weapon:document.querySelector('#weaponChoice').value,kit:document.querySelector('#kitChoice').value};document.querySelector('#loadout').style.display='none';renderUnits();toast('装备配置已应用：'+(heavy?'重型':'轻型')+'防护方案')};
-document.querySelector('#loadBtn').onclick=()=>{document.querySelector('#loadout').style.display='block'};document.querySelector('#closeLoad').onclick=()=>document.querySelector('#loadout').style.display='none';
-
-let last=performance.now(),elapsed=0,frameNo=0,hudTimer=0,aliveHudCount=units.length,playableShown=false;
-let perfWindow=0,perfFrames=0,slowFrames=0,fastFrames=0;
-let renderScale=Math.min(devicePixelRatio,.95);
-const hudCoords=document.querySelector('#coords');
-for(const [name,base] of pbrJobs)queueBackgroundJob(()=>loadPbr(name,base),180);
-for(const spawn of delayedUnits)queueBackgroundJob(()=>{spawn();renderUnits()},260);
-function updateHud(){aliveHudCount=0;for(const u of units)if(u.alive)aliveHudCount++;hudCoords.innerHTML='CAM: '+viewMode.toUpperCase()+'<br>UNITS: '+aliveHudCount}
-function adaptRenderScale(frameMs){
- perfWindow+=frameMs;perfFrames++;
- if(perfFrames<30)return;
- const avg=perfWindow/perfFrames;perfWindow=0;perfFrames=0;
- if(avg>18){slowFrames++;fastFrames=0}else if(avg<14.5){fastFrames++;slowFrames=0}else{slowFrames=0;fastFrames=0}
- let next=renderScale;
- if(slowFrames>=2){next=Math.max(.85,renderScale-.08);slowFrames=0}
- else if(fastFrames>=4){next=Math.min(Math.min(devicePixelRatio,1.15),renderScale+.04);fastFrames=0}
- if(Math.abs(next-renderScale)>.025){renderScale=next;renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false)}
-}
-function animate(now){
- requestAnimationFrame(animate);
- const frameMs=Math.min(now-last,50),dt=Math.min(frameMs/1000,.04);last=now;recentFrameMs=frameMs;frameNo++;
- if(!paused){
-  elapsed+=dt;fireCooldown=Math.max(0,fireCooldown-dt);
-  if(directControl&&selected?.alive){
-   const x=driveVector.x,z=driveVector.z,len=Math.hypot(x,z)||1;
-   if(crewControl&&selected.kind==='TANK'&&selected.crewActor){
-    selected.crewActor.position.x=THREE.MathUtils.clamp(selected.crewActor.position.x+x*dt*1.8,-1.1,1.1);
-    selected.crewActor.position.z=THREE.MathUtils.clamp(selected.crewActor.position.z+z*dt*1.8,-1.3,.65);
-    if(x||z)selected.crewActor.rotation.y=Math.atan2(x,z);
-   }else{
-    selected.group.position.x+=x/len*selected.speed*dt*3.2;
-    selected.group.position.z+=z/len*selected.speed*dt*3.2;
-    if(x||z)selected.group.rotation.y=Math.atan2(x,z);
-   }
-  }
-  for(const u of units)moveUnit(u,dt,elapsed);
-  for(let i=projectiles.length-1;i>=0;i--){
-   const p=projectiles[i],step=p.speed*dt;p.mesh.position.addScaledVector(p.direction,step);p.travel+=step;p.ttl-=dt;
-   const px=p.mesh.position.x,py=p.mesh.position.y,pz=p.mesh.position.z;
-   let impact=null;
-   for(const v of units){
-    if(!v.alive||v.team===p.team)continue;
-    const dx=v.group.position.x-px,dy=v.group.position.y+1-py,dz=v.group.position.z-pz;
-    const hitRadius=p.kind==='TANK'?3.0:1.05;
-    if(dx*dx+dy*dy+dz*dz<hitRadius*hitRadius){impact=v;break}
-   }
-   if(impact||p.ttl<=0||p.travel>(p.kind==='TANK'?145:90)){
-    const atX=px,atY=py,atZ=pz;
-    if(p.kind==='TANK'){
-     const blast=new THREE.Mesh(new THREE.SphereGeometry(3.8,12,8),new THREE.MeshBasicMaterial({color:0xff7430,transparent:true,opacity:.45}));
-     blast.position.set(atX,atY,atZ);scene.add(blast);
-     setTimeout(()=>{scene.remove(blast);blast.geometry.dispose();blast.material.dispose()},220);
-     for(const v of units){
-      if(v.alive&&v.team!==p.team){
-       const dx=v.group.position.x-atX,dy=v.group.position.y-atY,dz=v.group.position.z-atZ,d2=dx*dx+dy*dy+dz*dz;
-       if(d2<56.25){const d=Math.sqrt(d2);v.hp=Math.max(0,v.hp-Math.round(p.damage*(1-d/10)));if(v.hp===0){v.alive=false;scene.remove(v.group)}}
-      }
-     }
-     renderUnits();
-    }else if(impact){impact.hp=Math.max(0,impact.hp-p.damage);if(impact.hp===0){impact.alive=false;scene.remove(impact.group)}renderUnits()}
-    scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();projectiles.splice(i,1);
-   }
-  }
- }
- if(viewMode!=='strategic'&&selected?.alive){
-  const crewView=crewControl&&selected.kind==='TANK'&&selected.crewActor;
-  const cameraActor=crewView?selected.crewActor:selected.group;
-  const anchor=crewView?new THREE.Vector3(0,.8,.15):new THREE.Vector3(0,selected.kind==='INFANTRY'?1.45:1.8,0);
-  cameraActor.localToWorld(anchor);
-  const yaw=selected.group.rotation.y+(crewView?selected.crewActor.rotation.y:0);
-  const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
-  if(viewMode==='first'){camera.position.copy(anchor);camera.lookAt(anchor.clone().add(forward.multiplyScalar(12)).add(new THREE.Vector3(0,.15-lookPitch*10,0)))}
-  else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}
- }
- if(viewMode==='strategic')controls.update();
- // Preserve the full-resolution real-time shadow map, but refresh it every third frame to reduce GPU spikes.
- if(playableShown&&frameNo%3===0)sun.shadow.needsUpdate=true;
- try{renderer.render(scene,camera)}catch(err){if(!playableShown)window.__frontlineShowError?.('首帧渲染失败：'+(err?.message||err));console.error('Battlefield render failed:',err);return;}
- const splashEl=document.querySelector('#bootSplash');
- if(splashEl&&!playableShown){playableShown=true;window.__frontlineSetProgress?.(40,'核心战场已就绪，正在进入…');window.__frontlineBootComplete?.();startBackgroundJobs();}
- hudTimer+=dt;if(hudTimer>=.25){hudTimer=0;updateHud()}
- adaptRenderScale(frameMs);
-}
-requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false)});
+requestAnimationFrame(frame);
+function addChunk(){const x=(terrainStep%8-4)*18,z=(Math.floor(terrainStep/8)-4)*18;const geo=new THREE.BoxGeometry(5,.18,5);const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:(terrainStep%3===0)?0x59634f:0x73765d}));m.position.set(x,-.03,z);scene.add(m);terrainStep++;if(terrainStep===1)makeEnemy(8,-8);if(terrainStep<64)setTimeout(addChunk,120);else set(100,'基础战场区块生成完成');}
+setTimeout(addChunk,800);
+document.querySelector('#status').textContent='离线模式 · 最低画质 · 基础战场';
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);});
 </script>
 </body>
 </html>
