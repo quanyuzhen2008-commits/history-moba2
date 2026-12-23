@@ -159,7 +159,7 @@ function buildTerrainChunk(){
   if(terrainCursor<terrainTotal){requestAnimationFrame(buildTerrainChunk);return}
   tp.needsUpdate=true;terrainGeo.rotateX(-Math.PI/2);terrainGeo.computeVertexNormals();terrainReady=true;
   if(msg)msg.textContent='地形完成，正在进入战场…';
- }catch(err){window.__frontlineShowError?.(err?.message||err)}
+ }catch(err){console.error('Terrain generation failed; continuing with fallback ground:',err);terrainReady=true;tp.needsUpdate=true;try{terrainGeo.computeVertexNormals()}catch(_){}}
 }
 requestAnimationFrame(buildTerrainChunk);
 const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
@@ -402,7 +402,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last
    scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();projectiles.splice(i,1);
   }
  }
-}if(viewMode!=='strategic'&&selected?.alive){const crewView=crewControl&&selected.kind==='TANK'&&selected.crewActor;const cameraActor=crewView?selected.crewActor:selected.group;const anchor=crewView?new THREE.Vector3(0,.8,.15):new THREE.Vector3(0,selected.kind==='INFANTRY'?1.45:1.8,0);cameraActor.localToWorld(anchor);const yaw=selected.group.rotation.y+(crewView?selected.crewActor.rotation.y:0);const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));if(viewMode==='first'){camera.position.copy(anchor);camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(12)).add(new THREE.Vector3(0,.15-lookPitch*10,0)))}else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}}if(viewMode==='strategic')controls.update();renderer.render(scene,camera);const splashEl=document.querySelector('#bootSplash');if(splashEl&&terrainReady){splashEl.style.display='none';window.__frontlineBootComplete?.();}document.querySelector('#coords').innerHTML='CAM: '+viewMode.toUpperCase()+'<br>UNITS: '+units.filter(u=>u.alive).length}
+}if(viewMode!=='strategic'&&selected?.alive){const crewView=crewControl&&selected.kind==='TANK'&&selected.crewActor;const cameraActor=crewView?selected.crewActor:selected.group;const anchor=crewView?new THREE.Vector3(0,.8,.15):new THREE.Vector3(0,selected.kind==='INFANTRY'?1.45:1.8,0);cameraActor.localToWorld(anchor);const yaw=selected.group.rotation.y+(crewView?selected.crewActor.rotation.y:0);const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));if(viewMode==='first'){camera.position.copy(anchor);camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(12)).add(new THREE.Vector3(0,.15-lookPitch*10,0)))}else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}}if(viewMode==='strategic')controls.update();renderer.render(scene,camera);const splashEl=document.querySelector('#bootSplash');if(splashEl){splashEl.style.display='none';window.__frontlineBootComplete?.();}document.querySelector('#coords').innerHTML='CAM: '+viewMode.toUpperCase()+'<br>UNITS: '+units.filter(u=>u.alive).length}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.15))});
 </script>
