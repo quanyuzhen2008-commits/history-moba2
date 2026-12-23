@@ -98,13 +98,13 @@ function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE
 function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 // Deep soil slab plus a real displaced terrain skin. The slab is 4m thick;
  // its top sits below the lowest excavated terrain so craters/trenches are never filled in.
-const ground=box(scene,720,4.2,720,mats.ground,0,-3.55,0);
+const ground=box(scene,720,5.2,720,mats.ground,0,-5.1,0);
 ground.castShadow=false;ground.receiveShadow=false;
 const dirtCanvas=document.createElement('canvas');dirtCanvas.width=512;dirtCanvas.height=512;const cx=dirtCanvas.getContext('2d');cx.fillStyle='#69715c';cx.fillRect(0,0,512,512);
 for(let i=0;i<1800;i++){const v=['#5e6754','#7b795e','#4f5c4c','#89836a','#5c5545'][Math.floor(Math.random()*5)];cx.fillStyle=v;cx.globalAlpha=.07+Math.random()*.18;cx.beginPath();cx.ellipse(Math.random()*512,Math.random()*512,4+Math.random()*16,3+Math.random()*10,Math.random()*3,0,Math.PI*2);cx.fill()}cx.globalAlpha=1;
-const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(15,15);tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
+const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(5,5);tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
 const craterCenters=[];
-for(let i=0;i<115;i++){let x,z;if(i<1){x=0;z=0}else{x=(Math.random()-.5)*670;z=(Math.random()-.5)*670}if(Math.abs(z)<18&&Math.abs(x)<120){i--;continue}craterCenters.push({x,z,r:2.4+Math.random()*4.4,depth:.65+Math.random()*.62})}
+for(let i=0;i<115;i++){let x,z;if(i<1){x=0;z=0}else{x=(Math.random()-.5)*670;z=(Math.random()-.5)*670}if(Math.abs(z)<18&&Math.abs(x)<120){i--;continue}craterCenters.push({x,z,r:5.2+Math.random()*5.4,depth:1.25+Math.random()*.85})}
 const trenchRoutes=[
 [[-260,-70],[-245,-70],[-245,-52],[-210,-52],[-210,-34],[-178,-34],[-178,-12],[-145,-12],[-145,8],[-110,8],[-110,28],[-72,28],[-72,48],[-36,48],[-36,68],[4,68],[4,88],[42,88],[42,108],[78,108],[78,126],[116,126]],
 [[150,-180],[150,-160],[176,-160],[176,-140],[205,-140],[205,-118],[236,-118],[236,-96],[265,-96],[265,-74],[292,-74]],
@@ -113,27 +113,44 @@ const trenchRoutes=[
 function terrainHeight(x,z){
  let h=0;
  for(const c of craterCenters){const d=Math.hypot(x-c.x,z-c.z);if(d<c.r){const t=d/c.r;h=Math.min(h,-c.depth*Math.pow(1-t*t,1.35))}else if(d<c.r*1.28){const t=(d-c.r)/(.28*c.r);h=Math.max(h,.18*Math.sin(Math.PI*t))}}
- for(const route of trenchRoutes)for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz;const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1);const d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<2.55){const k=1-d/2.55;h=Math.min(h,-1.05*k*k)}else if(d<4.1){const k=(d-2.55)/1.55;h=Math.max(h,.16*Math.sin(Math.PI*k))}}
+ for(const route of trenchRoutes)for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz;const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1);const d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
  return h;
 }
-const terrainGeo=new THREE.PlaneGeometry(720,720,360,360);const tp=terrainGeo.attributes.position;
+const terrainGeo=new THREE.PlaneGeometry(720,720,480,480);const tp=terrainGeo.attributes.position;
 for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=-tp.getY(i);tp.setZ(i,terrainHeight(x,z))}
 terrainGeo.rotateX(-Math.PI/2);terrainGeo.computeVertexNormals();
 const terrain=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({map:tex,roughness:1}));terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
 const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
-for(let i=-352;i<353;i+=10)box(scene,3,.025,1.1,mats.mud,i,.09,0,0);
+// No repeated transverse road bars: keep the road surface clean and avoid a grid-like appearance.
 const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);
 function mergedBoxMesh(parts){const positions=[],normals=[],colors=[],indices=[];let offset=0;for(const p of parts){const [w,h,d,x,y,z,rot,color]=p;const geo=new THREE.BoxGeometry(w,h,d);const m=new THREE.Matrix4().makeRotationY(rot||0);m.setPosition(x,y,z);geo.applyMatrix4(m);const pa=geo.getAttribute('position'),na=geo.getAttribute('normal'),idx=geo.index;const c=new THREE.Color(color||0x75604e);for(let i=0;i<pa.count;i++){positions.push(pa.getX(i),pa.getY(i),pa.getZ(i));normals.push(na.getX(i),na.getY(i),na.getZ(i));colors.push(c.r,c.g,c.b)}for(let i=0;i<idx.count;i++)indices.push(idx.getX(i)+offset);offset+=pa.count;geo.dispose()}const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));out.setIndex(indices);return out}
-function villageHouse(x,z,w=12,depth=9,floors=2,damage=.45,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const parts=[],fh=3.1,total=floors*fh,brick=0x75604e,trim=0x49443b,glass=0x202c2b,broken=0x37332d;
- for(let f=0;f<floors;f++){const y=f*fh+fh/2;
-  parts.push([w*.42,fh,.35,-w*.29,y,depth/2,0,brick],[w*.42,fh,.35,w*.29,y,depth/2,0,brick],[.35,fh,depth,-w/2,y,0,0,brick],[.35,fh,depth,w/2,y,0,0,brick]);
-  parts.push([w*.92,.22,.35,0,f*fh+.12,depth/2,0,brick]);
-  if(f>0)parts.push([w-.6,.18,depth-.6,0,f*fh,0,0,trim]);
-  for(let c=-1;c<=1;c++){if(f===0&&c===0)continue;parts.push([1.15,1.35,.12,c*w*.27,y+.25,depth/2+.2,0,glass],[1.15,1.35,.12,c*w*.27,y+.25,-depth/2-.2,0,glass])}
+function villageHouse(x,z,w=12,depth=9,floors=2,damage=.45,rot=0){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+ const parts=[],fh=3.1,total=floors*fh,brick=[0x75604e,0x6d6252,0x827767,0x65584b][Math.floor(Math.random()*4)],trim=0x49443b,glass=0x202c2b,broken=0x37332d;
+ // Ground floor is an open arcade: columns and lintels, not solid east/west walls.
+ parts.push([.48,fh,.48,-w/2+.35,fh/2,-depth/2+.35,0,brick],[.48,fh,.48,w/2-.35,fh/2,-depth/2+.35,0,brick],
+ [.48,fh,.48,-w/2+.35,fh/2,depth/2-.35,0,brick],[.48,fh,.48,w/2-.35,fh/2,depth/2-.35,0,brick],
+ [w,.34,.48,0,fh-.17,-depth/2+.35,0,brick],[w,.34,.48,0,fh-.17,depth/2-.35,0,brick],
+ [w-.7,.18,depth-.7,0,.08,0,0,trim]);
+ // Upper floors have solid side walls and window bays.
+ for(let f=1;f<floors;f++){const y=f*fh+fh/2;
+  parts.push([w*.42,fh,.38,-w*.29,y,depth/2,0,brick],[w*.42,fh,.38,w*.29,y,depth/2,0,brick],
+  [.38,fh,depth,-w/2,y,0,0,brick],[.38,fh,depth,w/2,y,0,0,brick],
+  [w-.5,.2,depth-.5,0,f*fh,0,0,trim]);
+  for(let c=-1;c<=1;c++){parts.push([1.2,1.45,.14,c*w*.27,y+.15,depth/2+.22,0,glass],[1.2,1.45,.14,c*w*.27,y+.15,-depth/2-.22,0,glass])}
  }
- parts.push([w,.25,depth,0,total+.12,0,0,trim]);
+ // A visible, walkable stair flight along the interior side wall.
+ const stairMat=0x66513c;for(let n=0;n<10;n++){const rise=(n+1)*fh/10,run=(n+.5)*(depth-1)/10;
+  parts.push([1.35,.16,1.0,-w*.27,rise/2, -depth/2+run,0,stairMat]);
+ }
+ parts.push([w,.28,depth,0,total+.12,0,0,trim]);
  if(damage>.25){parts.push([w*.42,.18,depth*.5,-w*.2,total+.28,-depth*.16,.18,broken],[.55,total*.8,.55,w*.36,total*.35,depth*.34,0,broken]);for(let i=0;i<Math.floor(5+damage*7);i++)parts.push([.35+Math.random()*.9,.18+Math.random()*.35,.35+Math.random()*.8,(Math.random()-.5)*w*1.4,.12,(Math.random()-.5)*depth*1.5,Math.random()*2,i%2?brick:broken])}
- const mesh=new THREE.Mesh(mergedBoxMesh(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94}));mesh.castShadow=false;mesh.receiveShadow=false;g.add(mesh);return g}
+ const mesh=new THREE.Mesh(mergedBoxMesh(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94}));mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
+ // Separate contrasting façade bands and broken roof sections make buildings less repetitive.
+ const facade=mat(brick),roof=mat(0x46423b);box(g,w,.16,depth,roof,0,total+.28,0);
+ for(let side of [-1,1]){box(g,.12,.22,depth,facade,side*(w/2-.12),fh+.16,0)}
+ return g;
+}
 function building(x,z,w=12,d=9,damage=.2){return villageHouse(x,z,w,d,2,damage)}
 // Continuous straight main road; buildings line BOTH sides, with varied 2–4 storey profiles.
 for(let i=0;i<17;i++){const x=-300+i*37;const floors=2+(i%3);villageHouse(x,22+(i%2)*3,12+(i%3)*2,10,floors,.18+(i%4)*.16,0);villageHouse(x,-23-(i%2)*3,13+(i%2)*2,11,2+(i%2),.22+(i%3)*.18,0)}
@@ -159,12 +176,12 @@ craterDebris.count=cdn;craterDebris.instanceMatrix.needsUpdate=true;craterDebris
 
 // 90-degree communication trenches with a real lowered floor, raised revetments and sandbags on BOTH lips.
 function sandbag(parent,x,y,z,rot=0){const b=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.48,3,6),mat(0xaaa080));b.position.set(x,y,z);b.rotation.z=Math.PI/2;b.rotation.y=rot;b.castShadow=false;b.receiveShadow=false;parent.add(b)}
-function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);const floorY=-1.08,width=4.4;
- const floor=new THREE.Mesh(new THREE.BoxGeometry(length,.12,width),mat(0x39372e));floor.position.set(0,floorY,0);g.add(floor);
- for(const side of [-1,1]){const wall=new THREE.Mesh(new THREE.BoxGeometry(length,1.15,.34),mat(0x655b45));wall.position.set(0,-.53,side*2.03);g.add(wall);
-  for(let i=0;i<Math.floor(length/1.35);i++){const xx=-length/2+.7+i*1.35;sandbag(g,xx,.18,side*2.22);if(i%2===0)sandbag(g,xx+.22,.48,side*2.22)}
+function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);const floorY=-1.78,width=6.6;
+ const floor=new THREE.Mesh(new THREE.BoxGeometry(length,.16,width),mat(0x39372e));floor.position.set(0,floorY,0);g.add(floor);
+ for(const side of [-1,1]){const wall=new THREE.Mesh(new THREE.BoxGeometry(length,1.75,.42),mat(0x655b45));wall.position.set(0,-.53,side*3.02);g.add(wall);
+  for(let i=0;i<Math.floor(length/1.35);i++){const xx=-length/2+.7+i*1.35;sandbag(g,xx,.28,side*3.22);if(i%2===0)sandbag(g,xx+.22,.62,side*3.22)}
   // timber revetment is fixed against the trench wall, never down the walking centre
-  for(let i=0;i<Math.floor(length/5);i++){const xx=-length/2+2.5+i*5;const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),mat(0x4b3828));post.position.set(xx,-.53,side*1.82);g.add(post);const plank=new THREE.Mesh(new THREE.BoxGeometry(4.8,.13,.13),mat(0x55412d));plank.position.set(xx,-.3,side*1.84);g.add(plank)}
+  for(let i=0;i<Math.floor(length/5);i++){const xx=-length/2+2.5+i*5;const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),mat(0x4b3828));post.position.set(xx,-.53,side*2.78);g.add(post);const plank=new THREE.Mesh(new THREE.BoxGeometry(4.8,.13,.13),mat(0x55412d));plank.position.set(xx,-.3,side*2.8);g.add(plank)}
  }
 }
 function trenchPath(points){for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<2)continue;trenchSegment((a[0]+b[0])/2,(a[1]+b[1])/2,len,-Math.atan2(dz,dx))}}
@@ -270,15 +287,35 @@ document.querySelector('#viewStrategic').onclick=()=>{setDirect(false);setViewMo
 let stickPointer=null;function updateStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,lim=r.width*.34,len=Math.hypot(dx,dy)||1,k=Math.min(1,lim/len);driveVector={x:dx/len*k,z:dy/len*k};stick.style.setProperty('--stick-x',(driveVector.x*lim)+'px');stick.style.setProperty('--stick-y',(driveVector.z*lim)+'px')}
 stick.addEventListener('pointerdown',e=>{e.preventDefault();stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)updateStick(e)});function resetStick(){stickPointer=null;driveVector={x:0,z:0};stick.style.setProperty('--stick-x','0px');stick.style.setProperty('--stick-y','0px')}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
 document.querySelector('#openVehicles').onclick=()=>{const panel=document.querySelector('#vehiclePanel'),list=document.querySelector('#vehicleChoices');list.innerHTML='';units.filter(u=>u.kind!=='INFANTRY'&&u.alive).forEach(u=>{const b=document.createElement('button');b.className='vehicleChoice';b.textContent=u.team+' · '+u.vehicleName;b.onclick=()=>{select(u);panel.style.display='none';toast('已选择 '+u.vehicleName)};list.appendChild(b)});panel.style.display='block'};document.querySelector('#closeVehicles').onclick=()=>document.querySelector('#vehiclePanel').style.display='none';
-function muzzleEffect(u){const p=crewControl&&u.kind==='TANK'&&u.crewActor?new THREE.Vector3(0,1.05,.35):new THREE.Vector3(0,u.kind==='TANK'?2.3:u.kind==='INFANTRY'?1.35:1.65,u.kind==='TANK'?4.4:u.kind==='INFANTRY'?1.1:2.5);(crewControl&&u.kind==='TANK'&&u.crewActor?u.crewActor:u.group).localToWorld(p);const flash=new THREE.Mesh(new THREE.SphereGeometry(u.kind==='TANK'?.55:.22,8,8),new THREE.MeshBasicMaterial({color:0xffc36a,transparent:true,opacity:.9}));flash.position.copy(p);scene.add(flash);setTimeout(()=>scene.remove(flash),85);
- const target=units.find(v=>v.alive&&v.team!==u.team&&(u.kind==='INFANTRY'?v.kind!=='INFANTRY':v.kind==='INFANTRY'))||units.find(v=>v.alive&&v.team!==u.team);if(target){const end=target.group.position.clone();end.y+=1;const geo=new THREE.BufferGeometry().setFromPoints([p,end]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xffd28a,transparent:true,opacity:.85}));scene.add(line);setTimeout(()=>{scene.remove(line);geo.dispose()},130);target.hp=Math.max(0,target.hp-(u.kind==='TANK'?48:u.kind==='INFANTRY'?12:24));if(target.hp===0){target.alive=false;scene.remove(target.group)}renderUnits()}}
+const projectiles=[];
+function muzzleEffect(u){
+ const origin=new THREE.Vector3(0,u.kind==='TANK'?2.3:u.kind==='INFANTRY'?1.35:1.65,u.kind==='TANK'?4.4:u.kind==='INFANTRY'?1.1:2.5);
+ u.group.localToWorld(origin);
+ const direction=new THREE.Vector3(0,0,1).applyQuaternion(u.group.quaternion).normalize();
+ const isTank=u.kind==='TANK',isRifle=u.kind==='INFANTRY';
+ const flash=new THREE.Mesh(new THREE.SphereGeometry(isTank?.7:isRifle?.16:.28,10,8),new THREE.MeshBasicMaterial({color:isTank?0xff8a35:0xffd18a,transparent:true,opacity:.95}));
+ flash.position.copy(origin);scene.add(flash);setTimeout(()=>{scene.remove(flash);flash.geometry.dispose();flash.material.dispose()},100);
+ const shell=new THREE.Mesh(new THREE.SphereGeometry(isTank?.22:isRifle?.035:.075,8,6),new THREE.MeshBasicMaterial({color:isTank?0xff9b43:isRifle?0xffe0a0:0xffc16a}));
+ shell.position.copy(origin);scene.add(shell);
+ projectiles.push({mesh:shell,origin:origin.clone(),direction,speed:isTank?95:isRifle?210:145,ttl:isTank?1.6:.55,damage:isTank?260:isRifle?12:30,radius:isTank?7:0.7,team:u.team,kind:u.kind,travel:0});
+}
 function fireSelected(){if(!directControl||!selected?.alive||fireCooldown>0)return;muzzleEffect(selected);fireCooldown=selected.kind==='TANK'?.95:selected.kind==='INFANTRY'?.22:.42}
 document.querySelector('#fireBtn').onclick=fireSelected;
 document.querySelector('#armorChoice').onchange=()=>{};document.querySelector('#applyLoad').onclick=()=>{const u=selected;if(u.kind!=='INFANTRY'){toast('请先选择步兵单位配置装备');return}const heavy=document.querySelector('#armorChoice').value==='heavy',helmet=document.querySelector('#helmetChoice').value;u.hp=u.maxHp=heavy?135:100;u.vestMesh.scale.set(heavy?1.28:.96,heavy?1.16:1,heavy?1.22:1);u.helmetMesh.scale.set(helmet==='heavy'?1.28:1,helmet==='heavy'?1.12:.78,helmet==='heavy'?1.25:1.08);u.backpackMesh.scale.set(document.querySelector('#kitChoice').value==='recon'?.72:1,document.querySelector('#kitChoice').value==='recon'?.8:1,document.querySelector('#kitChoice').value==='recon'?.72:1);u.loadout={armor:heavy?'heavy':'light',helmet,weapon:document.querySelector('#weaponChoice').value,kit:document.querySelector('#kitChoice').value};document.querySelector('#loadout').style.display='none';renderUnits();toast('装备配置已应用：'+(heavy?'重型':'轻型')+'防护方案')};
 document.querySelector('#loadBtn').onclick=()=>{document.querySelector('#loadout').style.display='block'};document.querySelector('#closeLoad').onclick=()=>document.querySelector('#loadout').style.display='none';
 
 let last=performance.now(),elapsed=0;
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(!paused){elapsed+=dt;fireCooldown=Math.max(0,fireCooldown-dt);if(directControl&&selected?.alive){const x=driveVector.x,z=driveVector.z;const len=Math.hypot(x,z)||1;if(crewControl&&selected.kind==='TANK'&&selected.crewActor){selected.crewActor.position.x=THREE.MathUtils.clamp(selected.crewActor.position.x+x*dt*1.8,-1.1,1.1);selected.crewActor.position.z=THREE.MathUtils.clamp(selected.crewActor.position.z+z*dt*1.8,-1.3,.65);if(x||z)selected.crewActor.rotation.y=Math.atan2(x,z)}else{selected.group.position.x+=x/len*selected.speed*dt*3.2;selected.group.position.z+=z/len*selected.speed*dt*3.2;if(x||z)selected.group.rotation.y=Math.atan2(x,z)}}units.forEach(u=>moveUnit(u,dt,elapsed))}if(viewMode!=='strategic'&&selected?.alive){const crewView=crewControl&&selected.kind==='TANK'&&selected.crewActor;const cameraActor=crewView?selected.crewActor:selected.group;const anchor=crewView?new THREE.Vector3(0,.8,.15):new THREE.Vector3(0,selected.kind==='INFANTRY'?1.45:1.8,0);cameraActor.localToWorld(anchor);const yaw=selected.group.rotation.y+(crewView?selected.crewActor.rotation.y:0);const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));if(viewMode==='first'){camera.position.copy(anchor);camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(12)).add(new THREE.Vector3(0,.15-lookPitch*10,0)))}else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}}if(viewMode==='strategic')controls.update();renderer.render(scene,camera);document.querySelector('#coords').innerHTML='CAM: '+viewMode.toUpperCase()+'<br>UNITS: '+units.filter(u=>u.alive).length}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(!paused){elapsed+=dt;fireCooldown=Math.max(0,fireCooldown-dt);if(directControl&&selected?.alive){const x=driveVector.x,z=driveVector.z;const len=Math.hypot(x,z)||1;if(crewControl&&selected.kind==='TANK'&&selected.crewActor){selected.crewActor.position.x=THREE.MathUtils.clamp(selected.crewActor.position.x+x*dt*1.8,-1.1,1.1);selected.crewActor.position.z=THREE.MathUtils.clamp(selected.crewActor.position.z+z*dt*1.8,-1.3,.65);if(x||z)selected.crewActor.rotation.y=Math.atan2(x,z)}else{selected.group.position.x+=x/len*selected.speed*dt*3.2;selected.group.position.z+=z/len*selected.speed*dt*3.2;if(x||z)selected.group.rotation.y=Math.atan2(x,z)}}units.forEach(u=>moveUnit(u,dt,elapsed));
+ for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i],step=p.speed*dt;p.mesh.position.addScaledVector(p.direction,step);p.travel+=step;p.ttl-=dt;
+  let impact=null;for(const v of units){if(!v.alive||v.team===p.team)continue;const rel=v.group.position.clone().add(new THREE.Vector3(0,1,0)).sub(p.mesh.position);if(rel.length()< (p.kind==='TANK'?3.0:1.05)){impact=v;break}}
+  if(impact||p.ttl<=0||p.travel>(p.kind==='TANK'?145:90)){const at=p.mesh.position.clone();
+   if(p.kind==='TANK'){const blast=new THREE.Mesh(new THREE.SphereGeometry(3.8,12,8),new THREE.MeshBasicMaterial({color:0xff7430,transparent:true,opacity:.45,wireframe:false}));blast.position.copy(at);scene.add(blast);setTimeout(()=>{scene.remove(blast);blast.geometry.dispose();blast.material.dispose()},220);
+    for(const v of units){if(v.alive&&v.team!==p.team){const d=v.group.position.distanceTo(at);if(d<7.5){v.hp=Math.max(0,v.hp-Math.round(p.damage*(1-d/10)));if(v.hp===0){v.alive=false;scene.remove(v.group)}}}}renderUnits();
+   }else if(impact){impact.hp=Math.max(0,impact.hp-p.damage);if(impact.hp===0){impact.alive=false;scene.remove(impact.group)}renderUnits()}
+   scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();projectiles.splice(i,1);
+  }
+ }
+}if(viewMode!=='strategic'&&selected?.alive){const crewView=crewControl&&selected.kind==='TANK'&&selected.crewActor;const cameraActor=crewView?selected.crewActor:selected.group;const anchor=crewView?new THREE.Vector3(0,.8,.15):new THREE.Vector3(0,selected.kind==='INFANTRY'?1.45:1.8,0);cameraActor.localToWorld(anchor);const yaw=selected.group.rotation.y+(crewView?selected.crewActor.rotation.y:0);const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));if(viewMode==='first'){camera.position.copy(anchor);camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(12)).add(new THREE.Vector3(0,.15-lookPitch*10,0)))}else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}}if(viewMode==='strategic')controls.update();renderer.render(scene,camera);document.querySelector('#coords').innerHTML='CAM: '+viewMode.toUpperCase()+'<br>UNITS: '+units.filter(u=>u.alive).length}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.15))});
 </script>
