@@ -167,8 +167,7 @@ public class MainActivity extends Activity {
         loadLocalEntry();
         handler.postDelayed(() -> {
             if (!pageFinished) showDiagnostic("启动超时：WebView 没有完成本地 HTML 加载。\n当前阶段：" + stage +
-                "\n成功读取的本地子资源数：" + intercepted.get() +
-                "\n若为 0，请检查 HTML/资源代理；若大于 0，请检查脚本执行错误。");
+                "\n请截图反馈本版显示的具体阶段。");
         },12000);
     }
 
