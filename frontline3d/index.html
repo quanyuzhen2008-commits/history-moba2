@@ -220,7 +220,7 @@ function addBattlefieldAsset(name,pos,targetSize,rotation){
   scene.add(model);
  },undefined,err=>console.warn('Battlefield asset unavailable:',name,err));
 }
-for(const [name,pos,size,rot] of battlefieldAssets)addBattlefieldAsset(name,pos,size,rot);
+battlefieldAssets.forEach(([name,pos,size,rot],i)=>{setTimeout(()=>addBattlefieldAsset(name,pos,size,rot),1800+i*650)});
 
 // Bare, snapped and scorched trees: no green foliage. Instancing keeps the wide map affordable.
 const burntMat=mat(0x282a25),branchMat=mat(0x34332d);
