@@ -225,7 +225,7 @@ function terrainHeight(x,z){
 window.__frontlineBootStage='terrain-geometry-create';const terrainGeo=new THREE.PlaneGeometry(720,720,256,256);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
 const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
 let terrainReady=false;
-const terrainTotal=tp.count,terrainChunk=1024,terrainPos=tp.array;
+const terrainTotal=tp.count,terrainChunk=1024;
 const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
 // No repeated transverse road bars: keep the road surface clean and avoid a grid-like appearance.
 const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);bindPbr('concrete',brickMat,2,2);bindPbr('rubble',brokenMat,2,2);bindPbr('concrete',roofMat,2,2);const buildingMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});bindPbr('concrete',buildingMaterial,1.25,1.25);
