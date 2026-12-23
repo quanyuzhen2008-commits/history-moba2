@@ -64,7 +64,7 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
  <div id="backgroundElapsed" style="margin-top:4px;text-align:right;font-size:9px;color:#aeb7aa">已用时 0 秒</div>
 </div>
 <script>
-(()=>{const started=performance.now();let reported=2,entered=false;const el=id=>document.getElementById(id);const show=(msg)=>{const p=el('bootSplash'),m=el('bootMessage');if(p&&m){p.style.display='flex';m.textContent='启动错误：'+String(msg).slice(0,220)}};window.__frontlineSetProgress=(pct,msg)=>{reported=Math.max(reported,Math.min(100,Number(pct)||0));const b=el('bootBar'),n=el('bootPercent'),m=el('bootMessage'),bb=el('backgroundBar'),bn=el('backgroundPercent'),bm=el('backgroundMessage');if(b)b.style.width=reported+'%';if(n)n.textContent=Math.floor(reported)+'%';if(bb)bb.style.width=reported+'%';if(bn)bn.textContent=Math.floor(reported)+'%';if(msg){if(m)m.textContent=msg;if(bm)bm.textContent=msg}};const tick=()=>{const sec=Math.floor((performance.now()-started)/1000),e=el('bootElapsed'),be=el('backgroundElapsed');if(e)e.textContent='已等待 '+sec+' 秒';if(be)be.textContent='已用时 '+sec+' 秒'};const timer=setInterval(tick,250);window.addEventListener('error',e=>show(e.message||'JavaScript / WebGL error'));window.addEventListener('unhandledrejection',e=>show(e.reason?.message||e.reason||'资源加载失败'));let bootWatchdog=setTimeout(()=>{const p=el('bootSplash'),m=el('bootMessage');if(p&&p.style.display!=='none'&&m){m.textContent=window.__frontlineModuleStarted?'核心战场仍在准备。进度没有被伪装成完成，请稍候或截图反馈。':'主游戏脚本未执行：本地 JS 文件加载失败或 WebView 拒绝执行。';let b=el('bootRetry');if(!b){b=document.createElement('button');b.id='bootRetry';b.textContent='重新启动';b.style.cssText='display:block;margin:18px auto 0;padding:10px 22px;border:1px solid #b6a675;border-radius:6px;background:#343d36;color:#eee;font-size:14px';b.onclick=()=>location.reload();m.parentNode.appendChild(b)}}},30000);window.__frontlineBootComplete=()=>{clearTimeout(bootWatchdog);entered=true;const p=el('bootSplash'),bg=el('backgroundProgress');if(p)p.style.display='none';if(bg)bg.style.display='block';window.__frontlineSetProgress(40,'核心战场已进入，正在后台加载完整战场…');const b=el('bootRetry');if(b)b.remove()};window.__frontlineAllAssetsReady=()=>{window.__frontlineSetProgress(100,'完整战场加载完成');const bm=el('backgroundMessage');if(bm)bm.textContent='完整战场加载完成';setTimeout(()=>{const bg=el('backgroundProgress');if(bg)bg.style.display='none';clearInterval(timer)},3500)};window.__frontlineShowError=show})();
+(()=>{const started=performance.now();let reported=2,entered=false;const el=id=>document.getElementById(id);const show=(msg)=>{const p=el('bootSplash'),m=el('bootMessage');if(p&&m){p.style.display='flex';m.textContent='启动错误：'+String(msg).slice(0,220)}};window.__frontlineSetProgress=(pct,msg)=>{reported=Math.max(reported,Math.min(100,Number(pct)||0));const b=el('bootBar'),n=el('bootPercent'),m=el('bootMessage'),bb=el('backgroundBar'),bn=el('backgroundPercent'),bm=el('backgroundMessage');if(b)b.style.width=reported+'%';if(n)n.textContent=Math.floor(reported)+'%';if(bb)bb.style.width=reported+'%';if(bn)bn.textContent=Math.floor(reported)+'%';if(msg){if(m)m.textContent=msg;if(bm)bm.textContent=msg}};const tick=()=>{const sec=Math.floor((performance.now()-started)/1000),e=el('bootElapsed'),be=el('backgroundElapsed');if(e)e.textContent='已等待 '+sec+' 秒';if(be)be.textContent='已用时 '+sec+' 秒'};const timer=setInterval(tick,250);window.addEventListener('error',e=>show(e.message||'JavaScript / WebGL error'));window.addEventListener('unhandledrejection',e=>show(e.reason?.message||e.reason||'资源加载失败'));let bootWatchdog=setTimeout(()=>{const p=el('bootSplash'),m=el('bootMessage');if(p&&p.style.display!=='none'&&m){m.textContent=window.__frontlineModuleStarted?'核心战场仍在准备。进度没有被伪装成完成，请稍候或截图反馈。':'主游戏脚本未执行：本地 JS 文件加载失败或 WebView 拒绝执行。';let b=el('bootRetry');if(!b){b=document.createElement('button');b.id='bootRetry';b.textContent='重新启动';b.style.cssText='display:block;margin:18px auto 0;padding:10px 22px;border:1px solid #b6a675;border-radius:6px;background:#343d36;color:#eee;font-size:14px';b.onclick=()=>location.reload();m.parentNode.appendChild(b)}}},12000);window.__frontlineBootComplete=()=>{clearTimeout(bootWatchdog);entered=true;const p=el('bootSplash'),bg=el('backgroundProgress');if(p)p.style.display='none';if(bg)bg.style.display='block';window.__frontlineSetProgress(40,'核心战场已进入，正在后台加载完整战场…');const b=el('bootRetry');if(b)b.remove()};window.__frontlineAllAssetsReady=()=>{window.__frontlineSetProgress(100,'完整战场加载完成');const bm=el('backgroundMessage');if(bm)bm.textContent='完整战场加载完成';setTimeout(()=>{const bg=el('backgroundProgress');if(bg)bg.style.display='none';clearInterval(timer)},3500)};window.__frontlineShowError=show})();
 </script>
 <div id="game"></div>
 <div id="top" class="panel"><div><div class="brand">普通战场</div><div class="sub">东欧战场地图 · EASTERN EUROPE</div></div><div id="status">FIELD COMMAND<br>SECTOR: EASTERN EUROPE</div></div>
@@ -97,7 +97,7 @@ function queueBackgroundJob(job,delay=75){backgroundJobs.push({job,delay});backg
 function beginAsyncAsset(){pendingAsyncAssets++;asyncLoadsStarted++;updateBackgroundProgress();}
 function endAsyncAsset(){pendingAsyncAssets=Math.max(0,pendingAsyncAssets-1);asyncLoadsFinished++;updateBackgroundProgress();}
 function updateBackgroundProgress(){if(!backgroundStarted)return;const q=backgroundTasksTotal?backgroundTasksDone/backgroundTasksTotal:1,t=terrainReady?1:(terrainTotal?terrainCursor/terrainTotal:0),a=asyncLoadsStarted?Math.min(1,asyncLoadsFinished/asyncLoadsStarted):0;const p=40+55*(q*.45+t*.30+a*.25);window.__frontlineSetProgress?.(Math.min(99,p),pendingAsyncAssets>0?'正在加载战场模型与贴图…（剩余 '+pendingAsyncAssets+' 项）':'正在部署战场细节… '+backgroundTasksDone+'/'+backgroundTasksTotal);if(!backgroundFinishNotified&&backgroundJobs.length===0&&pendingAsyncAssets===0&&terrainReady){backgroundFinishNotified=true;window.__frontlineSetProgress?.(100,'完整战场加载完成');window.__frontlineAllAssetsReady?.();}}
-function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;sun.shadow.needsUpdate=true;requestAnimationFrame(buildTerrainChunk);const run=()=>{if(!backgroundJobs.length){backgroundJobTimer=null;updateBackgroundProgress();return;}if(recentFrameMs>20){backgroundJobTimer=setTimeout(run,240);return;}const item=backgroundJobs.shift();try{item.job()}catch(err){console.warn('Background scene task failed:',err)}backgroundTasksDone++;updateBackgroundProgress();backgroundJobTimer=setTimeout(run,Math.max(item.delay,180))};backgroundJobTimer=setTimeout(run,220);}
+function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>requestAnimationFrame(buildTerrainChunk),450);const run=()=>{if(!backgroundJobs.length){backgroundJobTimer=null;updateBackgroundProgress();return;}if(document.visibilityState!=='visible'||recentFrameMs>18){backgroundJobTimer=setTimeout(run,300);return;}const item=backgroundJobs.shift();try{item.job()}catch(err){console.warn('Background scene task failed:',err)}backgroundTasksDone++;updateBackgroundProgress();backgroundJobTimer=setTimeout(run,Math.max(item.delay,260))};backgroundJobTimer=setTimeout(run,520);}
 const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
 const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb',ifv:'./models/tracked-ifv.glb'};
@@ -105,7 +105,7 @@ const assetStatus={infantry:false,tank:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
 let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',precision:'mediump'});}catch(e){window.__frontlineShowError?.('WebGL 初始化失败：'+(e?.message||e));throw e;}
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(innerWidth,innerHeight);window.__frontlineSetProgress?.(27,'图形引擎就绪，正在部署核心单位…');renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio,.95));renderer.setSize(innerWidth,innerHeight);window.__frontlineSetProgress?.(27,'图形引擎就绪，正在部署核心单位…');renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
 const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-90,135,75);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;sun.shadow.camera.near=1;sun.shadow.camera.far=420;sun.shadow.bias=-0.00045;sun.shadow.normalBias=0.065;sun.shadow.radius=4;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=false;scene.add(sun);
@@ -159,7 +159,7 @@ function terrainHeight(x,z){
 const terrainGeo=new THREE.PlaneGeometry(720,720,320,320);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
 const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
 let terrainReady=false,terrainCursor=0;
-const terrainTotal=tp.count,terrainChunk=2048;
+const terrainTotal=tp.count,terrainChunk=1024;
 function buildTerrainChunk(){
  try{
   const end=Math.min(terrainCursor+terrainChunk,terrainTotal);
@@ -403,7 +403,7 @@ document.querySelector('#loadBtn').onclick=()=>{document.querySelector('#loadout
 
 let last=performance.now(),elapsed=0,frameNo=0,hudTimer=0,aliveHudCount=units.length,playableShown=false;
 let perfWindow=0,perfFrames=0,slowFrames=0,fastFrames=0;
-let renderScale=Math.min(devicePixelRatio,1.15);
+let renderScale=Math.min(devicePixelRatio,.95);
 const hudCoords=document.querySelector('#coords');
 for(const [name,base] of pbrJobs)queueBackgroundJob(()=>loadPbr(name,base),180);
 for(const spawn of delayedUnits)queueBackgroundJob(()=>{spawn();renderUnits()},260);
@@ -415,7 +415,7 @@ function adaptRenderScale(frameMs){
  if(avg>18){slowFrames++;fastFrames=0}else if(avg<14.5){fastFrames++;slowFrames=0}else{slowFrames=0;fastFrames=0}
  let next=renderScale;
  if(slowFrames>=2){next=Math.max(.85,renderScale-.08);slowFrames=0}
- else if(fastFrames>=8){next=Math.min(Math.min(devicePixelRatio,1.35),renderScale+.025);fastFrames=0}
+ else if(fastFrames>=4){next=Math.min(Math.min(devicePixelRatio,1.15),renderScale+.04);fastFrames=0}
  if(Math.abs(next-renderScale)>.025){renderScale=next;renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false)}
 }
 function animate(now){
@@ -477,7 +477,7 @@ function animate(now){
  if(viewMode==='strategic')controls.update();
  // Preserve the full-resolution real-time shadow map, but refresh it every third frame to reduce GPU spikes.
  if(playableShown&&frameNo%3===0)sun.shadow.needsUpdate=true;
- renderer.render(scene,camera);
+ try{renderer.render(scene,camera)}catch(err){if(!playableShown)window.__frontlineShowError?.('首帧渲染失败：'+(err?.message||err));console.error('Battlefield render failed:',err);return;}
  const splashEl=document.querySelector('#bootSplash');
  if(splashEl&&!playableShown){playableShown=true;window.__frontlineSetProgress?.(40,'核心战场已就绪，正在进入…');window.__frontlineBootComplete?.();startBackgroundJobs();}
  hudTimer+=dt;if(hudTimer>=.25){hudTimer=0;updateHud()}
