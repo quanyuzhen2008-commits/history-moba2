@@ -70,20 +70,20 @@ const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
 const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb'};
 const assetStatus={infantry:false,tank:false};
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,520,980);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1400);camera.position.set(150,138,178);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=480;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
 const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-22,36,18);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4)};
 function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
-const ground=box(scene,600,.5,600,mats.ground,0,-.38,0);
-const road=box(scene,600,.04,16,mats.road,0,-.1,0,.12);
-for(let i=-292;i<293;i+=8){box(scene,3,.02,1.1,mats.mud,i,-.07,0,.12)}
+const ground=box(scene,720,.5,720,mats.ground,0,-.38,0);
+const road=box(scene,720,.04,16,mats.road,0,-.1,0,.12);
+for(let i=-352;i<353;i+=8){box(scene,3,.02,1.1,mats.mud,i,-.07,0,.12)}
 // procedural ground mottling
 const dirtCanvas=document.createElement('canvas');dirtCanvas.width=256;dirtCanvas.height=256;const cx=dirtCanvas.getContext('2d');cx.fillStyle='#69715c';cx.fillRect(0,0,256,256);
 for(let i=0;i<1600;i++){cx.fillStyle=['#5e6754','#7b795e','#4f5c4c','#89836a'][Math.floor(Math.random()*4)];cx.globalAlpha=.15+Math.random()*.3;cx.beginPath();cx.ellipse(Math.random()*256,Math.random()*256,2+Math.random()*8,1+Math.random()*5,Math.random()*3,0,Math.PI*2);cx.fill()}cx.globalAlpha=1;
@@ -98,15 +98,16 @@ londonBlock(-34,-27,15,10,0x806b5c);londonBlock(34,28,13,9,0x75665a);londonBlock
 function barrier(x,z,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);for(let i=0;i<4;i++)box(g,1.7,.65,.75,mats.sand,(i-1.5)*1.65,.33,0);box(g,7,.12,.95,mats.dark,0,.7,0)}
 barrier(-5,-6,.1);barrier(8,7,-.2);barrier(-22,3,.5);barrier(23,-5,-.4);
 function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cylinder(g,.22,.32,1.5,mats.mud,0,.75,0,7);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.15-i*.18,2.2,7),mat(i%2?0x435342:0x52634a));c.position.y=1.8+i*.65;c.castShadow=true;g.add(c)}}
-for(let i=0;i<360;i++){let x=(Math.random()-.5)*570,z=(Math.random()-.5)*570;if(Math.abs(z)<12||Math.abs(x)<12)continue;tree(x,z)}
+for(let i=0;i<220;i++){let x=(Math.random()-.5)*690,z=(Math.random()-.5)*690;if(Math.abs(z)<12||Math.abs(x)<12)continue;tree(x,z)}
 // scattered crater marks
-for(let i=0;i<180;i++){const c=new THREE.Mesh(new THREE.CircleGeometry(1.1+Math.random()*3.4,18),mat(0x4c4c3f));c.rotation.x=-Math.PI/2;c.position.set((Math.random()-.5)*550,.005,(Math.random()-.5)*550);c.scale.y=.5+Math.random()*.35;scene.add(c)}
+for(let i=0;i<240;i++){const c=new THREE.Mesh(new THREE.CircleGeometry(1.1+Math.random()*3.4,18),mat(0x4c4c3f));c.rotation.x=-Math.PI/2;c.position.set((Math.random()-.5)*690,.005,(Math.random()-.5)*690);c.scale.y=.5+Math.random()*.35;scene.add(c)}
 
 // 0.4 eastern-European rural terrain dressing: crop stubble, shell scars and burnt timber.
 const strawMat=mat(0x9b8950),stubbleMat=mat(0x746b42),burntMat=mat(0x282a25);
-for(let patch=0;patch<46;patch++){const px=(Math.random()-.5)*540,pz=(Math.random()-.5)*540;if(Math.abs(pz)<20)continue;for(let n=0;n<85;n++){const x=px+(Math.random()-.5)*22,z=pz+(Math.random()-.5)*18;const stalk=new THREE.Mesh(new THREE.CylinderGeometry(.018,.035,.35+Math.random()*.5,4),Math.random()>.5?strawMat:stubbleMat);stalk.position.set(x,.22,z);stalk.rotation.z=(Math.random()-.5)*.35;scene.add(stalk)}}
+const stalkGeo=new THREE.CylinderGeometry(.018,.035,1,4),stalkMesh=new THREE.InstancedMesh(stalkGeo,strawMat,3600),stalkDummy=new THREE.Object3D();
+for(let n=0;n<3600;n++){const x=(Math.random()-.5)*690,z=(Math.random()-.5)*690;if(Math.abs(z)<24){stalkDummy.position.set(x,-20,z)}else{stalkDummy.position.set(x,.22,z);stalkDummy.rotation.z=(Math.random()-.5)*.35;stalkDummy.scale.set(1,.35+Math.random()*.65,1)}stalkDummy.updateMatrix();stalkMesh.setMatrixAt(n,stalkDummy.matrix)}stalkMesh.instanceMatrix.needsUpdate=true;scene.add(stalkMesh);
 function burntTree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cylinder(g,.12,.25,3,burntMat,0,1.5,0,6);for(let b=0;b<4;b++){const branch=cylinder(g,.045,.09,1.7,burntMat,(Math.random()-.5)*.8,2.3,(Math.random()-.5)*.8,5);branch.rotation.z=(Math.random()-.5)*1.4;branch.rotation.x=(Math.random()-.5)*.8}}
-for(let i=0;i<42;i++)burntTree((Math.random()-.5)*520,(Math.random()-.5)*520);
+for(let i=0;i<58;i++)burntTree((Math.random()-.5)*680,(Math.random()-.5)*680);
 function sandbag(parent,x,y,z,rot=0){const b=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.52,3,7),mat(0xaaa080));b.position.set(x,y,z);b.rotation.z=Math.PI/2;b.rotation.y=rot;b.castShadow=true;b.receiveShadow=true;parent.add(b)}
 function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);
  const cut=box(g,length,.65,2.8,mat(0x39372e),0,-.26,0);cut.position.y=-.22;
@@ -114,7 +115,7 @@ function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.se
  for(let side of [-1,1]){for(let i=0;i<Math.ceil(length/1.15);i++){const xx=-length/2+.55+i*1.15;sandbag(g,xx,.36,side*1.72);if(i%2===0)sandbag(g,xx+.35,.66,side*1.72,.1)}}
  for(let i=0;i<Math.ceil(length/4);i++){const xx=-length/2+2+i*4;box(g,.14,.45,.18,mat(0x4b4231),xx,.08,0)}
 }
-const trenchRuns=[[-40,-18,42,.08],[-12,-15,30,.08],[20,-12,48,.08],[-35,15,36,-.12],[4,18,55,-.12],[48,20,34,-.12],[-90,-35,42,.2],[95,34,48,-.18]];
+const trenchRuns=[[-70,-18,62,.08],[-18,-15,48,.08],[38,-12,70,.08],[104,-8,44,.08],[-68,15,56,-.12],[-8,18,70,-.12],[66,20,58,-.12],[128,24,48,-.12],[-150,-42,64,.2],[170,44,72,-.18]];
 for(const t of trenchRuns)trenchSegment(...t);
 // dugouts, timber revetments and covered firing bays as scenery
 function dugout(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);box(g,5,.55,4,mat(0x4c4436),0,.15,0);for(let i=-2;i<=2;i++)box(g,.18,.45,4,mat(0x3c3429),i,0,0);box(g,5,.28,4,mat(0x514638),0,.58,0);for(let i=0;i<6;i++)box(g,.16,.12,4.2,mat(0x3b3328),-2.3+i*.9,.78,0)}
