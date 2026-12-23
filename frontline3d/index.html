@@ -130,14 +130,14 @@ function refreshVisibleTerrainChunks(){
   const center=box.getCenter(new THREE.Vector3());
   if(center.distanceTo(camPos)>radius||!frustum.intersectsBox(box))continue;
   terrainQueuedKeys.add(key);terrainChunkQueue.push({key,cx,cz,c0,c1,r0,r1});
-  if(!detailQueuedKeys.has(key)){detailQueuedKeys.add(key);const wx=-360+(cx+.5)*TERRAIN_CHUNK_CELLS*(720/256),wz=360-(cz+.5)*TERRAIN_CHUNK_CELLS*(720/256);queueBackgroundJob(()=>buildVisibleChunkDetails(cx,cz),85,wx,wz);}
+  if(!detailQueuedKeys.has(key)){detailQueuedKeys.add(key);const wx=-360+(cx+.5)*TERRAIN_CHUNK_CELLS*(720/256),wz=-360+(cz+.5)*TERRAIN_CHUNK_CELLS*(720/256);queueBackgroundJob(()=>buildVisibleChunkDetails(cx,cz),85,wx,wz);}
   if(terrainInitialTarget===0)terrainInitialKeys.add(key);
  }
  if(terrainInitialTarget===0&&terrainInitialKeys.size>0)terrainInitialTarget=terrainInitialKeys.size;
 }
 function isWorldPointVisible(x,z){if(!currentViewFrustum)return true;const p=new THREE.Vector3(x,1,z);return p.distanceTo(currentViewPosition)<420&&currentViewFrustum.containsPoint(p)}
 function buildVisibleChunkDetails(cx,cz){
- const minX=-360+cx*90,minZ=360-(cz+1)*90,maxX=minX+90,maxZ=minZ+90;
+ const minX=-360+cx*90,minZ=-360+cz*90,maxX=minX+90,maxZ=minZ+90;
  let seed=(cx*73856093)^(cz*19349663);const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  const treeMat=mat(0x282a25),branchMat=mat(0x34332d),trunkGeo=new THREE.CylinderGeometry(.12,.28,1,6),branchGeo=new THREE.CylinderGeometry(.035,.085,1,5);
  const trunk=new THREE.InstancedMesh(trunkGeo,treeMat,6),branches=new THREE.InstancedMesh(branchGeo,branchMat,18),dummy=new THREE.Object3D();let tn=0,bn=0;
