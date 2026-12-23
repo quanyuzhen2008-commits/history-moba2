@@ -21,12 +21,23 @@ jobs:
       - name: Prepare bundled Three.js and local 3D models
         run: |
           set -euo pipefail
-          mkdir -p android/app/src/main/assets/vendor/three-addons android/app/src/main/assets/models
+          mkdir -p android/app/src/main/assets/vendor/three-addons android/app/src/main/assets/models android/app/src/main/assets/textures
           npm install --prefix /tmp/frontline3d-deps --no-audit --no-fund three@0.160.0
           cp /tmp/frontline3d-deps/node_modules/three/build/three.module.js android/app/src/main/assets/vendor/three.module.js
           cp -R /tmp/frontline3d-deps/node_modules/three/examples/jsm/. android/app/src/main/assets/vendor/three-addons/
           curl --fail --location --retry 3 --retry-delay 2 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o android/app/src/main/assets/models/infantry-soldier.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o android/app/src/main/assets/models/main-battle-tank.glb
+          download_pbr() {
+            asset="$1"
+            for map in diff nor_dx rough; do
+              curl --fail --location --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$asset/${asset}_${map}_2k.jpg" -o "android/app/src/main/assets/textures/${asset}_${map}_2k.jpg"
+              test -s "android/app/src/main/assets/textures/${asset}_${map}_2k.jpg"
+            done
+          }
+          download_pbr dirt
+          download_pbr asphalt_01
+          download_pbr concrete
+          download_pbr rocks_ground_08
           for f in android/app/src/main/assets/models/*.glb; do
             test "$(head -c 4 "$f")" = glTF
             test "$(stat -c%s "$f")" -gt 50000
@@ -34,6 +45,8 @@ jobs:
           test -s android/app/src/main/assets/vendor/three.module.js
           test -s android/app/src/main/assets/vendor/three-addons/controls/OrbitControls.js
           test -s android/app/src/main/assets/vendor/three-addons/loaders/GLTFLoader.js
+          test "$(find android/app/src/main/assets/textures -type f -name '*.jpg' | wc -l)" -eq 12
+          test "$(du -sb android/app/src/main/assets/textures | cut -f1)" -gt 10000000
           cp frontline3d/index.html android/app/src/main/assets/index.html
       - name: Set up Java
         uses: actions/setup-java@v4
