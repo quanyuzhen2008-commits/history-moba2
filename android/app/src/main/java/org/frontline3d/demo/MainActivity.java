@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         }, 4000);
         final String js = "(function(){var c=document.querySelector('canvas');" +
             "return JSON.stringify({ready:document.readyState,title:document.title,module:!!window.__frontlineModuleStarted," +
-            "playable:!!window.__frontlinePlayableShown,error:window.__frontlineLastError||'',bundleFailed:!!window.__frontlineBundleLoadFailed," +
+            "playable:!!window.__frontlinePlayableShown,bootStage:window.__frontlineBootStage||'not-reported',error:window.__frontlineLastError||'',bundleFailed:!!window.__frontlineBundleLoadFailed," +
             "canvas:!!c,canvasCount:document.querySelectorAll('canvas').length,scriptCount:document.scripts.length})})()";
         try {
             web.evaluateJavascript(js, result -> {
@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
                         } else if (data.optBoolean("bundleFailed", false)) {
                             showDiagnostic("本地游戏主脚本加载失败。请截图反馈完整诊断。");
                         } else if (data.optBoolean("module", false)) {
-                            updateStatus("游戏脚本已执行，正在创建图形引擎并绘制第一帧…");
+                            updateStatus("游戏脚本已执行；内部阶段：" + data.optString("bootStage", "未知") + "；正在创建图形引擎并绘制第一帧…");
                         } else if (pageCommitted) {
                             updateStatus("HTML 已加载，主游戏脚本尚未执行；正在检查本地脚本加载…");
                         }
@@ -311,6 +311,20 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            web.setWebViewRenderProcessClient(new android.webkit.WebViewRenderProcessClient() {
+                @Override public void onRenderProcessUnresponsive(WebView view, android.webkit.WebViewRenderProcess renderer) {
+                    showDiagnostic("Android WebView 渲染进程无响应；游戏阶段：" + stage + "。保留现场，不自动重载。");
+                    Log.e(TAG, "WEBVIEW_RENDERER_UNRESPONSIVE url=" + view.getUrl());
+                }
+                @Override public void onRenderProcessResponsive(WebView view, android.webkit.WebViewRenderProcess renderer) {
+                    Log.i(TAG, "WEBVIEW_RENDERER_RESPONSIVE url=" + view.getUrl());
+                }
+            });
+        }
 
         bootStartedAt = SystemClock.elapsedRealtime();
         handler.post(bootTicker);
