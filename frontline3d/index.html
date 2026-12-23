@@ -476,7 +476,7 @@ function animate(now){
  }
  if(viewMode==='strategic')controls.update();
  // Preserve the full-resolution real-time shadow map, but refresh it every third frame to reduce GPU spikes.
- if(frameNo%3===0)sun.shadow.needsUpdate=true;
+ if(playableShown&&frameNo%3===0)sun.shadow.needsUpdate=true;
  renderer.render(scene,camera);
  const splashEl=document.querySelector('#bootSplash');
  if(splashEl&&!playableShown){playableShown=true;window.__frontlineSetProgress?.(40,'核心战场已就绪，正在进入…');window.__frontlineBootComplete?.();startBackgroundJobs();}
