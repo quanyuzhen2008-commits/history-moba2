@@ -105,7 +105,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-window.__frontlineModuleStarted=true;window.__frontlineSetProgress?.(10,'游戏脚本已启动，正在创建核心战场…');
+window.__frontlineModuleStarted=true;window.__frontlineBootStage='module-started';window.__frontlineSetProgress?.(10,'游戏脚本已启动，正在创建核心战场…');
 const backgroundJobs=[];let backgroundJobTimer=null,backgroundTasksTotal=0,backgroundTasksDone=0,pendingAsyncAssets=0,asyncLoadsStarted=0,asyncLoadsFinished=0,backgroundStarted=false,backgroundFinishNotified=false,recentFrameMs=16.7;
 function queueBackgroundJob(job,delay=75){backgroundJobs.push({job,delay});backgroundTasksTotal++;}
 function beginAsyncAsset(){pendingAsyncAssets++;asyncLoadsStarted++;updateBackgroundProgress();}
@@ -116,10 +116,10 @@ const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
 const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb',ifv:'./models/tracked-ifv.glb'};
 const assetStatus={infantry:false,tank:false};
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
+window.__frontlineBootStage='scene-create';const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power',precision:'lowp',stencil:false,depth:true});}catch(e){window.__frontlineShowError?.('WebGL 初始化失败：'+(e?.message||e));throw e;}
-renderer.setPixelRatio(Math.min(devicePixelRatio,.55));renderer.setSize(innerWidth,innerHeight);window.__frontlineSetProgress?.(27,'低负载图形引擎就绪，正在部署完整战场…');renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+let renderer;window.__frontlineBootStage='webgl-context-create';try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false});window.__frontlineBootStage='webgl-context-ready';}catch(e){window.__frontlineBootStage='webgl-context-error';window.__frontlineShowError?.('WebGL 初始化失败：'+(e?.message||e));throw e;}
+renderer.setPixelRatio(Math.min(devicePixelRatio,.45));renderer.setSize(innerWidth,innerHeight);window.__frontlineSetProgress?.(27,'低负载图形引擎就绪，正在部署完整战场…');renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
 const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-90,135,75);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;sun.shadow.camera.near=1;sun.shadow.camera.far=420;sun.shadow.bias=-0.00045;sun.shadow.normalBias=0.065;sun.shadow.radius=4;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=false;scene.add(sun);
@@ -197,7 +197,7 @@ function terrainHeight(x,z){
  for(const seg of segs){const {a,dx,dz,l2}=seg,t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1),d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
  return h;
 }
-const terrainGeo=new THREE.PlaneGeometry(720,720,320,320);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
+window.__frontlineBootStage='terrain-geometry-create';const terrainGeo=new THREE.PlaneGeometry(720,720,256,256);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
 const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
 let terrainReady=false,terrainCursor=0;
 const terrainTotal=tp.count,terrainChunk=1024;
@@ -307,7 +307,7 @@ function dugout(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotat
 for(const args of [[-90,54,0],[18,68,Math.PI/2],[210,-138,Math.PI/2]])queueBackgroundJob(()=>dugout(...args),220);
 
 const teams={RU:{name:'俄军小队',color:0x66745a,band:0xb43c3c,side:'RU'},UA:{name:'乌军小队',color:0x697d80,band:0xe5c342,side:'UA'},IF:{name:'国际志愿兵',color:0x88785e,band:0xd8d2bd,side:'IF'}};
-const units=[];
+window.__frontlineBootStage='unit-system-create';const units=[];
 function soldier(team,x,z,index){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
  const cloth=mat(teams[team].color),skin=mat(0xb99b7b),gear=mat(0x303a32),boots=mat(0x242a27),band=mat(teams[team].band,.65),metal=mat(0x252b2a);
@@ -461,7 +461,7 @@ function adaptRenderScale(frameMs){
  if(Math.abs(next-renderScale)>.025){renderScale=next;renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false)}
 }
 function animate(now){
- requestAnimationFrame(animate);
+ window.__frontlineBootStage='first-frame-loop-started';requestAnimationFrame(animate);
  const frameMs=Math.min(now-last,50),dt=Math.min(frameMs/1000,.04);last=now;recentFrameMs=frameMs;frameNo++;
  if(!paused){
   elapsed+=dt;fireCooldown=Math.max(0,fireCooldown-dt);
