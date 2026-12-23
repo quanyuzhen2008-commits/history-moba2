@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         web.setLayerType(View.LAYER_TYPE_HARDWARE,null);
 
-        setStage("WebView 已创建，正在从 APK 直接读取入口文件…");
+        setStage("WebView 已创建，正在连接 APK 本地资源入口…");
         loadLocalEntry();
         handler.postDelayed(() -> {
             if (!pageFinished) showDiagnostic("启动超时：WebView 没有完成本地 HTML 加载。\n当前阶段：" + stage +
