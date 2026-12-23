@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private boolean playable;
     private boolean probeBusy;
     private boolean probeTimedOut;
+    private boolean fallbackAttempted;
     private long probeStartedAt;
     private String stage = "正在创建 Android WebView…";
     private String lastJsState = "网页脚本尚未回报";
@@ -150,13 +151,34 @@ public class MainActivity extends Activity {
         playable = false;
         probeBusy = false;
         probeTimedOut = false;
+        fallbackAttempted = false;
         lastJsState = "等待本地 HTML";
         showDiagnostic("正在打开 APK 内置 index.html…");
         web.loadUrl(BASE_URL + "index.html");
+        // If appassets never reaches WebView callbacks, verify the packaged HTML
+        // natively and retry through Android's APK asset URL.
+        handler.postDelayed(() -> {
+            if (generation != bootGeneration || playable || web == null || pageCommitted || fallbackAttempted) return;
+            fallbackAttempted = true;
+            long assetBytes = -1;
+            try (java.io.InputStream in = getAssets().open("index.html")) {
+                assetBytes = in.available();
+            } catch (Exception assetError) {
+                showDiagnostic("Android 原生也无法读取 APK 内 index.html：" + assetError.getClass().getSimpleName() + ": " + assetError.getMessage());
+                return;
+            }
+            showDiagnostic("5 秒内未收到页面提交回调；APK 内 index.html 可读取（" + assetBytes +
+                " 字节），正在切换备用本地加载通道…");
+            Log.w(TAG, "FALLBACK_TO_ANDROID_ASSET bytes=" + assetBytes + " webUrl=" + web.getUrl() +
+                " progress=" + web.getProgress());
+            web.stopLoading();
+            web.loadUrl("file:///android_asset/index.html");
+        }, 5000);
         handler.postDelayed(() -> {
             if (generation == bootGeneration && !playable && web != null) {
-                showDiagnostic("启动超过 15 秒仍未进入战场。当前阶段：" + stage +
-                    "\n请截图；不要再靠猜测进度判断是否完成。");
+                showDiagnostic("启动超过 15 秒仍未进入战场。备用通道：" + (fallbackAttempted ? "已尝试" : "未触发") +
+                    "；当前 URL：" + web.getUrl() + "；WebView 进度：" + web.getProgress() +
+                    "\\n请截图反馈，保留当前诊断信息。");
             }
         }, 15000);
     }
@@ -272,7 +294,9 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSafeBrowsingEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setAllowFileAccess(false);
+        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setAllowContentAccess(false);
         settings.setLoadsImagesAutomatically(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
