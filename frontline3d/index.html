@@ -97,7 +97,16 @@ const controls=new OrbitControls(camera,renderer.domElement);controls.target.set
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
 const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-90,135,75);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;sun.shadow.camera.near=1;sun.shadow.camera.far=420;sun.shadow.bias=-0.00045;sun.shadow.normalBias=0.065;sun.shadow.radius=4;sun.shadow.autoUpdate=true;scene.add(sun);
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const pbrLoader=new THREE.TextureLoader(),pbrSets={},pbrTargets={};
+function applyPbr(name,maps,material,rx,ry){
+ for(const [key,tex] of Object.entries(maps)){tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter}
+ material.color.set(0xffffff);material.map=maps.map;material.normalMap=maps.normal;material.roughnessMap=maps.rough;material.normalScale.set(.72,.72);material.needsUpdate=true;
+}
+function bindPbr(name,material,rx,ry){(pbrTargets[name]??=[]).push({material,rx,ry});if(pbrSets[name])applyPbr(name,pbrSets[name],material,rx,ry)}
+function loadPbr(name,base){const files={map:`./textures/${base}_diff_2k.jpg`,normal:`./textures/${base}_nor_dx_2k.jpg`,rough:`./textures/${base}_rough_2k.jpg`},maps={};for(const [key,url] of Object.entries(files)){pbrLoader.load(url,tex=>{if(key==='map')tex.colorSpace=THREE.SRGBColorSpace;maps[key]=tex;if(Object.keys(maps).length===3){pbrSets[name]=maps;for(const t of pbrTargets[name]||[])applyPbr(name,maps,t.material,t.rx,t.ry)}},undefined,err=>console.warn('PBR texture unavailable:',url,err))}}
+loadPbr('dirt','dirt');loadPbr('asphalt','asphalt_01');loadPbr('concrete','concrete');loadPbr('rubble','rocks_ground_08');
 const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4)};
+bindPbr('dirt',mats.ground,14,14);bindPbr('asphalt',mats.road,1,36);
 function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 // Deep soil slab plus a real displaced terrain skin. The slab is 4m thick;
@@ -135,7 +144,7 @@ function terrainHeight(x,z){
  return h;
 }
 const terrainGeo=new THREE.PlaneGeometry(720,720,480,480);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
-const terrain=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({map:tex,roughness:1}));terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
+const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
 let terrainReady=false,terrainCursor=0;
 const terrainTotal=tp.count,terrainChunk=8192;
 function buildTerrainChunk(){
@@ -153,7 +162,7 @@ function buildTerrainChunk(){
 requestAnimationFrame(buildTerrainChunk);
 const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
 // No repeated transverse road bars: keep the road surface clean and avoid a grid-like appearance.
-const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);
+const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);bindPbr('concrete',brickMat,2,2);bindPbr('rubble',brokenMat,2,2);bindPbr('concrete',roofMat,2,2);
 function mergedBoxMesh(parts){const positions=[],normals=[],colors=[],indices=[];let offset=0;for(const p of parts){const [w,h,d,x,y,z,rot,color]=p;const geo=new THREE.BoxGeometry(w,h,d);const m=new THREE.Matrix4().makeRotationY(rot||0);m.setPosition(x,y,z);geo.applyMatrix4(m);const pa=geo.getAttribute('position'),na=geo.getAttribute('normal'),idx=geo.index;const c=new THREE.Color(color||0x75604e);for(let i=0;i<pa.count;i++){positions.push(pa.getX(i),pa.getY(i),pa.getZ(i));normals.push(na.getX(i),na.getY(i),na.getZ(i));colors.push(c.r,c.g,c.b)}for(let i=0;i<idx.count;i++)indices.push(idx.getX(i)+offset);offset+=pa.count;geo.dispose()}const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));out.setIndex(indices);return out}
 function villageHouse(x,z,w=12,depth=9,floors=2,damage=.45,rot=0){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
