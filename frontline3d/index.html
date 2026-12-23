@@ -110,7 +110,7 @@ function burntTree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.ad
 for(let i=0;i<58;i++)burntTree((Math.random()-.5)*680,(Math.random()-.5)*680);
 function sandbag(parent,x,y,z,rot=0){const b=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.52,3,7),mat(0xaaa080));b.position.set(x,y,z);b.rotation.z=Math.PI/2;b.rotation.y=rot;b.castShadow=true;b.receiveShadow=true;parent.add(b)}
 function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);
- const cut=box(g,length,.65,2.8,mat(0x39372e),0,-.26,0);cut.position.y=-.22;
+ const cut=box(g,length,.25,2.8,mat(0x39372e),0,-.36,0);
  box(g,length,.22,1.0,mat(0x655b45),0,-.55,0);
  for(let side of [-1,1]){for(let i=0;i<Math.ceil(length/1.15);i++){const xx=-length/2+.55+i*1.15;sandbag(g,xx,.36,side*1.72);if(i%2===0)sandbag(g,xx+.35,.66,side*1.72,.1)}}
  for(let i=0;i<Math.ceil(length/4);i++){const xx=-length/2+2+i*4;box(g,.14,.45,.18,mat(0x4b4231),xx,.08,0)}
@@ -181,7 +181,7 @@ if(u.mixer){const nextState=u.isMoving&&u.walkAction?'walk':'idle';if(nextState!
 
 // Direct-control layer: touch buttons and keyboard both drive the selected unit.
 let directControl=false,crewControl=false,driveVector={x:0,z:0},fireCooldown=0;
-function setDirect(on){directControl=on;document.querySelector('#directPad').style.display=on?'grid':'none';document.querySelector('#fireBtn').style.display=on?'block':'none';document.querySelector('#directBtn').classList.toggle('selected',on);toast(on?'直接操控已开启：方向键/WASD + 开火':'返回小队指令模式')}
+function setDirect(on){directControl=on;if(on&&selected)selected.target=null;document.querySelector('#directPad').style.display=on?'grid':'none';document.querySelector('#fireBtn').style.display=on?'block':'none';document.querySelector('#directBtn').classList.toggle('selected',on);toast(on?'直接操控已开启：方向键/WASD + 开火':'返回小队指令模式')}
 document.querySelector('#directBtn').onclick=()=>setDirect(!directControl);
 document.querySelector('#crewBtn').onclick=()=>{const tankUnit=selected.kind==='ARMOR'?selected:units.find(u=>u.kind==='ARMOR'&&u.team===selected.team&&u.alive);if(!tankUnit){toast('当前小队没有可用坦克');return}select(tankUnit);crewControl=!crewControl;setDirect(true);document.querySelector('#crewBtn').classList.toggle('selected',crewControl);toast(crewControl?'坦克乘员视角：控制炮塔与主炮，不移动整车':'坦克驾驶视角：方向键控制整车')};
 function setDir(k,v){if(k==='f')driveVector.z=v?-1:0;if(k==='b')driveVector.z=v?1:0;if(k==='l')driveVector.x=v?-1:0;if(k==='r')driveVector.x=v?1:0}
