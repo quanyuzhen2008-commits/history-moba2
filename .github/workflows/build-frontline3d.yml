@@ -22,9 +22,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p android/app/src/main/assets/vendor/three-addons android/app/src/main/assets/models android/app/src/main/assets/textures
-          npm install --prefix /tmp/frontline3d-deps --no-audit --no-fund three@0.160.0
+          npm install --prefix /tmp/frontline3d-deps --no-audit --no-fund three@0.160.0 esbuild
           cp /tmp/frontline3d-deps/node_modules/three/build/three.module.js android/app/src/main/assets/vendor/three.module.js
           cp -R /tmp/frontline3d-deps/node_modules/three/examples/jsm/. android/app/src/main/assets/vendor/three-addons/
+          # Bundle ES modules into one classic script: Android WebView import-map support varies by device.
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path("frontline3d/index.html")
+          html=p.read_text()
+          match=re.search(r'<script type="module">\\s*(.*?)\\s*</script>',html,re.S)
+          if not match:
+              raise SystemExit("Could not find the 3D module script")
+          pathlib.Path("/tmp/frontline3d-main.js").write_text(match.group(1))
+          html=html[:match.start()]+'<script src="./frontline3d.bundle.js"></script>'+html[match.end():]
+          html=re.sub(r'<script type="importmap">.*?</script>\\s*',"",html,flags=re.S)
+          pathlib.Path("android/app/src/main/assets/index.html").write_text(html)
+          PY
+          /tmp/frontline3d-deps/node_modules/.bin/esbuild /tmp/frontline3d-main.js --bundle --format=iife --target=chrome80 --node-path=/tmp/frontline3d-deps/node_modules --outfile=android/app/src/main/assets/frontline3d.bundle.js
           curl --fail --location --retry 3 --retry-delay 2 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o android/app/src/main/assets/models/infantry-soldier.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o android/app/src/main/assets/models/main-battle-tank.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/tracked-infantry-fighting-vehicle/v1/lod0.glb' -o android/app/src/main/assets/models/tracked-ifv.glb
@@ -48,7 +62,8 @@ jobs:
           test -s android/app/src/main/assets/vendor/three-addons/loaders/GLTFLoader.js
           test "$(find android/app/src/main/assets/textures -type f -name '*.jpg' | wc -l)" -eq 12
           test "$(du -sb android/app/src/main/assets/textures | cut -f1)" -gt 10000000
-          cp frontline3d/index.html android/app/src/main/assets/index.html
+          test -s android/app/src/main/assets/frontline3d.bundle.js
+          grep -q 'frontline3d.bundle.js' android/app/src/main/assets/index.html
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
