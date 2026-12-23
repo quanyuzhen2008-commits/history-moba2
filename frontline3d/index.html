@@ -38,17 +38,29 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 #loadout select{background:#303a34;color:#eee;border:1px solid #888;padding:7px;border-radius:5px;max-width:55%}
 #crew{font-size:10px;color:#d9cda8;margin-top:8px}
 @media(max-width:600px){#extra{bottom:68px;max-width:60%}#directPad{bottom:72px;grid-template-columns:repeat(3,38px)}#directPad button{height:37px}#fireBtn{width:64px;height:64px;bottom:120px}}
+
+/* 0.5 restored military field HUD */
+#left{max-height:45vh;overflow:auto}#right{max-height:45vh;overflow:auto}
+#viewModes{position:fixed;top:66px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:3}
+#viewModes button{background:#1b2420e8;border-color:#8d9478;font-weight:800;letter-spacing:.5px}#viewModes button.selected{background:#897747;border-color:#e0ce91}
+#moveStick{position:fixed;left:18px;bottom:82px;width:142px;height:142px;border-radius:50%;background:radial-gradient(circle,#8e98744a 0 23%,#303c35a8 24% 68%,#161d1bd9 69%);border:2px solid #a9a98b88;z-index:4;touch-action:none;display:none}
+#moveStick:after{content:'';position:absolute;width:48px;height:48px;border-radius:50%;left:45px;top:45px;background:#b8b58caa;border:2px solid #e0d8ae;box-shadow:0 2px 12px #0009;transform:translate(var(--stick-x,0px),var(--stick-y,0px))}
+#directPad{display:none!important}#extra{bottom:12px;max-width:68%;z-index:4}#fireBtn{z-index:4}
+#loadout{z-index:8;background:linear-gradient(145deg,#17201def,#252c26f2);border:1px solid #b6a675;box-shadow:0 20px 80px #000c}#loadout h2{font-size:20px;letter-spacing:1px}#loadout .loadrow{padding:13px;font-size:14px}#loadout select{font-size:13px}
+#vehiclePanel{position:fixed;right:10px;bottom:82px;width:220px;max-height:40vh;overflow:auto;z-index:5;padding:10px;display:none}.vehicleChoice{display:flex;justify-content:space-between;width:100%;margin:5px 0;text-align:left}
+#viewHint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);color:#ddd7bd;font-size:10px;pointer-events:none;z-index:2;text-shadow:0 1px 4px #000}
+@media(max-width:600px){#viewModes{top:62px}#viewModes button{padding:7px 8px;font-size:9px}#moveStick{width:128px;height:128px;bottom:76px}#moveStick:after{left:39px;top:39px}#extra{bottom:10px;max-width:72%}#vehiclePanel{width:190px;bottom:76px}}
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div id="top" class="panel"><div><div class="brand">FRONTLINE 3D</div><div class="sub">EASTERN EUROPEAN THEATER · FIELD BUILD 0.4</div></div><div id="status">EASTERN FRONT<br>SECTOR: OPEN COUNTRY</div></div>
-<div id="left" class="panel"><h3>FIELD UNITS / 单位</h3><div id="units"></div></div>
-<div id="right" class="panel"><h3>COMMAND / 指令</h3><div class="actions"><button id="move" class="selected">移动</button><button id="attack">交战</button><button id="camera">镜头复位</button><button id="pause">暂停</button></div><p style="font-size:9px;color:#aeb5a7;line-height:1.5;margin:9px 1px 1px">选中单位后点击地面下达移动指令。拖动旋转视角，双指缩放。</p></div>
+<div id="top" class="panel"><div><div class="brand">FRONTLINE 3D</div><div class="sub">东欧战场地图 · EASTERN EUROPE BATTLEFIELD</div></div><div id="status">FIELD COMMAND<br>SECTOR: EASTERN EUROPE</div></div>
+<div id="left" class="panel"><h3>战场单位 / FIELD UNITS</h3><div id="units"></div><button id="openVehicles" style="width:100%;margin-top:7px">载具库 / VEHICLES</button></div>
+<div id="viewModes"><button id="viewStrategic" class="selected">大战场</button><button id="viewThird">第三人称</button><button id="viewFirst">第一人称</button></div><div id="right" class="panel"><h3>COMMAND / 指令</h3><div class="actions"><button id="move" class="selected">移动</button><button id="attack">交战</button><button id="camera">镜头复位</button><button id="pause">暂停</button></div><p style="font-size:9px;color:#aeb5a7;line-height:1.5;margin:9px 1px 1px">选中单位后点击地面下达移动指令。拖动旋转视角，双指缩放。</p></div>
 <div id="bottom"><div id="hint" class="panel">东欧乡野战区：大尺度农田、战壕与沙袋、弹坑、焦枯树木、受损建筑。可切换单兵/坦克直接操控并调整装备。</div><div id="coords" class="panel">CAM: ORBIT<br>UNITS: 06</div></div>
 <div id="toast" class="panel"></div>
 <div id="extra"><button id="directBtn">直接操控</button><button id="crewBtn">坦克乘员</button><button id="loadBtn">装备改装</button></div>
-<div id="directPad" style="display:none"><span></span><button data-dir="f">▲</button><span></span><button data-dir="l">◀</button><button data-dir="b">▼</button><button data-dir="r">▶</button></div>
+<div id="moveStick" aria-label="虚拟摇杆"></div><div id="viewHint">大战场指挥视角 · 拖动旋转 / 双指缩放</div><div id="vehiclePanel" class="panel"><h3>载具选择 / VEHICLE GARAGE</h3><div id="vehicleChoices"></div><button id="closeVehicles">关闭</button></div>
 <button id="fireBtn" style="display:none">开火</button>
 <div id="loadout" class="panel"><h2>单兵装备配置 / LOADOUT</h2>
 <div class="loadrow"><span>防弹衣等级</span><select id="armorChoice"><option value="light">轻型防弹衣</option><option value="heavy">重型防弹衣</option></select></div>
@@ -56,7 +68,7 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 <div class="loadrow"><span>主武器外观</span><select id="weaponChoice"><option value="ak">AK 系列步枪</option><option value="carbine">短管卡宾枪</option></select></div>
 <div class="loadrow"><span>携行装备</span><select id="kitChoice"><option value="standard">标准背心与背包</option><option value="recon">轻量化携行具</option></select></div>
 <p style="font-size:10px;color:#b8b9ad;line-height:1.6">配置仅影响游戏角色外观与抽象属性，不对应现实防护等级或真实装备性能。</p>
-<button id="applyLoad">应用配置</button> <button id="closeLoad">关闭</button><div id="crew">当前：步兵直接操控可用 WASD 或屏幕方向键；坦克可直接驾驶并开火。</div></div>
+<button id="applyLoad">应用配置</button> <button id="closeLoad">关闭</button><div id="crew">当前操控：虚拟摇杆移动，右侧开火；可切换第一/第三人称与大战场指挥视角。</div></div>
 
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/three-addons/"}}
@@ -72,11 +84,11 @@ const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-ba
 const assetStatus={infantry:false,tank:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',precision:'mediump'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
-const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-22,36,18);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-22,36,18);sun.castShadow=false;scene.add(sun);
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4)};
 function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
@@ -153,19 +165,19 @@ function soldier(team,x,z,index){
  const head=new THREE.Mesh(new THREE.SphereGeometry(.17,12,10),skin);head.position.y=1.52;head.castShadow=true;g.add(head);
  const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,12,8,0,Math.PI*2,0,Math.PI/2),mat(0x3c493b));helmet.position.y=1.64;helmet.scale.set(1,.78,1.08);g.add(helmet);
  const backpack=box(g,.42,.55,.2,gear,0,1.08,-.27);box(g,.18,.24,.15,mat(0x4b5141),-.3,.94,-.02);box(g,.18,.24,.15,mat(0x4b5141),.3,.94,-.02);
- limb(-.39,1.15,.02,.58,.105,cloth,-.25);limb(.39,1.15,.02,.58,.105,cloth,.25);
+ const leftArm=limb(-.39,1.15,.02,.58,.105,cloth,-.25),rightArm=limb(.39,1.15,.02,.58,.105,cloth,.25);
  const leftBand=box(g,.25,.12,.25,band,-.42,1.28,.015);leftBand.rotation.z=-.25;const rightBand=box(g,.25,.12,.25,band,.42,1.28,.015);rightBand.rotation.z=.25;
- limb(-.17,.43,0,.68,.12,mat(0x4c5545),-.04);limb(.17,.43,0,.68,.12,mat(0x4c5545),.04);
+ const leftLeg=limb(-.17,.43,0,.68,.12,mat(0x4c5545),-.04),rightLeg=limb(.17,.43,0,.68,.12,mat(0x4c5545),.04);
  box(g,.2,.16,.34,boots,-.17,.12,.09);box(g,.2,.16,.34,boots,.17,.12,.09);
  const rifle=new THREE.Group();rifle.position.set(.18,1.05,.32);rifle.rotation.x=.12;rifle.rotation.y=-.06;g.add(rifle);
  box(rifle,.105,.11,.36,mat(0x493b2c),0,0,-.32);box(rifle,.13,.14,.38,gear,0,0,.02);box(rifle,.12,.105,.4,mat(0x4a5148),0,.015,.37);
  const barrel=cylinder(rifle,.027,.027,.68,metal,0,.035,.88,8);barrel.rotation.x=Math.PI/2;
  box(rifle,.095,.2,.13,mat(0x343a31),0,-.16,.16,-.08);box(rifle,.065,.09,.18,mat(0x33372f),0,.105,.04);box(rifle,.055,.08,.1,mat(0x33372f),0,.12,.55);box(rifle,.075,.16,.12,mat(0x393e35),0,-.12,-.03,.12);
- const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6,mixer:null,walkAction:null,idleAction:null,isMoving:false,animState:'idle',helmetMesh:helmet,vestMesh:torso,backpackMesh:backpack,rifleGroup:rifle};units.push(u);return u;
+ const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6,mixer:null,walkAction:null,idleAction:null,isMoving:false,animState:'idle',helmetMesh:helmet,vestMesh:torso,backpackMesh:backpack,rifleGroup:rifle,limbs:{leftArm,rightArm,leftLeg,rightLeg}};units.push(u);return u;
 }
 function tank(team,x,z){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const u={id:units.length+1,team,group:g,hp:520,maxHp:520,target:null,alive:true,kind:'ARMOR',speed:.62,phase:0};units.push(u);
+ const u={id:units.length+1,team,group:g,hp:520,maxHp:520,target:null,alive:true,kind:'TANK',vehicleName:'T-72 主战坦克',speed:.62,phase:0};units.push(u);
  const paint=mat(teams[team].color),dark=mat(0x252b28),track=mat(0x202522),steel=mat(0x4a5149);
  box(g,3.1,.82,6.4,paint,0,.95,0);box(g,2.8,.72,4.7,mat(0x5b6550),0,1.55,-.25);
  for(const side of [-1,1]){box(g,.48,.88,6.35,track,side*1.68,.76,0);for(let i=0;i<9;i++){const wheel=cylinder(g,.34,.34,.16,steel,side*1.72,.62,-2.55+i*.63,12);wheel.rotation.z=Math.PI/2}for(let i=0;i<6;i++)box(g,.52,.18,.55,dark,side*1.68,.25,-2.45+i*.82)}
@@ -187,8 +199,8 @@ soldier('RU',-10,-10,0);soldier('RU',-12,-11,1);tank('RU',-16,-8);
 soldier('UA',10,10,0);soldier('UA',12,11,1);tank('UA',16,8);
 soldier('IF',-3,13,0);soldier('IF',-5,14,1);
 const unitsEl=document.querySelector('#units');let selected=units[0],mode='move',paused=false;
-function renderUnits(){unitsEl.innerHTML='';units.forEach(u=>{const d=document.createElement('div');d.className='unit'+(u===selected?' active':'');d.innerHTML='<b>'+u.team+' · '+(u.kind==='ARMOR'?'装甲车':'步兵')+' #'+u.id+'</b><div class="hp"><i style="width:'+(u.hp/u.maxHp*100)+'%"></i></div>';d.onclick=()=>select(u);unitsEl.appendChild(d)})}
-function select(u){selected=u;renderUnits();toast('已选中 '+u.team+' '+(u.kind==='ARMOR'?'装甲单位':'步兵'))}
+function renderUnits(){unitsEl.innerHTML='';units.forEach(u=>{const d=document.createElement('div');d.className='unit'+(u===selected?' active':'');d.innerHTML='<b>'+u.team+' · '+(u.kind==='TANK'?'主战坦克':u.kind==='IFV'?'步兵战车':u.kind==='APC'?'装甲输送车':'步兵')+' #'+u.id+'</b><div class="hp"><i style="width:'+(u.hp/u.maxHp*100)+'%"></i></div>';d.onclick=()=>select(u);unitsEl.appendChild(d)})}
+function select(u){selected=u;renderUnits();toast('已选中 '+u.team+' '+(u.kind==='TANK'?'主战坦克':u.kind==='IFV'?'步兵战车':u.kind==='APC'?'装甲输送车':'步兵'))}
 function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1500)}
 renderUnits();
 document.querySelector('#move').onclick=()=>setMode('move');document.querySelector('#attack').onclick=()=>setMode('attack');
@@ -207,7 +219,7 @@ if(u.mixer){const nextState=u.isMoving&&u.walkAction?'walk':'idle';if(nextState!
 let directControl=false,crewControl=false,driveVector={x:0,z:0},fireCooldown=0;
 function setDirect(on){directControl=on;if(on&&selected)selected.target=null;document.querySelector('#directPad').style.display=on?'grid':'none';document.querySelector('#fireBtn').style.display=on?'block':'none';document.querySelector('#directBtn').classList.toggle('selected',on);toast(on?'直接操控已开启：方向键/WASD + 开火':'返回小队指令模式')}
 document.querySelector('#directBtn').onclick=()=>setDirect(!directControl);
-document.querySelector('#crewBtn').onclick=()=>{const tankUnit=selected.kind==='ARMOR'?selected:units.find(u=>u.kind==='ARMOR'&&u.team===selected.team&&u.alive);if(!tankUnit){toast('当前小队没有可用坦克');return}select(tankUnit);crewControl=!crewControl;if(tankUnit.crewActor)tankUnit.crewActor.visible=crewControl;setDirect(true);document.querySelector('#crewBtn').classList.toggle('selected',crewControl);toast(crewControl?'车长/炮手位置：可单独移动乘员并开火':'坦克驾驶视角：方向键控制整车')};
+document.querySelector('#crewBtn').onclick=()=>{const tankUnit=selected.kind==='ARMOR'?selected:units.find(u=>u.kind!=='INFANTRY'&&u.team===selected.team&&u.alive);if(!tankUnit){toast('当前小队没有可用坦克');return}select(tankUnit);crewControl=!crewControl;if(tankUnit.crewActor)tankUnit.crewActor.visible=crewControl;setDirect(true);document.querySelector('#crewBtn').classList.toggle('selected',crewControl);toast(crewControl?'车长/炮手位置：可单独移动乘员并开火':'坦克驾驶视角：方向键控制整车')};
 function setDir(k,v){if(k==='f')driveVector.z=v?-1:0;if(k==='b')driveVector.z=v?1:0;if(k==='l')driveVector.x=v?-1:0;if(k==='r')driveVector.x=v?1:0}
 document.querySelectorAll('[data-dir]').forEach(b=>{const k=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();setDir(k,true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>setDir(k,false)))});
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
