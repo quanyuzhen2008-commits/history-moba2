@@ -152,13 +152,9 @@ function buildVisibleChunkDetails(cx,cz){
  }
 }
 function buildVisibleTerrainChunk(task){
- for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){
-  const i=row*257+col,j=i*3;terrainPos[j+1]=terrainHeight(terrainPos[j],terrainPos[j+2]);
- }
- terrainDoneKeys.add(task.key);terrainCompleted+=(task.c1-task.c0+1)*(task.r1-task.r0+1);tp.needsUpdate=true;terrainNormalsDirty=true;
- if(!terrainReady&&terrainInitialTarget>0&&[...terrainInitialKeys].every(k=>terrainDoneKeys.has(k))){
-  terrainReady=true;window.__frontlineBootStage='initial-visible-terrain-ready';
- }
+ if(terrainWorkerReady){dispatchTerrainChunk(task);return}
+ const ys=[];for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){const i=row*257+col;ys.push(terrainHeight(terrainPos[i*3],terrainPos[i*3+2]))}
+ finishTerrainChunk(task,ys);
 }
 function runMapWorkStealingFrame(){
  if(document.visibilityState!=='visible'){requestAnimationFrame(runMapWorkStealingFrame);return;}
@@ -183,10 +179,11 @@ function runMapWorkStealingFrame(){
   try{terrainGeo.computeVertexNormals();lastTerrainNormalsAt=performance.now();terrainNormalsDirty=false;}catch(err){console.warn('Terrain normals update failed:',err);}
  }
  if(claimed||terrainClaims)updateBackgroundProgress();
- if(backgroundJobs.some(j=>!j.done&&(j.x==null||isWorldPointVisible(j.x,j.z)))||terrainChunkQueue.length||!terrainReady||pendingAsyncAssets>0)requestAnimationFrame(runMapWorkStealingFrame);
+ pumpTerrainWorkerQueue();
+ if(backgroundJobs.some(j=>!j.done&&(j.x==null||isWorldPointVisible(j.x,j.z)))||terrainChunkQueue.length||terrainWorkerPending>0||terrainWorkerQueue.length||!terrainReady||pendingAsyncAssets>0)requestAnimationFrame(runMapWorkStealingFrame);
  else {terrainPumpStarted=false;updateBackgroundProgress();}
 }
-function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;refreshVisibleTerrainChunks();setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>{if(!terrainPumpStarted){terrainPumpStarted=true;requestAnimationFrame(runMapWorkStealingFrame);}},120);}
+function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;initTerrainWorkers();refreshVisibleTerrainChunks();setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>{if(!terrainPumpStarted){terrainPumpStarted=true;requestAnimationFrame(runMapWorkStealingFrame);}},120);}
 const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
 const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb',ifv:'./models/tracked-ifv.glb'};
@@ -272,6 +269,45 @@ function terrainHeight(x,z){
  for(const seg of segs){const {a,dx,dz,l2}=seg,t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1),d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
  return h;
 }
+
+/* Real background workers for startup terrain calculations.
+   Ten logical work slots share a small physical worker pool to avoid oversubscribing phones. */
+const terrainWorkerPool=[],terrainWorkerQueue=[];let terrainWorkerPending=0,terrainWorkerReady=false;
+const terrainWorkerSource = `
+let craters=[],segments=[];
+function heightAt(x,z){
+ let h=0;
+ for(const c of craters){const d=Math.hypot(x-c.x,z-c.z);if(d<c.r){const t=d/c.r;h=Math.min(h,-c.depth*Math.pow(1-t*t,1.35))}else if(d<c.r*1.28){const t=(d-c.r)/(.28*c.r);h=Math.max(h,.18*Math.sin(Math.PI*t))}}
+ for(const s of segments){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[1])*dz)/l2)),d=Math.hypot(x-s.a[0]-t*dx,z-s.a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
+ return h;
+}
+self.onmessage=e=>{const m=e.data;if(m.type==='init'){craters=m.craters;segments=m.segments;self.postMessage({type:'ready'});return}
+ if(m.type==='chunk'){const xs=m.xs,zs=m.zs,ys=new Float32Array(xs.length);for(let i=0;i<xs.length;i++)ys[i]=heightAt(xs[i],zs[i]);self.postMessage({type:'chunk',id:m.id,ys},[ys.buffer])}}
+`;
+let terrainWorkerId=0;
+function finishTerrainChunk(task,ys){
+ let n=0;for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){const i=row*257+col;terrainPos[i*3+1]=ys[n++];}
+ terrainDoneKeys.add(task.key);terrainCompleted+=(task.c1-task.c0+1)*(task.r1-task.r0+1);tp.needsUpdate=true;terrainNormalsDirty=true;
+ if(!terrainReady&&terrainInitialTarget>0&&[...terrainInitialKeys].every(k=>terrainDoneKeys.has(k))){terrainReady=true;window.__frontlineBootStage='initial-visible-terrain-ready';}
+ updateBackgroundProgress();requestAnimationFrame(runMapWorkStealingFrame);
+}
+function dispatchTerrainChunk(task){
+ const xs=[],zs=[];for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){const i=row*257+col;xs.push(terrainPos[i*3]);zs.push(terrainPos[i*3+2]);}
+ const worker=terrainWorkerPool.find(w=>!w.busy);
+ if(!worker){terrainWorkerQueue.push(task);return}
+ worker.busy=true;worker.task=task;terrainWorkerPending++;
+ worker.postMessage({type:'chunk',id:++terrainWorkerId,xs:new Float32Array(xs),zs:new Float32Array(zs)});
+}
+function pumpTerrainWorkerQueue(){for(const w of terrainWorkerPool){if(w.busy||!terrainWorkerQueue.length)continue;dispatchTerrainChunk(terrainWorkerQueue.shift())}}
+function initTerrainWorkers(){
+ try{
+  const blob=new Blob([terrainWorkerSource],{type:'text/javascript'}),url=URL.createObjectURL(blob);
+  const count=Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1));
+  for(let i=0;i<count;i++){const w=new Worker(url);w.busy=false;w.onmessage=e=>{const m=e.data;if(m.type==='ready')return;if(m.type==='chunk'&&w.task){const task=w.task;w.task=null;w.busy=false;terrainWorkerPending=Math.max(0,terrainWorkerPending-1);finishTerrainChunk(task,m.ys);pumpTerrainWorkerQueue()}};w.onerror=err=>{console.warn('Terrain worker failed; synchronous fallback will be used',err);w.failed=true;};w.postMessage({type:'init',craters:craterCenters,segments:trenchRoutes.flatMap(route=>route.slice(0,-1).map((a,i)=>({a,b:route[i+1]})))});terrainWorkerPool.push(w)}
+  URL.revokeObjectURL(url);terrainWorkerReady=terrainWorkerPool.length>0;
+ }catch(err){console.warn('Web Worker unavailable; use frame-budget fallback',err);terrainWorkerReady=false}
+}
+
 window.__frontlineBootStage='terrain-geometry-create';const terrainGeo=new THREE.PlaneGeometry(720,720,256,256);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
 const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
 let terrainReady=false;

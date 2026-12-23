@@ -317,7 +317,7 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             web.setWebViewRenderProcessClient(new android.webkit.WebViewRenderProcessClient() {
                 @Override public void onRenderProcessUnresponsive(WebView view, android.webkit.WebViewRenderProcess renderer) {
-                    showDiagnostic("Android WebView 渲染进程无响应；游戏阶段：" + stage + "。保留现场，不自动重载。");
+                    showDiagnostic("Android WebView 渲染进程无响应。当前网页状态：" + lastJsState + "。已保留现场，不自动重载。");
                     Log.e(TAG, "WEBVIEW_RENDERER_UNRESPONSIVE url=" + view.getUrl());
                 }
                 @Override public void onRenderProcessResponsive(WebView view, android.webkit.WebViewRenderProcess renderer) {
