@@ -39,8 +39,12 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const root=document.querySelector('#game');
+const assetLoader=new GLTFLoader();
+const assetUrls={infantry:'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb',tank:'https://cdn.3dassets.dev/assets/23667/v1/model.glb'};
+const assetStatus={infantry:false,tank:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,42,105);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,220);camera.position.set(24,27,30);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -77,11 +81,13 @@ function soldier(team,x,z,index){const g=new THREE.Group();g.position.set(x,0,z)
 cylinder(g,.24,.28,.78,cloth,0,.85,0,8);const head=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),skin);head.position.y=1.37;g.add(head);
 const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,10,7,0,Math.PI*2,0,Math.PI/2),gear);helmet.position.y=1.48;g.add(helmet);
 box(g,.12,.62,.14,cloth,-.3,.78,0,.1);box(g,.12,.62,.14,cloth,.3,.78,0,-.1);box(g,.15,.16,.32,boots,-.13,.12,.03);box(g,.15,.16,.32,boots,.13,.12,.03);
-const rifle=box(g,.09,.09,.82,gear,.2,1.03,.35,-.12);rifle.rotation.x=.08;
-const pack=box(g,.42,.48,.2,gear,0,.91,-.22);
-const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6};units.push(u);return u}
+const rifle=box(g,.09,.09,.82,gear,.2,1.03,.35,-.12);rifle.rotation.x=.08;box(g,.42,.48,.2,gear,0,.91,-.22);
+const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6,mixer:null,walkAction:null,idleAction:null,isMoving:false};units.push(u);
+assetLoader.load(assetUrls.infantry,gltf=>{if(!u.alive)return;while(g.children.length)g.remove(g.children[0]);const model=gltf.scene;model.scale.setScalar(1);model.position.y=0;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];o.material=ms.map(m=>{const n=m.clone();if(n.color)n.color.multiply(new THREE.Color(teams[team].color).lerp(new THREE.Color(0xffffff),.55));return n})[0]||o.material}}});g.add(model);u.mixer=new THREE.AnimationMixer(model);const idle=gltf.animations.find(a=>/idle/i.test(a.name))||gltf.animations[0];const walk=gltf.animations.find(a=>/walk/i.test(a.name));if(idle){u.idleAction=u.mixer.clipAction(idle);u.idleAction.play()}if(walk)u.walkAction=u.mixer.clipAction(walk);assetStatus.infantry=true;},undefined,err=>{console.warn('Infantry GLB failed; procedural fallback retained',err)});
+return u}
 function tank(team,x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const color=mat(teams[team].color);box(g,2.5,.65,4.2,color,0,.85,0);box(g,1.55,.65,1.7,color,0,1.45,-.25);box(g,.22,.2,2.6,mats.metal,0,1.55,1.3);for(const side of [-1,1]){box(g,.4,.58,4.4,mats.dark,side*1.32,.65,0);for(let i=0;i<5;i++){const w=cylinder(g,.28,.28,.15,mats.metal,side*1.37,.48,-1.5+i*.72,12);w.rotation.z=Math.PI/2}}
-const u={id:units.length+1,team,group:g,hp:260,maxHp:260,target:null,alive:true,kind:'ARMOR',speed:.75,phase:0};units.push(u);return u}
+const u={id:units.length+1,team,group:g,hp:260,maxHp:260,target:null,alive:true,kind:'ARMOR',speed:.75,phase:0};units.push(u);
+assetLoader.load(assetUrls.tank,gltf=>{if(!u.alive)return;while(g.children.length)g.remove(g.children[0]);const model=gltf.scene;model.scale.setScalar(.48);model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const m=o.material.clone();if(m.color)m.color.multiply(new THREE.Color(teams[team].color).lerp(new THREE.Color(0xffffff),.48));o.material=m}}});g.add(model);assetStatus.tank=true;},undefined,err=>console.warn('Tank GLB failed; procedural fallback retained',err));return u}
 soldier('RU',-10,-10,0);soldier('RU',-12,-11,1);tank('RU',-16,-8);
 soldier('UA',10,10,0);soldier('UA',12,11,1);tank('UA',16,8);
 soldier('IF',-3,13,0);soldier('IF',-5,14,1);
@@ -98,8 +104,9 @@ const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),plane=new THREE.Plan
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.target!==renderer.domElement)return;pointer.x=e.clientX/innerWidth*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(units.filter(u=>u.alive).map(u=>u.group),true);let found=null;if(hits.length){let o=hits[0].object;while(o&&!units.some(u=>u.group===o))o=o.parent;found=units.find(u=>u.group===o)}
 if(found){if(mode==='attack'&&selected.team!==found.team){found.hp=Math.max(0,found.hp-(selected.kind==='ARMOR'?35:18));if(found.hp===0){found.alive=false;scene.remove(found.group);toast('目标单位已退出演习')}else toast('命中判定：目标受损');renderUnits()}else select(found);return}
 if(ray.ray.intersectPlane(plane,hit)){if(mode==='move'&&selected.alive){selected.target=hit.clone();toast('移动目标已下达')}else if(mode==='attack'){toast('请点击敌方单位作为目标')}}});
-function moveUnit(u,dt,t){if(!u.alive)return;if(u.target){const dx=u.target.x-u.group.position.x,dz=u.target.z-u.group.position.z,dist=Math.hypot(dx,dz);if(dist>.25){const step=Math.min(dist,u.speed*dt);u.group.position.x+=dx/dist*step;u.group.position.z+=dz/dist*step;u.group.rotation.y=Math.atan2(dx,dz)}else u.target=null}
-if(u.kind==='INFANTRY'){u.group.position.y=Math.sin(t*5+u.phase)*.025}else{u.group.position.y=0}}
+function moveUnit(u,dt,t){if(!u.alive)return;u.isMoving=false;if(u.target){const dx=u.target.x-u.group.position.x,dz=u.target.z-u.group.position.z,dist=Math.hypot(dx,dz);if(dist>.25){const step=Math.min(dist,u.speed*dt);u.group.position.x+=dx/dist*step;u.group.position.z+=dz/dist*step;u.group.rotation.y=Math.atan2(dx,dz);u.isMoving=true}else u.target=null}
+if(u.kind==='INFANTRY'&&!u.mixer){u.group.position.y=Math.sin(t*5+u.phase)*.025}else{u.group.position.y=0}
+if(u.mixer){if(u.isMoving&&u.walkAction){u.idleAction?.fadeOut(.18);u.walkAction.reset().fadeIn(.18).play()}else if(u.idleAction){u.walkAction?.fadeOut(.18);u.idleAction.reset().fadeIn(.18).play()}u.mixer.update(dt)}}
 let last=performance.now(),elapsed=0;
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(!paused){elapsed+=dt;units.forEach(u=>moveUnit(u,dt,elapsed))}controls.update();renderer.render(scene,camera);document.querySelector('#coords').innerHTML='CAM: ORBIT<br>UNITS: '+units.filter(u=>u.alive).length}
 requestAnimationFrame(animate);
