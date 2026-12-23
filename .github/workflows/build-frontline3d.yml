@@ -18,9 +18,22 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: frontline3d-prototype
-      - name: Prepare Android WebView assets
+      - name: Prepare bundled Three.js and local 3D models
         run: |
-          mkdir -p android/app/src/main/assets
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets/vendor/three-addons android/app/src/main/assets/models
+          npm install --prefix /tmp/frontline3d-deps --no-audit --no-fund three@0.160.0
+          cp /tmp/frontline3d-deps/node_modules/three/build/three.module.js android/app/src/main/assets/vendor/three.module.js
+          cp -R /tmp/frontline3d-deps/node_modules/three/examples/jsm/. android/app/src/main/assets/vendor/three-addons/
+          curl --fail --location --retry 3 --retry-delay 2 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o android/app/src/main/assets/models/infantry-soldier.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o android/app/src/main/assets/models/main-battle-tank.glb
+          for f in android/app/src/main/assets/models/*.glb; do
+            test "$(head -c 4 "$f")" = glTF
+            test "$(stat -c%s "$f")" -gt 50000
+          done
+          test -s android/app/src/main/assets/vendor/three.module.js
+          test -s android/app/src/main/assets/vendor/three-addons/controls/OrbitControls.js
+          test -s android/app/src/main/assets/vendor/three-addons/loaders/GLTFLoader.js
           cp frontline3d/index.html android/app/src/main/assets/index.html
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -34,6 +47,18 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
+      - name: Verify APK contains local runtime and real GLB assets
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" | tee /tmp/frontline3d-apk-files.txt
+          unzip -l "$APK" | grep -q 'assets/models/infantry-soldier.glb'
+          unzip -l "$APK" | grep -q 'assets/models/main-battle-tank.glb'
+          unzip -l "$APK" | grep -q 'assets/vendor/three.module.js'
+          unzip -l "$APK" | grep -q 'assets/vendor/three-addons/loaders/GLTFLoader.js'
+          APK_BYTES=$(stat -c%s "$APK")
+          echo "Verified APK bytes: $APK_BYTES"
+          test "$APK_BYTES" -gt 500000
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
