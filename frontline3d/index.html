@@ -156,6 +156,13 @@ function tank(team,x,z){
  const dome=new THREE.Mesh(new THREE.SphereGeometry(1.05,12,8,0,Math.PI*2,0,Math.PI/2),paint);dome.position.y=.18;dome.scale.set(1.05,.72,1.25);turret.add(dome);
  box(turret,.22,.22,3.7,steel,0,.18,2.15);const barrel=cylinder(turret,.095,.11,3.9,dark,0,.18,2.2,10);barrel.rotation.x=Math.PI/2;box(turret,.7,.18,.8,dark,.65,.65,-.2);
  for(const side of [-1,1])for(let i=0;i<3;i++)box(turret,.42,.26,.5,mat(0x65705c),side*.8,.36,-.65+i*.52,.12);
+ const crewActor=new THREE.Group();crewActor.position.set(0,2.1,-.65);crewActor.visible=false;g.add(crewActor);
+ const crewCloth=mat(teams[team].color),crewHelmet=mat(0x3d493b),crewGear=mat(0x303a32);
+ const crewBody=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.42,4,8),crewCloth);crewBody.position.y=.45;crewBody.castShadow=true;crewActor.add(crewBody);
+ const crewHead=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),mat(0xb99b7b));crewHead.position.y=.82;crewActor.add(crewHead);
+ const crewCap=new THREE.Mesh(new THREE.SphereGeometry(.17,10,7,0,Math.PI*2,0,Math.PI/2),crewHelmet);crewCap.position.y=.92;crewActor.add(crewCap);
+ box(crewActor,.36,.28,.22,crewGear,0,.46,.14);
+ u.crewActor=crewActor;
  assetLoader.load(assetUrls.tank,gltf=>{if(!u.alive)return;const model=gltf.scene;model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const scale=7.4/(Math.max(size.x,size.z)||1);model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const arr=Array.isArray(o.material)?o.material:[o.material];o.material=arr.map(m=>{const n=m.clone();if(n.color)n.color.multiply(new THREE.Color(teams[team].color).lerp(new THREE.Color(0xffffff),.18));return n})}}});while(g.children.length)g.remove(g.children[0]);g.add(model);g.add(crewActor);u.model=model;u.tankLength=7.4;},undefined,err=>console.warn('Tank GLB failed; detailed T-72-style fallback retained',err));
  return u;
 }
