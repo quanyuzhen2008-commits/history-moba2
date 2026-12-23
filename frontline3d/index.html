@@ -110,9 +110,9 @@ const backgroundJobs=[];const MAP_WORKERS=10;let backgroundJobCursor=0,backgroun
 function queueBackgroundJob(job,delay=75,x=null,z=null){backgroundJobs.push({job,weight:delay,x,z,done:false});backgroundTasksTotal++;}
 function beginAsyncAsset(){pendingAsyncAssets++;asyncLoadsStarted++;updateBackgroundProgress();}
 function endAsyncAsset(){pendingAsyncAssets=Math.max(0,pendingAsyncAssets-1);asyncLoadsFinished++;updateBackgroundProgress();}
-function updateBackgroundProgress(){if(!backgroundStarted)return;const visiblePending=backgroundJobs.reduce((n,j)=>n+(!j.done&&(j.x==null||isWorldPointVisible(j.x,j.z))?1:0),0);const q=(backgroundTasksDone+visiblePending)>0?backgroundTasksDone/(backgroundTasksDone+visiblePending):1,t=terrainReady?1:(terrainInitialTarget?Math.min(1,terrainDoneKeys.size/Math.max(1,terrainInitialTarget)):0),a=asyncLoadsStarted?Math.min(1,asyncLoadsFinished/asyncLoadsStarted):0;const p=40+55*(q*.45+t*.30+a*.25);window.__frontlineSetProgress?.(Math.min(99,p),pendingAsyncAssets>0?'10个协作工位正在分配战场任务…（剩余模型 '+pendingAsyncAssets+' 项）':'动态任务分配中… '+backgroundTasksDone+'/'+backgroundTasksTotal+' 项');if(!backgroundFinishNotified&&visiblePending===0&&pendingAsyncAssets===0&&terrainReady){backgroundFinishNotified=true;window.__frontlineSetProgress?.(100,'完整战场加载完成');window.__frontlineAllAssetsReady?.();}}
+function updateBackgroundProgress(){if(!backgroundStarted)return;const visiblePending=backgroundJobs.reduce((n,j)=>n+(!j.done&&(j.x==null||isWorldPointVisible(j.x,j.z))?1:0),0);const q=(backgroundTasksDone+visiblePending)>0?backgroundTasksDone/(backgroundTasksDone+visiblePending):1,t=terrainReady?1:(terrainInitialTarget?Math.min(1,terrainDoneKeys.size/Math.max(1,terrainInitialTarget)):0),a=asyncLoadsStarted?Math.min(1,asyncLoadsFinished/asyncLoadsStarted):0;const p=40+55*(q*.45+t*.30+a*.25);window.__frontlineSetProgress?.(Math.min(99,p),pendingAsyncAssets>0?'10个协作工位正在分配战场任务…（剩余模型 '+pendingAsyncAssets+' 项）':'动态任务分配中… '+backgroundTasksDone+'/'+(backgroundTasksDone+visiblePending)+' 项可见任务');if(!backgroundFinishNotified&&visiblePending===0&&pendingAsyncAssets===0&&terrainReady){backgroundFinishNotified=true;window.__frontlineSetProgress?.(100,'完整战场加载完成');window.__frontlineAllAssetsReady?.();}}
 const TERRAIN_CELLS=256,TERRAIN_CHUNK_CELLS=32,TERRAIN_CHUNKS_PER_AXIS=TERRAIN_CELLS/TERRAIN_CHUNK_CELLS;
-const terrainChunkQueue=[],terrainQueuedKeys=new Set(),terrainDoneKeys=new Set(),terrainInitialKeys=new Set();
+const terrainChunkQueue=[],terrainQueuedKeys=new Set(),terrainDoneKeys=new Set(),terrainInitialKeys=new Set(),detailQueuedKeys=new Set();
 let terrainInitialTarget=0,terrainNormalsDirty=false,lastTerrainNormalsAt=0,currentViewFrustum=null,currentViewPosition=new THREE.Vector3();
 function refreshVisibleTerrainChunks(){
  if(!camera||!renderer||!terrainGeo)return;
@@ -130,11 +130,27 @@ function refreshVisibleTerrainChunks(){
   const center=box.getCenter(new THREE.Vector3());
   if(center.distanceTo(camPos)>radius||!frustum.intersectsBox(box))continue;
   terrainQueuedKeys.add(key);terrainChunkQueue.push({key,cx,cz,c0,c1,r0,r1});
+  if(!detailQueuedKeys.has(key)){detailQueuedKeys.add(key);const wx=-360+(cx+.5)*TERRAIN_CHUNK_CELLS*(720/256),wz=360-(cz+.5)*TERRAIN_CHUNK_CELLS*(720/256);queueBackgroundJob(()=>buildVisibleChunkDetails(cx,cz),85,wx,wz);}
   if(terrainInitialTarget===0)terrainInitialKeys.add(key);
  }
  if(terrainInitialTarget===0&&terrainInitialKeys.size>0)terrainInitialTarget=terrainInitialKeys.size;
 }
 function isWorldPointVisible(x,z){if(!currentViewFrustum)return true;const p=new THREE.Vector3(x,1,z);return p.distanceTo(currentViewPosition)<420&&currentViewFrustum.containsPoint(p)}
+function buildVisibleChunkDetails(cx,cz){
+ const minX=-360+cx*90,minZ=360-(cz+1)*90,maxX=minX+90,maxZ=minZ+90;
+ let seed=(cx*73856093)^(cz*19349663);const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const treeMat=mat(0x282a25),branchMat=mat(0x34332d),trunkGeo=new THREE.CylinderGeometry(.12,.28,1,6),branchGeo=new THREE.CylinderGeometry(.035,.085,1,5);
+ const trunk=new THREE.InstancedMesh(trunkGeo,treeMat,6),branches=new THREE.InstancedMesh(branchGeo,branchMat,18),dummy=new THREE.Object3D();let tn=0,bn=0;
+ for(let i=0;i<6;i++){const x=minX+rand()*90,z=minZ+rand()*90;if(Math.abs(z)<28||Math.abs(x)<20)continue;const h=2.4+rand()*3.4;dummy.position.set(x,h/2+terrainHeight(x,z),z);dummy.scale.set(1,h,1);dummy.rotation.set(0,rand()*Math.PI,0);dummy.updateMatrix();trunk.setMatrixAt(tn++,dummy.matrix);
+  for(let b=0;b<3;b++){const a=rand()*Math.PI*2,len=.9+rand()*1.5;dummy.position.set(x+Math.cos(a)*len*.35,h*(.45+rand()*.4)+terrainHeight(x,z),z+Math.sin(a)*len*.35);dummy.scale.set(1,len,1);dummy.rotation.set(Math.cos(a)*.9,0,Math.sin(a)*.9);dummy.updateMatrix();branches.setMatrixAt(bn++,dummy.matrix)}
+ }
+ trunk.count=tn;branches.count=bn;if(tn)scene.add(trunk);if(bn)scene.add(branches);
+ const nearby=craterCenters.filter(c=>c.x>=minX&&c.x<maxX&&c.z>=minZ&&c.z<maxZ);
+ if(nearby.length){const geo=new THREE.DodecahedronGeometry(.22,0),debris=new THREE.InstancedMesh(geo,mat(0x514637),nearby.length*7),obj=new THREE.Object3D();let n=0;
+  for(const c of nearby)for(let k=0;k<7;k++){const a=rand()*Math.PI*2,rr=c.r*(.94+rand()*.36),x=c.x+Math.cos(a)*rr,z=c.z+Math.sin(a)*rr;obj.position.set(x,terrainHeight(x,z)+.12,z);const sc=.45+rand()*1.5;obj.scale.set(sc,.35+rand()*.7,sc);obj.rotation.set(rand(),rand()*Math.PI,rand());obj.updateMatrix();debris.setMatrixAt(n++,obj.matrix)}
+  debris.count=n;debris.instanceMatrix.needsUpdate=true;scene.add(debris);
+ }
+}
 function buildVisibleTerrainChunk(task){
  for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){
   const i=row*257+col,j=i*3;terrainPos[j+1]=terrainHeight(terrainPos[j],terrainPos[j+2]);
@@ -168,7 +184,7 @@ function runMapWorkStealingFrame(){
  }
  if(claimed||terrainClaims)updateBackgroundProgress();
  if(backgroundJobs.some(j=>!j.done&&(j.x==null||isWorldPointVisible(j.x,j.z)))||terrainChunkQueue.length||!terrainReady||pendingAsyncAssets>0)requestAnimationFrame(runMapWorkStealingFrame);
- else updateBackgroundProgress();
+ else {terrainPumpStarted=false;updateBackgroundProgress();}
 }
 function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;refreshVisibleTerrainChunks();setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>{if(!terrainPumpStarted){terrainPumpStarted=true;requestAnimationFrame(runMapWorkStealingFrame);}},120);}
 const root=document.querySelector('#game');
@@ -330,14 +346,14 @@ for(let i=0;i<145;i++){const x=(Math.random()-.5)*680,z=(Math.random()-.5)*680;i
  for(let b=0;b<3;b++){const a=Math.random()*Math.PI*2,len=.9+Math.random()*1.5;dummy.position.set(x+Math.cos(a)*len*.35,h*(.45+Math.random()*.4),z+Math.sin(a)*len*.35);dummy.scale.set(1,len,1);dummy.rotation.set(Math.cos(a)*.9,0,Math.sin(a)*.9);dummy.updateMatrix();branchInst.setMatrixAt(branchN++,dummy.matrix)}
 }
 trunkInst.count=145;branchInst.count=branchN;scene.add(trunkInst,branchInst);}
-queueBackgroundJob(buildBurntTrees,260);
+// Burnt trees are generated per visible terrain chunk by buildVisibleChunkDetails().
 // Excavated craters are carved into the terrain heightfield above, not painted discs.
  // Add broken-earth fragments around selected crater lips to make the excavation readable.
 function buildCraterDebris(){const craterDebrisGeo=new THREE.DodecahedronGeometry(.22,0),craterDebrisMat=mat(0x514637);
 const craterDebris=new THREE.InstancedMesh(craterDebrisGeo,craterDebrisMat,craterCenters.length*7),cd=new THREE.Object3D();let cdn=0;
 for(const c of craterCenters){if(!isWorldPointVisible(c.x,c.z))continue;for(let k=0;k<7;k++){const a=Math.random()*Math.PI*2,rr=c.r*(.94+Math.random()*.36);cd.position.set(c.x+Math.cos(a)*rr,terrainHeight(c.x+Math.cos(a)*rr,c.z+Math.sin(a)*rr)+.12,c.z+Math.sin(a)*rr);const sc=.45+Math.random()*1.5;cd.scale.set(sc,.35+Math.random()*.7,sc);cd.rotation.set(Math.random(),Math.random()*Math.PI,Math.random());cd.updateMatrix();craterDebris.setMatrixAt(cdn++,cd.matrix)}}
 craterDebris.count=cdn;craterDebris.instanceMatrix.needsUpdate=true;craterDebris.castShadow=true;craterDebris.receiveShadow=true;scene.add(craterDebris);}
-queueBackgroundJob(buildCraterDebris,240);
+// Crater debris is generated only for crater centers inside visible chunks.
 
 // 90-degree communication trenches with a real lowered floor, raised revetments and sandbags on BOTH lips.
 function sandbag(parent,x,y,z,rot=0){const b=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.48,3,6),mat(0xaaa080));b.position.set(x,y,z);b.rotation.z=Math.PI/2;b.rotation.y=rot;b.castShadow=false;b.receiveShadow=false;parent.add(b)}
@@ -566,6 +582,7 @@ function animate(now){
   else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}
  }
  if(viewMode==='strategic')controls.update();
+ if(playableShown&&!terrainPumpStarted){refreshVisibleTerrainChunks();if(terrainChunkQueue.length||backgroundJobs.some(j=>!j.done&&(j.x==null||isWorldPointVisible(j.x,j.z)))){terrainPumpStarted=true;requestAnimationFrame(runMapWorkStealingFrame)}}
  // Preserve the full-resolution real-time shadow map, but refresh it every third frame to reduce GPU spikes.
  if(playableShown&&frameNo%3===0)sun.shadow.needsUpdate=true;
  try{renderer.render(scene,camera)}catch(err){if(!playableShown)window.__frontlineShowError?.('首帧渲染失败：'+(err?.message||err));console.error('Battlefield render failed:',err);return;}
