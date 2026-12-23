@@ -56,6 +56,10 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 </style>
 </head>
 <body>
+<div id="bootSplash" style="position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#141918;color:#e7e8df;font:14px system-ui;text-align:center;padding:28px"><div><div style="font-weight:900;letter-spacing:3px;font-size:18px">FRONTLINE 3D</div><div id="bootMessage" style="margin-top:12px;color:#c6b98c">正在初始化战场与图形引擎…</div></div></div>
+<script>
+(()=>{const show=(msg)=>{const p=document.getElementById('bootSplash'),m=document.getElementById('bootMessage');if(p&&m){p.style.display='flex';m.textContent='启动错误：'+String(msg).slice(0,220)}};window.addEventListener('error',e=>show(e.message||'JavaScript / WebGL error'));window.addEventListener('unhandledrejection',e=>show(e.reason?.message||e.reason||'资源加载失败'));window.addEventListener('load',()=>setTimeout(()=>{const p=document.getElementById('bootSplash');if(p&&p.style.display!=='none')document.getElementById('bootMessage').textContent='战场仍在加载。如果长时间停留，请检查设备 WebGL 支持。'},18000));window.__frontlineShowError=show})();
+</script>
 <div id="game"></div>
 <div id="top" class="panel"><div><div class="brand">FRONTLINE 3D</div><div class="sub">东欧战场地图 · EASTERN EUROPE BATTLEFIELD</div></div><div id="status">FIELD COMMAND<br>SECTOR: EASTERN EUROPE</div></div>
 <div id="left" class="panel"><h3>战场单位 / FIELD UNITS</h3><div id="units"></div><button id="openVehicles" style="width:100%;margin-top:7px">载具库 / VEHICLES</button></div>
@@ -87,7 +91,7 @@ const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-ba
 const assetStatus={infantry:false,tank:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',precision:'mediump'});
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',precision:'mediump'});}catch(e){window.__frontlineShowError?.('WebGL 初始化失败：'+(e?.message||e));throw e;}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
@@ -110,10 +114,24 @@ const trenchRoutes=[
 [[150,-180],[150,-160],[176,-160],[176,-140],[205,-140],[205,-118],[236,-118],[236,-96],[265,-96],[265,-74],[292,-74]],
 [[-300,150],[-280,150],[-280,170],[-250,170],[-250,190],[-220,190],[-220,210],[-190,210],[-190,230]]
 ];
+// Spatial buckets keep high-resolution terrain generation responsive on Android.
+const TERRAIN_CELL=24, craterBuckets=new Map(), trenchBuckets=new Map();
+const bucketKey=(x,z)=>Math.floor(x/TERRAIN_CELL)+','+Math.floor(z/TERRAIN_CELL);
+function addBucket(map,x,z,item){const k=bucketKey(x,z);if(!map.has(k))map.set(k,[]);map.get(k).push(item)}
+for(const c of craterCenters)addBucket(craterBuckets,c.x,c.z,c);
+for(const route of trenchRoutes)for(let i=0;i<route.length-1;i++){
+ const a=route[i],b=route[i+1],dx=b[0]-a[0],dz=b[1]-a[1],seg={a,dx,dz,l2:dx*dx+dz*dz};
+ const minX=Math.floor((Math.min(a[0],b[0])-7)/TERRAIN_CELL),maxX=Math.floor((Math.max(a[0],b[0])+7)/TERRAIN_CELL);
+ const minZ=Math.floor((Math.min(a[1],b[1])-7)/TERRAIN_CELL),maxZ=Math.floor((Math.max(a[1],b[1])+7)/TERRAIN_CELL);
+ for(let ix=minX;ix<=maxX;ix++)for(let iz=minZ;iz<=maxZ;iz++){const k=ix+','+iz;if(!trenchBuckets.has(k))trenchBuckets.set(k,[]);trenchBuckets.get(k).push(seg)}
+}
 function terrainHeight(x,z){
- let h=0;
- for(const c of craterCenters){const d=Math.hypot(x-c.x,z-c.z);if(d<c.r){const t=d/c.r;h=Math.min(h,-c.depth*Math.pow(1-t*t,1.35))}else if(d<c.r*1.28){const t=(d-c.r)/(.28*c.r);h=Math.max(h,.18*Math.sin(Math.PI*t))}}
- for(const route of trenchRoutes)for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz;const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1);const d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
+ let h=0;const ix=Math.floor(x/TERRAIN_CELL),iz=Math.floor(z/TERRAIN_CELL);
+ for(let bx=ix-1;bx<=ix+1;bx++)for(let bz=iz-1;bz<=iz+1;bz++){
+  const cs=craterBuckets.get(bx+','+bz);if(cs)for(const c of cs){const d=Math.hypot(x-c.x,z-c.z);if(d<c.r){const t=d/c.r;h=Math.min(h,-c.depth*Math.pow(1-t*t,1.35))}else if(d<c.r*1.28){const t=(d-c.r)/(.28*c.r);h=Math.max(h,.18*Math.sin(Math.PI*t))}}
+ }
+ const segs=trenchBuckets.get(ix+','+iz)||[];
+ for(const seg of segs){const {a,dx,dz,l2}=seg,t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1),d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
  return h;
 }
 const terrainGeo=new THREE.PlaneGeometry(720,720,480,480);const tp=terrainGeo.attributes.position;
@@ -195,31 +213,53 @@ const units=[];
 function soldier(team,x,z,index){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
  const cloth=mat(teams[team].color),skin=mat(0xb99b7b),gear=mat(0x303a32),boots=mat(0x242a27),band=mat(teams[team].band,.65),metal=mat(0x252b2a);
- const limb=(x,y,z,len,r,material,lean=0)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.05,len-r*2),4,7),material);m.position.set(x,y,z);m.rotation.z=lean;m.castShadow=true;g.add(m);return m};
- const torso=new THREE.Mesh(new THREE.BoxGeometry(.58,.68,.34),cloth);torso.position.set(0,1.03,0);torso.rotation.x=-.035;torso.castShadow=true;torso.receiveShadow=true;g.add(torso);
- const pelvis=box(g,.43,.24,.31,gear,0,.62,0);
- const chestPlate=box(g,.55,.38,.075,mat(0x3d473b),0,1.08,.205);
- box(g,.14,.5,.18,cloth,-.34,1.12,0,-.08);box(g,.14,.5,.18,cloth,.34,1.12,0,.08);
- cylinder(g,.105,.105,.16,skin,0,1.43,0,8);
- box(g,.62,.5,.24,gear,0,1.06,.18);box(g,.22,.48,.24,mat(0x465044),-.22,1.06,.31);box(g,.22,.48,.24,mat(0x465044),.22,1.06,.31);
- box(g,.19,.22,.18,gear,-.23,.82,.29);box(g,.19,.22,.18,gear,.23,.82,.29);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),skin);head.position.set(0,1.62,.015);head.castShadow=true;g.add(head);
- const nose=new THREE.Mesh(new THREE.ConeGeometry(.045,.11,6),skin);nose.position.set(0,1.61,.17);nose.rotation.x=Math.PI/2;g.add(nose);
- const eyeMat=mat(0x211f1a);for(const ex of [-.065,.065]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,6,6),eyeMat);eye.position.set(ex,1.65,.16);g.add(eye)}
- const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,12,8,0,Math.PI*2,0,Math.PI/2),mat(0x3c493b));helmet.position.y=1.76;helmet.scale.set(1.08,.7,1.18);g.add(helmet);
- const brim=new THREE.Mesh(new THREE.CylinderGeometry(.205,.22,.045,12),mat(0x343f34));brim.position.set(0,1.72,0);g.add(brim);
- const backpack=box(g,.42,.55,.2,gear,0,1.08,-.27);box(g,.18,.24,.15,mat(0x4b5141),-.3,.94,-.02);box(g,.18,.24,.15,mat(0x4b5141),.3,.94,-.02);
- const leftArm=limb(-.39,1.16,.02,.62,.115,cloth,-.25),rightArm=limb(.39,1.16,.02,.62,.115,cloth,.25);
- const forearmL=limb(-.43,.91,.18,.42,.09,cloth,-.48),forearmR=limb(.43,.91,.18,.42,.09,cloth,-.48);
- const leftBand=box(g,.25,.12,.25,band,-.42,1.28,.015);leftBand.rotation.z=-.25;const rightBand=box(g,.25,.12,.25,band,.42,1.28,.015);rightBand.rotation.z=.25;
- const leftLeg=limb(-.17,.38,0,.72,.115,mat(0x4c5545),-.04),rightLeg=limb(.17,.38,0,.72,.115,mat(0x4c5545),.04);
- const kneeL=box(g,.22,.17,.22,gear,-.17,.35,.035),kneeR=box(g,.22,.17,.22,gear,.17,.35,.035);
- box(g,.2,.16,.34,boots,-.17,.12,.09);box(g,.2,.16,.34,boots,.17,.12,.09);
- const rifle=new THREE.Group();rifle.position.set(.18,1.05,.32);rifle.rotation.x=.12;rifle.rotation.y=-.06;g.add(rifle);
- box(rifle,.105,.11,.36,mat(0x493b2c),0,0,-.32);box(rifle,.13,.14,.38,gear,0,0,.02);box(rifle,.12,.105,.4,mat(0x4a5148),0,.015,.37);
- const barrel=cylinder(rifle,.027,.027,.68,metal,0,.035,.88,8);barrel.rotation.x=Math.PI/2;
- box(rifle,.095,.2,.13,mat(0x343a31),0,-.16,.16,-.08);box(rifle,.065,.09,.18,mat(0x33372f),0,.105,.04);box(rifle,.055,.08,.1,mat(0x33372f),0,.12,.55);box(rifle,.075,.16,.12,mat(0x393e35),0,-.12,-.03,.12);
- const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6,mixer:null,walkAction:null,idleAction:null,isMoving:false,animState:'idle',helmetMesh:helmet,vestMesh:torso,backpackMesh:backpack,rifleGroup:rifle,limbs:{leftArm,rightArm,leftLeg,rightLeg,forearmL,forearmR}};units.push(u);return u;
+ const cloth2=mat(0x465044),plate=mat(0x3d473b),fabric=mat(0x59604d),rubber=mat(0x202521),wood=mat(0x493b2c);
+ const sphere=(parent,r,material,x,y,z,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m};
+ const limbMesh=(parent,r,len,material,x,y,z)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.05,len-r*2),5,9),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.42,5,12),cloth);torso.position.set(0,1.02,0);torso.scale.set(1,.98,.72);torso.castShadow=true;g.add(torso);
+ box(g,.43,.25,.29,gear,0,.61,0);cylinder(g,.105,.11,.16,skin,0,1.36,0,10);
+ box(g,.52,.48,.16,plate,0,1.08,.17);box(g,.48,.12,.19,fabric,0,1.32,.14);
+ for(const side of [-1,1]){
+  box(g,.075,.48,.07,gear,side*.19,1.12,.205,side*.08);
+  for(let row=0;row<2;row++)box(g,.13,.105,.07,fabric,side*.13,1.12-row*.16,.265);
+  box(g,.12,.22,.12,gear,side*.31,.91,.1);box(g,.13,.19,.11,cloth2,side*.31,.83,.16);
+ }
+ box(g,.16,.22,.12,gear,-.28,1.02,-.02);box(g,.11,.28,.1,metal,-.28,1.23,-.02);
+ const backpack=box(g,.4,.52,.22,gear,0,1.08,-.25);
+ box(g,.3,.13,.13,fabric,0,1.24,-.38);box(g,.14,.18,.1,gear,-.12,.91,-.39);box(g,.14,.18,.1,gear,.12,.91,-.39);
+ const head=sphere(g,.16,skin,0,1.59,.01,.9,1.12,.88);sphere(g,.115,skin,0,1.51,.045,.9,.82,.9);
+ for(const side of [-1,1]){sphere(g,.045,skin,side*.155,1.59,0,.7,1,1);sphere(g,.018,metal,side*.065,1.63,.145,.8,.65,.5)}
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.035,.095,7),skin);nose.position.set(0,1.59,.16);nose.rotation.x=Math.PI/2;g.add(nose);
+ box(g,.07,.018,.018,mat(0x49372f),0,1.535,.145);
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,16,12,0,Math.PI*2,0,Math.PI/2),mat(0x3c493b));helmet.position.set(0,1.75,-.005);helmet.scale.set(1.1,.82,1.2);helmet.castShadow=true;g.add(helmet);
+ const brim=new THREE.Mesh(new THREE.CylinderGeometry(.205,.22,.045,16),mat(0x343f34));brim.position.set(0,1.72,0);brim.castShadow=true;g.add(brim);
+ box(g,.22,.055,.045,gear,0,1.79,-.08);
+ for(const side of [-1,1]){sphere(g,.065,gear,side*.19,1.65,-.005,.8,1.1,.7);box(g,.055,.12,.045,fabric,side*.205,1.64,-.015)}
+ const arm=(side)=>{const shoulder=new THREE.Group();shoulder.position.set(side*.34,1.25,.02);g.add(shoulder);
+  limbMesh(shoulder,.105,.39,cloth,0,-.2,.025);sphere(shoulder,.115,cloth,0,-.04,0);
+  const elbow=new THREE.Group();elbow.position.set(0,-.39,.06);shoulder.add(elbow);
+  limbMesh(elbow,.085,.34,cloth2,0,-.17,.055);sphere(elbow,.09,gear,0,-.025,.015);
+  const hand=sphere(elbow,.075,skin,0,-.36,.13,.9,1,.85),glove=sphere(elbow,.083,gear,0,-.35,.12,1,1,1);
+  return {shoulder,elbow,hand,glove};
+ };
+ const leftArm=arm(-1),rightArm=arm(1);
+ const leg=(side)=>{const hip=new THREE.Group();hip.position.set(side*.16,.61,0);g.add(hip);
+  limbMesh(hip,.12,.39,cloth2,0,-.2,0);box(hip,.22,.17,.12,gear,0,-.31,.075);
+  const knee=new THREE.Group();knee.position.set(0,-.4,.015);hip.add(knee);
+  sphere(knee,.115,gear,0,0,.025,1,.9,.8);limbMesh(knee,.095,.38,cloth2,0,-.19,0);
+  box(knee,.21,.18,.2,gear,0,-.03,.08);box(knee,.19,.13,.32,boots,0,-.42,.1);box(knee,.18,.12,.3,rubber,0,-.47,.12);
+  return {hip,knee};
+ };
+ const leftLeg=leg(-1),rightLeg=leg(1);
+ const rifle=new THREE.Group();rifle.position.set(.16,1.08,.27);rifle.rotation.x=.08;g.add(rifle);
+ box(rifle,.105,.12,.36,wood,0,0,-.34);box(rifle,.12,.14,.34,gear,0,0,.015);
+ box(rifle,.11,.12,.38,fabric,0,.005,.36);box(rifle,.035,.055,.48,metal,0,.025,.78);
+ const barrel=cylinder(rifle,.022,.026,.68,metal,0,.03,1.0,10);barrel.rotation.x=Math.PI/2;
+ box(rifle,.095,.22,.13,gear,0,-.17,.15,-.08);box(rifle,.065,.11,.19,metal,0,.12,.04);
+ box(rifle,.05,.08,.11,metal,0,.13,.57);box(rifle,.09,.22,.13,gear,0,-.16,-.02,.12);
+ box(rifle,.025,.46,.025,band,-.13,-.16,.22,.18);
+ const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6,mixer:null,walkAction:null,idleAction:null,isMoving:false,animState:'idle',helmetMesh:helmet,vestMesh:torso,backpackMesh:backpack,rifleGroup:rifle,limbs:{leftArm,rightArm,leftLeg,rightLeg}};
+ units.push(u);return u;
 }
 function tank(team,x,z){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
@@ -273,7 +313,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{if(viewMode!=='strategic'
 renderer.domElement.addEventListener('pointermove',e=>{if(lookPointer!==e.pointerId||!selected?.alive)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;selected.group.rotation.y-=dx*.006;lookPitch=THREE.MathUtils.clamp(lookPitch+dy*.003,-.55,.55)});
 renderer.domElement.addEventListener('pointerup',e=>{if(lookPointer===e.pointerId)lookPointer=null});renderer.domElement.addEventListener('pointercancel',()=>lookPointer=null);
 function moveUnit(u,dt,t){if(!u.alive)return;u.isMoving=false;if(u.target){const dx=u.target.x-u.group.position.x,dz=u.target.z-u.group.position.z,dist=Math.hypot(dx,dz);if(dist>.25){const step=Math.min(dist,u.speed*dt);u.group.position.x+=dx/dist*step;u.group.position.z+=dz/dist*step;u.group.rotation.y=Math.atan2(dx,dz);u.isMoving=true}else u.target=null}
-if(u.kind==='INFANTRY'){const swing=u.isMoving?Math.sin(t*8+u.phase)*.52:Math.sin(t*1.8+u.phase)*.025;u.group.position.y=u.isMoving?Math.abs(Math.sin(t*8+u.phase))*.035:0;if(u.limbs){u.limbs.leftArm.rotation.z=-.25+swing*.48;u.limbs.rightArm.rotation.z=.25-swing*.48;u.limbs.leftLeg.rotation.z=-.04-swing*.65;u.limbs.rightLeg.rotation.z=.04+swing*.65;u.limbs.forearmL.rotation.z=-.48+swing*.25;u.limbs.forearmR.rotation.z=-.48-swing*.25}}
+if(u.kind==='INFANTRY'){const swing=u.isMoving?Math.sin(t*8+u.phase)*.52:Math.sin(t*1.8+u.phase)*.025;u.group.position.y=u.isMoving?Math.abs(Math.sin(t*8+u.phase))*.035:0;if(u.limbs){u.limbs.leftArm.shoulder.rotation.z=-.16+swing*.42;u.limbs.rightArm.shoulder.rotation.z=.16-swing*.42;u.limbs.leftArm.elbow.rotation.z=-.38;u.limbs.rightArm.elbow.rotation.z=-.38;u.limbs.leftLeg.hip.rotation.z=-swing*.58;u.limbs.rightLeg.hip.rotation.z=swing*.58;u.limbs.leftLeg.knee.rotation.z=Math.max(0,swing)*.28;u.limbs.rightLeg.knee.rotation.z=Math.max(0,-swing)*.28}}
 if(u.mixer){const nextState=u.isMoving&&u.walkAction?'walk':'idle';if(nextState!==u.animState){if(nextState==='walk'){u.idleAction?.fadeOut(.2);u.walkAction?.reset().fadeIn(.2).play()}else{u.walkAction?.fadeOut(.2);u.idleAction?.reset().fadeIn(.2).play()}u.animState=nextState}u.mixer.update(dt)}}
 
 // Touch joystick and camera modes; no WASD or arrow-key movement controls.
@@ -315,7 +355,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last
    scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();projectiles.splice(i,1);
   }
  }
-}if(viewMode!=='strategic'&&selected?.alive){const crewView=crewControl&&selected.kind==='TANK'&&selected.crewActor;const cameraActor=crewView?selected.crewActor:selected.group;const anchor=crewView?new THREE.Vector3(0,.8,.15):new THREE.Vector3(0,selected.kind==='INFANTRY'?1.45:1.8,0);cameraActor.localToWorld(anchor);const yaw=selected.group.rotation.y+(crewView?selected.crewActor.rotation.y:0);const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));if(viewMode==='first'){camera.position.copy(anchor);camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(12)).add(new THREE.Vector3(0,.15-lookPitch*10,0)))}else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}}if(viewMode==='strategic')controls.update();renderer.render(scene,camera);document.querySelector('#coords').innerHTML='CAM: '+viewMode.toUpperCase()+'<br>UNITS: '+units.filter(u=>u.alive).length}
+}if(viewMode!=='strategic'&&selected?.alive){const crewView=crewControl&&selected.kind==='TANK'&&selected.crewActor;const cameraActor=crewView?selected.crewActor:selected.group;const anchor=crewView?new THREE.Vector3(0,.8,.15):new THREE.Vector3(0,selected.kind==='INFANTRY'?1.45:1.8,0);cameraActor.localToWorld(anchor);const yaw=selected.group.rotation.y+(crewView?selected.crewActor.rotation.y:0);const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));if(viewMode==='first'){camera.position.copy(anchor);camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(12)).add(new THREE.Vector3(0,.15-lookPitch*10,0)))}else{camera.position.copy(anchor).add(forward.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3.2,0));camera.lookAt(anchor.clone().add(forward.clone().multiplyScalar(2)).add(new THREE.Vector3(0,.7-lookPitch*5,0)))}}if(viewMode==='strategic')controls.update();renderer.render(scene,camera);const splashEl=document.querySelector('#bootSplash');if(splashEl)splashEl.style.display='none';document.querySelector('#coords').innerHTML='CAM: '+viewMode.toUpperCase()+'<br>UNITS: '+units.filter(u=>u.alive).length}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.15))});
 </script>
