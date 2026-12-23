@@ -27,6 +27,7 @@ jobs:
           cp -R /tmp/frontline3d-deps/node_modules/three/examples/jsm/. android/app/src/main/assets/vendor/three-addons/
           curl --fail --location --retry 3 --retry-delay 2 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o android/app/src/main/assets/models/infantry-soldier.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o android/app/src/main/assets/models/main-battle-tank.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/tracked-infantry-fighting-vehicle/v1/lod0.glb' -o android/app/src/main/assets/models/tracked-ifv.glb
           download_pbr() {
             asset="$1"
             for map in diff nor_dx rough; do
@@ -67,6 +68,11 @@ jobs:
           unzip -l "$APK" | tee /tmp/frontline3d-apk-files.txt
           unzip -l "$APK" | grep -q 'assets/models/infantry-soldier.glb'
           unzip -l "$APK" | grep -q 'assets/models/main-battle-tank.glb'
+          unzip -l "$APK" | grep -q 'assets/models/tracked-ifv.glb'
+          unzip -l "$APK" | grep -q 'assets/textures/dirt_diff_2k.jpg'
+          unzip -l "$APK" | grep -q 'assets/textures/asphalt_01_diff_2k.jpg'
+          unzip -l "$APK" | grep -q 'assets/textures/concrete_diff_2k.jpg'
+          unzip -l "$APK" | grep -q 'assets/textures/rocks_ground_08_diff_2k.jpg'
           unzip -l "$APK" | grep -q 'assets/vendor/three.module.js'
           unzip -l "$APK" | grep -q 'assets/vendor/three-addons/loaders/GLTFLoader.js'
           APK_BYTES=$(stat -c%s "$APK")
