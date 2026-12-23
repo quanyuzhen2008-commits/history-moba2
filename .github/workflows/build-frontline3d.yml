@@ -128,7 +128,7 @@ jobs:
           grep -q 'needsUpdate=true},900)' /tmp/frontline3d-bundle.js
           grep -q '},12000);window.__frontlineBootComplete' /tmp/frontline3d-index.html
           grep -q 'bootBar' /tmp/frontline3d-index.html
-          grep -q 'playableShown' /tmp/frontline3d-index.html
+          grep -q 'playableShown' /tmp/frontline3d-bundle.js
           APK_BYTES=$(stat -c%s "$APK")
           echo "Verified APK bytes: $APK_BYTES"
           test "$APK_BYTES" -gt 500000
