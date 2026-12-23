@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         String probe = "(function(){return {module:!!window.__frontlineModuleStarted,playable:!!window.__frontlinePlayableShown,error:window.__frontlineLastError||'',canvas:!!document.querySelector('canvas')}})()";
         view.evaluateJavascript(probe, result -> {
             Log.i("FRONTLINE_WEB", "PLAYABLE PROBE " + result);
-            if (result != null && result.contains("\\"playable\\":true")) {
+            if (result != null && result.contains("\"playable\":true")) {
                 if (diagnostic != null) diagnostic.setVisibility(View.GONE);
             } else if (attempts > 0) {
                 if (diagnostic != null) diagnostic.setVisibility(View.GONE);
