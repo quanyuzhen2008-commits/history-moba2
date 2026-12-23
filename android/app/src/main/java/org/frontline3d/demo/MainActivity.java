@@ -32,6 +32,8 @@ public class MainActivity extends Activity {
         .build();
     private volatile String stage = "正在创建 WebView…";
     private volatile boolean pageFinished = false;
+    private volatile boolean pageCommitted = false;
+    private volatile boolean playableProbeStarted = false;
     private static final String BASE_URL = "https://appassets.androidplatform.net/assets/";
 
     private void setStage(String value) {
@@ -68,6 +70,8 @@ public class MainActivity extends Activity {
     // This avoids loadDataWithBaseURL edge cases with ES module bundles and relative asset URLs.
     private void loadLocalEntry() {
         pageFinished = false;
+        pageCommitted = false;
+        playableProbeStarted = false;
         showDiagnostic("正在通过 AndroidX 本地资源通道启动…");
         web.loadUrl(BASE_URL + "index.html");
     }
@@ -121,14 +125,22 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageCommitVisible(WebView view, String url) {
                 super.onPageCommitVisible(view,url);
-                setStage("启动界面已显示，正在等待首帧…");
+                pageCommitted = true;
+                setStage("HTML 已提交显示，正在检测游戏脚本和首帧…");
+                if (!playableProbeStarted) {
+                    playableProbeStarted = true;
+                    waitForPlayable(view, 160);
+                }
             }
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view,url);
                 pageFinished = true;
                 view.evaluateJavascript("(function(){return {title:document.title,ready:document.readyState,bundle:Array.from(document.scripts).some(s=>s.src.includes('frontline3d.bundle.js')),module:!!window.__frontlineModuleStarted,canvas:!!document.querySelector('canvas'),bundleError:!!window.__frontlineBundleLoadFailed,error:window.__frontlineLastError||'',url:location.href};})()", result -> {
                     Log.i("FRONTLINE_WEB","PAGE PROBE "+result);
-                    waitForPlayable(view, 80);
+                    if (!playableProbeStarted) {
+                        playableProbeStarted = true;
+                        waitForPlayable(view, 160);
+                    }
                 });
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -165,7 +177,7 @@ public class MainActivity extends Activity {
         setStage("WebView 已创建，正在连接 APK 本地资源入口…");
         loadLocalEntry();
         handler.postDelayed(() -> {
-            if (!pageFinished) showDiagnostic("启动超时：WebView 没有完成本地 HTML 加载。\n当前阶段：" + stage +
+            if (!pageCommitted) showDiagnostic("启动超时：WebView 没有提交本地 HTML 页面。\n当前阶段：" + stage +
                 "\n请截图反馈本版显示的具体阶段。");
         },12000);
     }
