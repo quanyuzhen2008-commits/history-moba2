@@ -111,32 +111,63 @@ function queueBackgroundJob(job,delay=75){backgroundJobs.push({job,weight:delay}
 function beginAsyncAsset(){pendingAsyncAssets++;asyncLoadsStarted++;updateBackgroundProgress();}
 function endAsyncAsset(){pendingAsyncAssets=Math.max(0,pendingAsyncAssets-1);asyncLoadsFinished++;updateBackgroundProgress();}
 function updateBackgroundProgress(){if(!backgroundStarted)return;const q=backgroundTasksTotal?backgroundTasksDone/backgroundTasksTotal:1,t=terrainReady?1:(terrainTotal?terrainCompleted/terrainTotal:0),a=asyncLoadsStarted?Math.min(1,asyncLoadsFinished/asyncLoadsStarted):0;const p=40+55*(q*.45+t*.30+a*.25);window.__frontlineSetProgress?.(Math.min(99,p),pendingAsyncAssets>0?'10个协作工位正在分配战场任务…（剩余模型 '+pendingAsyncAssets+' 项）':'动态任务分配中… '+backgroundTasksDone+'/'+backgroundTasksTotal+' 项');if(!backgroundFinishNotified&&backgroundJobCursor>=backgroundJobs.length&&pendingAsyncAssets===0&&terrainReady){backgroundFinishNotified=true;window.__frontlineSetProgress?.(100,'完整战场加载完成');window.__frontlineAllAssetsReady?.();}}
+const TERRAIN_CELLS=256,TERRAIN_CHUNK_CELLS=32,TERRAIN_CHUNKS_PER_AXIS=TERRAIN_CELLS/TERRAIN_CHUNK_CELLS;
+const terrainChunkQueue=[],terrainQueuedKeys=new Set(),terrainDoneKeys=new Set(),terrainInitialKeys=new Set();
+let terrainInitialTarget=0,terrainNormalsDirty=false,lastTerrainNormalsAt=0;
+function refreshVisibleTerrainChunks(){
+ if(!camera||!renderer||!terrainGeo)return;
+ camera.updateMatrixWorld();camera.updateProjectionMatrix();
+ const pv=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+ const frustum=new THREE.Frustum().setFromProjectionMatrix(pv);
+ const radius=420,camPos=camera.position;
+ for(let cz=0;cz<TERRAIN_CHUNKS_PER_AXIS;cz++)for(let cx=0;cx<TERRAIN_CHUNKS_PER_AXIS;cx++){
+  const key=cx+','+cz;if(terrainDoneKeys.has(key)||terrainQueuedKeys.has(key))continue;
+  const c0=cx*TERRAIN_CHUNK_CELLS,c1=Math.min(c0+TERRAIN_CHUNK_CELLS,TERRAIN_CELLS);
+  const r0=cz*TERRAIN_CHUNK_CELLS,r1=Math.min(r0+TERRAIN_CHUNK_CELLS,TERRAIN_CELLS);
+  const x0=tp.getX(r0*257+c0),x1=tp.getX(r0*257+c1),z0=tp.getZ(r0*257+c0),z1=tp.getZ(r1*257+c0);
+  const minX=Math.min(x0,x1),maxX=Math.max(x0,x1),minZ=Math.min(z0,z1),maxZ=Math.max(z0,z1);
+  const box=new THREE.Box3(new THREE.Vector3(minX,-4,minZ),new THREE.Vector3(maxX,7,maxZ));
+  const center=box.getCenter(new THREE.Vector3());
+  if(center.distanceTo(camPos)>radius||!frustum.intersectsBox(box))continue;
+  terrainQueuedKeys.add(key);terrainChunkQueue.push({key,cx,cz,c0,c1,r0,r1});
+  if(terrainInitialTarget===0)terrainInitialKeys.add(key);
+ }
+ if(terrainInitialTarget===0&&terrainInitialKeys.size>0)terrainInitialTarget=terrainInitialKeys.size;
+}
+function buildVisibleTerrainChunk(task){
+ for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){
+  const i=row*257+col,j=i*3;terrainPos[j+1]=terrainHeight(terrainPos[j],terrainPos[j+2]);
+ }
+ terrainDoneKeys.add(task.key);terrainCompleted+=(task.c1-task.c0+1)*(task.r1-task.r0+1);tp.needsUpdate=true;terrainNormalsDirty=true;
+ if(!terrainReady&&terrainInitialTarget>0&&[...terrainInitialKeys].every(k=>terrainDoneKeys.has(k))){
+  terrainReady=true;window.__frontlineBootStage='initial-visible-terrain-ready';
+ }
+}
 function runMapWorkStealingFrame(){
  if(document.visibilityState!=='visible'){requestAnimationFrame(runMapWorkStealingFrame);return;}
+ refreshVisibleTerrainChunks();
  const frameStart=performance.now(),budget=recentFrameMs>28?2.0:(recentFrameMs>19?3.0:5.0);
- // Ten logical workers share one queue. A worker that finishes immediately
- // claims the next unclaimed task instead of waiting for its original 10% slice.
+ // Ten logical workers share the scene queue. Completed workers immediately steal
+ // another eligible task; terrain chunks are separately claimed from the visible queue.
  let claimed=0,rounds=0;
  while(backgroundJobCursor<backgroundJobs.length&&performance.now()-frameStart<budget&&rounds<MAP_WORKERS*4){
-  const worker=rounds%MAP_WORKERS;const index=backgroundJobCursor++;const item=backgroundJobs[index];rounds++;
+  const worker=rounds%MAP_WORKERS,index=backgroundJobCursor++,item=backgroundJobs[index];rounds++;
   try{item.job();}catch(err){console.warn('Background scene task failed (worker '+worker+'):',err);}
   backgroundTasksDone++;claimed++;
  }
- // Terrain chunks use the same work-stealing principle: workers claim the next
- // unclaimed vertex range from a shared cursor, so fast workers take more chunks.
  let terrainClaims=0;
- while(!terrainReady&&terrainNextChunk<terrainTotal&&performance.now()-frameStart<budget&&terrainClaims<MAP_WORKERS*4){
-  const worker=terrainClaims%MAP_WORKERS,start=terrainNextChunk,end=Math.min(start+terrainChunk,terrainTotal);terrainNextChunk=end;
-  try{for(let i=start;i<end;i++){const j=i*3,x=terrainPos[j],z=terrainPos[j+2];terrainPos[j+1]=terrainHeight(x,z);}terrainCompleted+=end-start;tp.needsUpdate=true;}
-  catch(err){console.warn('Terrain chunk failed (worker '+worker+'):',err);terrainCompleted+=end-start;}
-  terrainClaims++;
+ while(terrainChunkQueue.length&&performance.now()-frameStart<budget&&terrainClaims<MAP_WORKERS*4){
+  const worker=terrainClaims%MAP_WORKERS,task=terrainChunkQueue.shift();terrainClaims++;
+  try{buildVisibleTerrainChunk(task);}catch(err){console.warn('Visible terrain chunk failed (worker '+worker+'):',err);}
  }
- if(!terrainReady&&terrainNextChunk>=terrainTotal&&terrainCompleted>=terrainTotal){try{terrainGeo.computeVertexNormals();}catch(err){console.warn('Terrain normals failed:',err);}terrainReady=true;updateBackgroundProgress();}
+ if(terrainNormalsDirty&&(terrainClaims>0||performance.now()-lastTerrainNormalsAt>500)){
+  try{terrainGeo.computeVertexNormals();lastTerrainNormalsAt=performance.now();terrainNormalsDirty=false;}catch(err){console.warn('Terrain normals update failed:',err);}
+ }
  if(claimed||terrainClaims)updateBackgroundProgress();
- if(backgroundJobCursor<backgroundJobs.length||!terrainReady||pendingAsyncAssets>0)requestAnimationFrame(runMapWorkStealingFrame);
+ if(backgroundJobCursor<backgroundJobs.length||terrainChunkQueue.length||!terrainReady||pendingAsyncAssets>0)requestAnimationFrame(runMapWorkStealingFrame);
  else updateBackgroundProgress();
 }
-function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>{if(!terrainPumpStarted){terrainPumpStarted=true;requestAnimationFrame(runMapWorkStealingFrame);}},120);}
+function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;refreshVisibleTerrainChunks();setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>{if(!terrainPumpStarted){terrainPumpStarted=true;requestAnimationFrame(runMapWorkStealingFrame);}},120);}
 const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
 const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb',ifv:'./models/tracked-ifv.glb'};
