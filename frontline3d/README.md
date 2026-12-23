@@ -10,7 +10,7 @@ Android-first Three.js battlefield prototype. The previous MOBA 0.10 project rem
 - Communication trenches now have a lowered floor, raised earth walls, sandbags on both lips, side-mounted timber revetments, and repeated 90-degree turns. Dugout props are aligned to the trench shoulders rather than the walking centre.
 - Terrain presentation and building geometry are batched/instanced. Mobile render budget uses a capped pixel ratio and disables expensive real-time shadow maps; visual trade-off is softer/no dynamic shadows.
 - Infantry keeps the original human-like head/torso/arms/legs silhouette and now swings arms and legs while walking.
-- Added separate vehicle classes in the selection garage: T-72 main battle tank, BMP-2 infantry fighting vehicle, and BTR-80 armoured personnel carrier. Tank, IFV and APC are displayed as distinct classes.
+- Added separate vehicle classes in the selection garage: T-72 main battle tank, BMP-2 infantry fighting vehicle, BTR-80 wheeled armoured personnel carrier, and MT-LB tracked utility armoured vehicle. Tank, IFV and APC are displayed as distinct classes.
 - Added a touch virtual joystick for direct movement (no WASD or arrow-key movement controls), firing button, strategic battlefield camera, third-person follow camera and first-person camera.
 - Loadout remains available for light/heavy armour, light/heavy helmet, weapon appearance and kit configuration.
 - Weapon flash and tracer feedback retained.
