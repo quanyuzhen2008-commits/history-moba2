@@ -53,7 +53,7 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 #moveStick{position:fixed;left:18px;bottom:82px;width:142px;height:142px;border-radius:50%;background:radial-gradient(circle,#8e98744a 0 23%,#303c35a8 24% 68%,#161d1bd9 69%);border:2px solid #a9a98b88;z-index:4;touch-action:none;display:none}#moveStick:after{content:'';position:absolute;width:48px;height:48px;border-radius:50%;left:45px;top:45px;background:#b8b58caa;border:2px solid #e0d8ae;box-shadow:0 2px 12px #0009;transform:translate(var(--stick-x,0px),var(--stick-y,0px))}
 #directPad{display:none!important}#extra{bottom:12px;max-width:68%;z-index:4}#fireBtn{z-index:4}#vehiclePanel{position:fixed;right:10px;bottom:82px;width:220px;max-height:40vh;overflow:auto;z-index:5;padding:10px;display:none}.vehicleChoice{display:flex;justify-content:space-between;width:100%;margin:5px 0;text-align:left}#viewHint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);color:#ddd7bd;font-size:10px;pointer-events:none;z-index:2;text-shadow:0 1px 4px #000}
 @media(max-width:600px){#viewModes{top:62px}#viewModes button{padding:7px 8px;font-size:9px}#moveStick{width:128px;height:128px;bottom:76px}#moveStick:after{left:39px;top:39px}#extra{bottom:10px;max-width:72%}#vehiclePanel{width:190px;bottom:76px}}
-#backgroundProgress{backdrop-filter:blur(7px)}@media(max-width:600px){#backgroundProgress{top:50px;width:min(260px,70vw)}}
+#backgroundProgress{top:112px;backdrop-filter:blur(7px)}@media(max-width:600px){#backgroundProgress{top:108px;width:min(260px,70vw)}}
 </style>
 </head>
 <body>
@@ -126,9 +126,9 @@ function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(n
  // its top sits below the lowest excavated terrain so craters/trenches are never filled in.
 const ground=box(scene,720,5.2,720,mats.ground,0,-5.1,0);
 ground.castShadow=false;ground.receiveShadow=false;
-const dirtCanvas=document.createElement('canvas');dirtCanvas.width=512;dirtCanvas.height=512;const cx=dirtCanvas.getContext('2d');cx.fillStyle='#69715c';cx.fillRect(0,0,512,512);
-for(let i=0;i<1800;i++){const v=['#5e6754','#7b795e','#4f5c4c','#89836a','#5c5545'][Math.floor(Math.random()*5)];cx.fillStyle=v;cx.globalAlpha=.07+Math.random()*.18;cx.beginPath();cx.ellipse(Math.random()*512,Math.random()*512,4+Math.random()*16,3+Math.random()*10,Math.random()*3,0,Math.PI*2);cx.fill()}cx.globalAlpha=1;
-const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(5,5);tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
+const dirtCanvas=document.createElement('canvas');dirtCanvas.width=256;dirtCanvas.height=256;const cx=dirtCanvas.getContext('2d');cx.fillStyle='#69715c';cx.fillRect(0,0,256,256);
+const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(5,5);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
+queueBackgroundJob(()=>{for(let i=0;i<900;i++){const v=['#5e6754','#7b795e','#4f5c4c','#89836a','#5c5545'][Math.floor(Math.random()*5)];cx.fillStyle=v;cx.globalAlpha=.07+Math.random()*.18;cx.beginPath();cx.ellipse(Math.random()*256,Math.random()*256,2+Math.random()*8,2+Math.random()*6,Math.random()*3,0,Math.PI*2);cx.fill()}cx.globalAlpha=1;tex.needsUpdate=true},55);
 const craterCenters=[];
 for(let i=0;i<115;i++){let x,z;if(i<1){x=0;z=0}else{x=(Math.random()-.5)*670;z=(Math.random()-.5)*670}if(Math.abs(z)<18&&Math.abs(x)<120){i--;continue}craterCenters.push({x,z,r:5.2+Math.random()*5.4,depth:1.25+Math.random()*.85})}
 const trenchRoutes=[
