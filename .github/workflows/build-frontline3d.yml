@@ -30,12 +30,12 @@ jobs:
           import pathlib,re
           p=pathlib.Path("frontline3d/index.html")
           html=p.read_text()
-          match=re.search(r'<script type="module">\\s*(.*?)\\s*</script>',html,re.S)
+          match=re.search(r'<script type="module">\s*(.*?)\s*</script>',html,re.S)
           if not match:
               raise SystemExit("Could not find the 3D module script")
           pathlib.Path("/tmp/frontline3d-main.js").write_text(match.group(1))
           html=html[:match.start()]+'<script src="./frontline3d.bundle.js"></script>'+html[match.end():]
-          html=re.sub(r'<script type="importmap">.*?</script>\\s*',"",html,flags=re.S)
+          html=re.sub(r'<script type="importmap">.*?</script>\s*',"",html,flags=re.S)
           pathlib.Path("android/app/src/main/assets/index.html").write_text(html)
           PY
           /tmp/frontline3d-deps/node_modules/.bin/esbuild /tmp/frontline3d-main.js --bundle --format=iife --target=chrome80 --node-path=/tmp/frontline3d-deps/node_modules --outfile=android/app/src/main/assets/frontline3d.bundle.js
