@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private boolean probeBusy;
     private boolean probeTimedOut;
     private boolean fallbackAttempted;
+    private boolean appAssetsFallbackAttempted;
     private long probeStartedAt;
     private String stage = "正在创建 Android WebView…";
     private String lastJsState = "网页脚本尚未回报";
@@ -152,33 +153,40 @@ public class MainActivity extends Activity {
         probeBusy = false;
         probeTimedOut = false;
         fallbackAttempted = false;
+        appAssetsFallbackAttempted = false;
         lastJsState = "等待本地 HTML";
-        showDiagnostic("正在打开 APK 内置 index.html…");
-        web.loadUrl(BASE_URL + "index.html");
-        // If appassets never reaches WebView callbacks, verify the packaged HTML
-        // natively and retry through Android's APK asset URL.
-        handler.postDelayed(() -> {
-            if (generation != bootGeneration || playable || web == null || pageCommitted || fallbackAttempted) return;
-            fallbackAttempted = true;
-            long assetBytes = -1;
-            try (java.io.InputStream in = getAssets().open("index.html")) {
-                assetBytes = in.available();
-            } catch (Exception assetError) {
-                showDiagnostic("Android 原生也无法读取 APK 内 index.html：" + assetError.getClass().getSimpleName() + ": " + assetError.getMessage());
+        showDiagnostic("正在检查 APK 本地入口并启动快速通道…");
+        try {
+            long htmlBytes;
+            long bundleBytes;
+            try (java.io.InputStream in = getAssets().open("index.html")) { htmlBytes = in.available(); }
+            try (java.io.InputStream in = getAssets().open("frontline3d.bundle.js")) { bundleBytes = in.available(); }
+            if (htmlBytes <= 0 || bundleBytes <= 0) {
+                showDiagnostic("APK 本地资源不完整：index.html=" + htmlBytes + "，主脚本=" + bundleBytes + " 字节");
                 return;
             }
-            showDiagnostic("5 秒内未收到页面提交回调；APK 内 index.html 可读取（" + assetBytes +
-                " 字节），正在切换备用本地加载通道…");
-            Log.w(TAG, "FALLBACK_TO_ANDROID_ASSET bytes=" + assetBytes + " webUrl=" + web.getUrl() +
-                " progress=" + web.getProgress());
+            Log.i(TAG, "BOOT_PREFLIGHT htmlBytes=" + htmlBytes + " bundleBytes=" + bundleBytes);
+            lastJsState = "APK 本地资源预检通过";
+        } catch (Exception assetError) {
+            showDiagnostic("APK 本地资源预检失败：" + assetError.getClass().getSimpleName() + ": " + assetError.getMessage());
+            return;
+        }
+        web.loadUrl("file:///android_asset/index.html");
+        // Retry through AndroidX WebViewAssetLoader only if the direct APK route stalls.
+        handler.postDelayed(() -> {
+            if (generation != bootGeneration || playable || web == null || pageStarted || appAssetsFallbackAttempted) return;
+            appAssetsFallbackAttempted = true;
+            showDiagnostic("快速本地通道 2 秒内未启动，切换 AndroidX 本地资源通道…");
+            Log.w(TAG, "FALLBACK_TO_APPASSETS url=" + web.getUrl() + " progress=" + web.getProgress());
             web.stopLoading();
-            web.loadUrl("file:///android_asset/index.html");
-        }, 5000);
+            web.loadUrl(BASE_URL + "index.html");
+        }, 2000);
         handler.postDelayed(() -> {
             if (generation == bootGeneration && !playable && web != null) {
-                showDiagnostic("启动超过 15 秒仍未进入战场。备用通道：" + (fallbackAttempted ? "已尝试" : "未触发") +
+                showDiagnostic("启动超过 15 秒仍未进入战场。APK 直读通道：" + (pageStarted ? "已启动" : "未启动") +
+                    "；备用通道：" + (appAssetsFallbackAttempted ? "已尝试" : "未触发") +
                     "；当前 URL：" + web.getUrl() + "；WebView 进度：" + web.getProgress() +
-                    "\\n请截图反馈，保留当前诊断信息。");
+                    "\n请截图反馈，保留当前诊断信息。");
             }
         }, 15000);
     }
@@ -295,7 +303,7 @@ public class MainActivity extends Activity {
         settings.setSafeBrowsingEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
-        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowFileAccessFromFileURLs(true);
         settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setAllowContentAccess(false);
         settings.setLoadsImagesAutomatically(true);
