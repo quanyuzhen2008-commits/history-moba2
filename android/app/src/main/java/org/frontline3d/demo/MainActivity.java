@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private boolean pageCommitted;
     private boolean playable;
     private boolean probeBusy;
+    private boolean probeTimedOut;
     private long probeStartedAt;
     private String stage = "正在创建 Android WebView…";
     private String lastJsState = "网页脚本尚未回报";
@@ -79,15 +80,17 @@ public class MainActivity extends Activity {
     }
 
     private void probePage() {
-        if (web == null || playable || !pageStarted || probeBusy) return;
+        if (web == null || playable || !pageStarted || probeBusy || probeTimedOut) return;
         probeBusy = true;
         final long generation = bootGeneration;
         probeStartedAt = SystemClock.elapsedRealtime();
         final long thisProbe = probeStartedAt;
         handler.postDelayed(() -> {
             if (generation == bootGeneration && probeBusy && probeStartedAt == thisProbe && !playable) {
-                lastJsState = "网页 JavaScript 超过 4 秒未响应；可能主线程正在执行阻塞任务";
-                updateStatus("WebView 页面无响应：正在等待网页主线程恢复，已停止把它误报为等待 HTML。");
+                probeBusy = false;
+                probeTimedOut = true;
+                lastJsState = "网页 JavaScript 诊断请求超过 4 秒没有回调";
+                showDiagnostic("网页主线程诊断超时：Android 原生计时仍在运行。为避免堆积诊断请求，已暂停自动探测；请使用下方按钮重新启动本轮。\n本轮编号：" + generation);
             }
         }, 4000);
         final String js = "(function(){var c=document.querySelector('canvas');" +
@@ -96,7 +99,7 @@ public class MainActivity extends Activity {
             "canvas:!!c,canvasCount:document.querySelectorAll('canvas').length,scriptCount:document.scripts.length})})()";
         try {
             web.evaluateJavascript(js, result -> {
-                if (generation != bootGeneration) return;
+                if (generation != bootGeneration || thisProbe != probeStartedAt || probeTimedOut) return;
                 probeBusy = false;
                 if (result == null) {
                     lastJsState = "WebView 未返回 JavaScript 诊断结果（null）";
@@ -119,8 +122,6 @@ public class MainActivity extends Activity {
                             showDiagnostic("网页报告启动错误：" + pageError);
                         } else if (data.optBoolean("bundleFailed", false)) {
                             showDiagnostic("本地游戏主脚本加载失败。请截图反馈完整诊断。");
-                        } else if (data.optBoolean("canvas", false) && !data.optBoolean("webgl", false)) {
-                            showDiagnostic("网页已创建画布，但 WebGL 上下文不可用。请截图反馈。");
                         } else if (data.optBoolean("module", false)) {
                             updateStatus("游戏脚本已执行，正在创建图形引擎并绘制第一帧…");
                         } else if (pageCommitted) {
@@ -148,6 +149,7 @@ public class MainActivity extends Activity {
         pageCommitted = false;
         playable = false;
         probeBusy = false;
+        probeTimedOut = false;
         lastJsState = "等待本地 HTML";
         showDiagnostic("正在打开 APK 内置 index.html…");
         web.loadUrl(BASE_URL + "index.html");
@@ -206,8 +208,13 @@ public class MainActivity extends Activity {
         rp.topMargin = 26;
         diagnostic.addView(retry, rp);
         retry.setOnClickListener(v -> {
-            if (web != null) web.stopLoading();
-            loadLocalEntry();
+            if (web != null) {
+                web.stopLoading();
+                web.loadUrl("about:blank");
+            }
+            handler.postDelayed(() -> {
+                if (web != null) loadLocalEntry();
+            }, 150);
         });
         root.addView(diagnostic, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
