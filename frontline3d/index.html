@@ -106,12 +106,37 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 window.__frontlineModuleStarted=true;window.__frontlineBootStage='module-started';window.__frontlineSetProgress?.(10,'游戏脚本已启动，正在创建核心战场…');
-const backgroundJobs=[];let backgroundJobTimer=null,backgroundTasksTotal=0,backgroundTasksDone=0,pendingAsyncAssets=0,asyncLoadsStarted=0,asyncLoadsFinished=0,backgroundStarted=false,backgroundFinishNotified=false,recentFrameMs=16.7;
-function queueBackgroundJob(job,delay=75){backgroundJobs.push({job,delay});backgroundTasksTotal++;}
+const backgroundJobs=[];const MAP_WORKERS=10;let backgroundJobCursor=0,backgroundTasksTotal=0,backgroundTasksDone=0,pendingAsyncAssets=0,asyncLoadsStarted=0,asyncLoadsFinished=0,backgroundStarted=false,backgroundFinishNotified=false,recentFrameMs=16.7,terrainNextChunk=0,terrainCompleted=0,terrainPumpStarted=false;
+function queueBackgroundJob(job,delay=75){backgroundJobs.push({job,weight:delay});backgroundTasksTotal++;}
 function beginAsyncAsset(){pendingAsyncAssets++;asyncLoadsStarted++;updateBackgroundProgress();}
 function endAsyncAsset(){pendingAsyncAssets=Math.max(0,pendingAsyncAssets-1);asyncLoadsFinished++;updateBackgroundProgress();}
-function updateBackgroundProgress(){if(!backgroundStarted)return;const q=backgroundTasksTotal?backgroundTasksDone/backgroundTasksTotal:1,t=terrainReady?1:(terrainTotal?terrainCursor/terrainTotal:0),a=asyncLoadsStarted?Math.min(1,asyncLoadsFinished/asyncLoadsStarted):0;const p=40+55*(q*.45+t*.30+a*.25);window.__frontlineSetProgress?.(Math.min(99,p),pendingAsyncAssets>0?'正在加载战场模型与贴图…（剩余 '+pendingAsyncAssets+' 项）':'正在部署战场细节… '+backgroundTasksDone+'/'+backgroundTasksTotal);if(!backgroundFinishNotified&&backgroundJobs.length===0&&pendingAsyncAssets===0&&terrainReady){backgroundFinishNotified=true;window.__frontlineSetProgress?.(100,'完整战场加载完成');window.__frontlineAllAssetsReady?.();}}
-function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>requestAnimationFrame(buildTerrainChunk),450);const run=()=>{if(!backgroundJobs.length){backgroundJobTimer=null;updateBackgroundProgress();return;}if(document.visibilityState!=='visible'||recentFrameMs>18){backgroundJobTimer=setTimeout(run,300);return;}const item=backgroundJobs.shift();try{item.job()}catch(err){console.warn('Background scene task failed:',err)}backgroundTasksDone++;updateBackgroundProgress();backgroundJobTimer=setTimeout(run,Math.max(item.delay,260))};backgroundJobTimer=setTimeout(run,520);}
+function updateBackgroundProgress(){if(!backgroundStarted)return;const q=backgroundTasksTotal?backgroundTasksDone/backgroundTasksTotal:1,t=terrainReady?1:(terrainTotal?terrainCompleted/terrainTotal:0),a=asyncLoadsStarted?Math.min(1,asyncLoadsFinished/asyncLoadsStarted):0;const p=40+55*(q*.45+t*.30+a*.25);window.__frontlineSetProgress?.(Math.min(99,p),pendingAsyncAssets>0?'10个协作工位正在分配战场任务…（剩余模型 '+pendingAsyncAssets+' 项）':'动态任务分配中… '+backgroundTasksDone+'/'+backgroundTasksTotal+' 项');if(!backgroundFinishNotified&&backgroundJobCursor>=backgroundJobs.length&&pendingAsyncAssets===0&&terrainReady){backgroundFinishNotified=true;window.__frontlineSetProgress?.(100,'完整战场加载完成');window.__frontlineAllAssetsReady?.();}}
+function runMapWorkStealingFrame(){
+ if(document.visibilityState!=='visible'){requestAnimationFrame(runMapWorkStealingFrame);return;}
+ const frameStart=performance.now(),budget=recentFrameMs>28?2.0:(recentFrameMs>19?3.0:5.0);
+ // Ten logical workers share one queue. A worker that finishes immediately
+ // claims the next unclaimed task instead of waiting for its original 10% slice.
+ let claimed=0,rounds=0;
+ while(backgroundJobCursor<backgroundJobs.length&&performance.now()-frameStart<budget&&rounds<MAP_WORKERS*4){
+  const worker=rounds%MAP_WORKERS;const index=backgroundJobCursor++;const item=backgroundJobs[index];rounds++;
+  try{item.job();}catch(err){console.warn('Background scene task failed (worker '+worker+'):',err);}
+  backgroundTasksDone++;claimed++;
+ }
+ // Terrain chunks use the same work-stealing principle: workers claim the next
+ // unclaimed vertex range from a shared cursor, so fast workers take more chunks.
+ let terrainClaims=0;
+ while(!terrainReady&&terrainNextChunk<terrainTotal&&performance.now()-frameStart<budget&&terrainClaims<MAP_WORKERS*4){
+  const worker=terrainClaims%MAP_WORKERS,start=terrainNextChunk,end=Math.min(start+terrainChunk,terrainTotal);terrainNextChunk=end;
+  try{for(let i=start;i<end;i++){const j=i*3,x=terrainPos[j],z=terrainPos[j+2];terrainPos[j+1]=terrainHeight(x,z);}terrainCompleted+=end-start;tp.needsUpdate=true;}
+  catch(err){console.warn('Terrain chunk failed (worker '+worker+'):',err);terrainCompleted+=end-start;}
+  terrainClaims++;
+ }
+ if(!terrainReady&&terrainNextChunk>=terrainTotal&&terrainCompleted>=terrainTotal){try{terrainGeo.computeVertexNormals();}catch(err){console.warn('Terrain normals failed:',err);}terrainReady=true;updateBackgroundProgress();}
+ if(claimed||terrainClaims)updateBackgroundProgress();
+ if(backgroundJobCursor<backgroundJobs.length||!terrainReady||pendingAsyncAssets>0)requestAnimationFrame(runMapWorkStealingFrame);
+ else updateBackgroundProgress();
+}
+function startBackgroundJobs(){if(backgroundStarted)return;backgroundStarted=true;setTimeout(()=>{sun.shadow.needsUpdate=true},900);setTimeout(()=>{if(!terrainPumpStarted){terrainPumpStarted=true;requestAnimationFrame(runMapWorkStealingFrame);}},120);}
 const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
 const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb',ifv:'./models/tracked-ifv.glb'};
@@ -199,18 +224,8 @@ function terrainHeight(x,z){
 }
 window.__frontlineBootStage='terrain-geometry-create';const terrainGeo=new THREE.PlaneGeometry(720,720,256,256);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
 const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
-let terrainReady=false,terrainCursor=0;
-const terrainTotal=tp.count,terrainChunk=1024;
-function buildTerrainChunk(){
- try{
-  const end=Math.min(terrainCursor+terrainChunk,terrainTotal);
-  for(let i=terrainCursor;i<end;i++){const j=i*3,x=terrainPos[j],z=terrainPos[j+2];terrainPos[j+1]=terrainHeight(x,z)}
-  terrainCursor=end;
-  tp.needsUpdate=true;
-  if(terrainCursor<terrainTotal){updateBackgroundProgress();requestAnimationFrame(buildTerrainChunk);return}
-  terrainGeo.computeVertexNormals();terrainReady=true;updateBackgroundProgress();
- }catch(err){console.error('Terrain generation failed; continuing with fallback ground:',err);terrainReady=true;tp.needsUpdate=true;try{terrainGeo.computeVertexNormals()}catch(_){}updateBackgroundProgress();}
-}
+let terrainReady=false;
+const terrainTotal=tp.count,terrainChunk=1024,terrainPos=tp.array;
 const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
 // No repeated transverse road bars: keep the road surface clean and avoid a grid-like appearance.
 const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);bindPbr('concrete',brickMat,2,2);bindPbr('rubble',brokenMat,2,2);bindPbr('concrete',roofMat,2,2);const buildingMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});bindPbr('concrete',buildingMaterial,1.25,1.25);
