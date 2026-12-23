@@ -33,12 +33,12 @@ jobs:
           match=re.search(r'<script type="module">\s*(.*?)\s*</script>',html,re.S)
           if not match:
               raise SystemExit("Could not find the 3D module script")
-          pathlib.Path("/tmp/frontline3d-main.js").write_text(match.group(1))
+          pathlib.Path("/tmp/frontline3d-deps/frontline3d-main.js").write_text(match.group(1))
           html=html[:match.start()]+'<script src="./frontline3d.bundle.js"></script>'+html[match.end():]
           html=re.sub(r'<script type="importmap">.*?</script>\s*',"",html,flags=re.S)
           pathlib.Path("android/app/src/main/assets/index.html").write_text(html)
           PY
-          /tmp/frontline3d-deps/node_modules/.bin/esbuild /tmp/frontline3d-main.js --bundle --format=iife --target=chrome80 --node-path=/tmp/frontline3d-deps/node_modules --outfile=android/app/src/main/assets/frontline3d.bundle.js
+          /tmp/frontline3d-deps/node_modules/.bin/esbuild /tmp/frontline3d-deps/frontline3d-main.js --bundle --format=iife --target=chrome80 --outfile=android/app/src/main/assets/frontline3d.bundle.js
           curl --fail --location --retry 3 --retry-delay 2 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o android/app/src/main/assets/models/infantry-soldier.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o android/app/src/main/assets/models/main-battle-tank.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/tracked-infantry-fighting-vehicle/v1/lod0.glb' -o android/app/src/main/assets/models/tracked-ifv.glb
