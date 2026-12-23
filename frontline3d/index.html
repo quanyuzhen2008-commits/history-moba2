@@ -99,8 +99,8 @@ const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-90,135,75);
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const pbrLoader=new THREE.TextureLoader(),pbrSets={},pbrTargets={};
 function applyPbr(name,maps,material,rx,ry){
- for(const [key,tex] of Object.entries(maps)){tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter}
- material.color.set(0xffffff);material.map=maps.map;material.normalMap=maps.normal;material.roughnessMap=maps.rough;material.normalScale.set(.72,.72);material.needsUpdate=true;
+ const local={};for(const [key,source] of Object.entries(maps)){const tex=source.clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;local[key]=tex}
+ material.color.set(0xffffff);material.map=local.map;material.normalMap=local.normal;material.roughnessMap=local.rough;material.normalScale.set(.72,.72);material.needsUpdate=true;
 }
 function bindPbr(name,material,rx,ry){(pbrTargets[name]??=[]).push({material,rx,ry});if(pbrSets[name])applyPbr(name,pbrSets[name],material,rx,ry)}
 function loadPbr(name,base){const files={map:`./textures/${base}_diff_2k.jpg`,normal:`./textures/${base}_nor_dx_2k.jpg`,rough:`./textures/${base}_rough_2k.jpg`},maps={};for(const [key,url] of Object.entries(files)){pbrLoader.load(url,tex=>{if(key==='map')tex.colorSpace=THREE.SRGBColorSpace;maps[key]=tex;if(Object.keys(maps).length===3){pbrSets[name]=maps;for(const t of pbrTargets[name]||[])applyPbr(name,maps,t.material,t.rx,t.ry)}},undefined,err=>console.warn('PBR texture unavailable:',url,err))}}
@@ -162,8 +162,8 @@ function buildTerrainChunk(){
 requestAnimationFrame(buildTerrainChunk);
 const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
 // No repeated transverse road bars: keep the road surface clean and avoid a grid-like appearance.
-const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);bindPbr('concrete',brickMat,2,2);bindPbr('rubble',brokenMat,2,2);bindPbr('concrete',roofMat,2,2);
-function mergedBoxMesh(parts){const positions=[],normals=[],colors=[],indices=[];let offset=0;for(const p of parts){const [w,h,d,x,y,z,rot,color]=p;const geo=new THREE.BoxGeometry(w,h,d);const m=new THREE.Matrix4().makeRotationY(rot||0);m.setPosition(x,y,z);geo.applyMatrix4(m);const pa=geo.getAttribute('position'),na=geo.getAttribute('normal'),idx=geo.index;const c=new THREE.Color(color||0x75604e);for(let i=0;i<pa.count;i++){positions.push(pa.getX(i),pa.getY(i),pa.getZ(i));normals.push(na.getX(i),na.getY(i),na.getZ(i));colors.push(c.r,c.g,c.b)}for(let i=0;i<idx.count;i++)indices.push(idx.getX(i)+offset);offset+=pa.count;geo.dispose()}const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));out.setIndex(indices);return out}
+const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);bindPbr('concrete',brickMat,2,2);bindPbr('rubble',brokenMat,2,2);bindPbr('concrete',roofMat,2,2);const buildingMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});bindPbr('concrete',buildingMaterial,1.25,1.25);
+function mergedBoxMesh(parts){const positions=[],normals=[],uvs=[],colors=[],indices=[];let offset=0;for(const p of parts){const [w,h,d,x,y,z,rot,color]=p;const geo=new THREE.BoxGeometry(w,h,d);const m=new THREE.Matrix4().makeRotationY(rot||0);m.setPosition(x,y,z);geo.applyMatrix4(m);const pa=geo.getAttribute('position'),na=geo.getAttribute('normal'),uv=geo.getAttribute('uv'),idx=geo.index;const c=new THREE.Color(color||0x75604e);for(let i=0;i<pa.count;i++){positions.push(pa.getX(i),pa.getY(i),pa.getZ(i));normals.push(na.getX(i),na.getY(i),na.getZ(i));uvs.push(uv.getX(i),uv.getY(i));colors.push(c.r,c.g,c.b)}for(let i=0;i<idx.count;i++)indices.push(idx.getX(i)+offset);offset+=pa.count;geo.dispose()}const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));out.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));out.setIndex(indices);return out}
 function villageHouse(x,z,w=12,depth=9,floors=2,damage=.45,rot=0){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
  const parts=[],fh=3.1,total=floors*fh,brick=[0x75604e,0x6d6252,0x827767,0x65584b][Math.floor(Math.random()*4)],trim=0x49443b,glass=0x202c2b,broken=0x37332d;
@@ -185,7 +185,7 @@ function villageHouse(x,z,w=12,depth=9,floors=2,damage=.45,rot=0){
  }
  parts.push([w,.28,depth,0,total+.12,0,0,trim]);
  if(damage>.25){parts.push([w*.42,.18,depth*.5,-w*.2,total+.28,-depth*.16,.18,broken],[.55,total*.8,.55,w*.36,total*.35,depth*.34,0,broken]);for(let i=0;i<Math.floor(5+damage*7);i++)parts.push([.35+Math.random()*.9,.18+Math.random()*.35,.35+Math.random()*.8,(Math.random()-.5)*w*1.4,.12,(Math.random()-.5)*depth*1.5,Math.random()*2,i%2?brick:broken])}
- const mesh=new THREE.Mesh(mergedBoxMesh(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94}));mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
+ const mesh=new THREE.Mesh(mergedBoxMesh(parts),buildingMaterial);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
  // Separate contrasting façade bands and broken roof sections make buildings less repetitive.
  const facade=mat(brick),roof=mat(0x46423b);box(g,w,.16,depth,roof,0,total+.28,0);
  for(let side of [-1,1]){box(g,.12,.22,depth,facade,side*(w/2-.12),fh+.16,0)}
