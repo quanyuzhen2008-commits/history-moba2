@@ -34,7 +34,7 @@ jobs:
           if not match:
               raise SystemExit("Could not find the 3D module script")
           pathlib.Path("/tmp/frontline3d-deps/frontline3d-main.js").write_text(match.group(1))
-          html=html[:match.start()]+'<script src="./frontline3d.bundle.js"></script>'+html[match.end():]
+          html=html[:match.start()]+'<script src="./frontline3d.bundle.js" onerror="document.getElementById(\\'bootMessage\\').textContent=\\'主游戏脚本加载失败：frontline3d.bundle.js\\'"></script>'+html[match.end():]
           html=re.sub(r'<script type="importmap">.*?</script>\s*',"",html,flags=re.S)
           pathlib.Path("android/app/src/main/assets/index.html").write_text(html)
           PY
@@ -116,6 +116,8 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/models/tyre-and-pallet-barricade.glb'
           unzip -l "$APK" | grep -q 'assets/vendor/three.module.js'
           unzip -l "$APK" | grep -q 'assets/vendor/three-addons/loaders/GLTFLoader.js'
+          unzip -l "$APK" | grep -q 'assets/frontline3d.bundle.js'
+          unzip -p "$APK" assets/index.html | grep -q 'frontline3d.bundle.js'
           APK_BYTES=$(stat -c%s "$APK")
           echo "Verified APK bytes: $APK_BYTES"
           test "$APK_BYTES" -gt 500000
