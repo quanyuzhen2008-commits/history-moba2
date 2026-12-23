@@ -53,6 +53,22 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> { if (diagnostic != null) diagnostic.setVisibility(View.VISIBLE); });
     }
 
+    private void waitForPlayable(WebView view, int attempts) {
+        if (view == null || attempts < 0) return;
+        String probe = "(function(){return {module:!!window.__frontlineModuleStarted,playable:!!window.__frontlinePlayableShown,error:window.__frontlineLastError||'',canvas:!!document.querySelector('canvas')}})()";
+        view.evaluateJavascript(probe, result -> {
+            Log.i("FRONTLINE_WEB", "PLAYABLE PROBE " + result);
+            if (result != null && result.contains("\\"playable\\":true")) {
+                if (diagnostic != null) diagnostic.setVisibility(View.GONE);
+            } else if (attempts > 0) {
+                if (diagnostic != null) diagnostic.setVisibility(View.GONE);
+                handler.postDelayed(() -> waitForPlayable(view, attempts - 1), 250);
+            } else {
+                showDiagnostic("游戏脚本已加载，但核心战场没有完成首帧。\\n诊断结果：" + result);
+            }
+        });
+    }
+
     // Read the entry HTML directly from the APK. This avoids relying on WebView's
     // first navigation request to appassets.androidplatform.net being intercepted.
     private void loadLocalEntry() {
@@ -169,11 +185,7 @@ public class MainActivity extends Activity {
                 setStage("HTML 页面加载完成，检查游戏脚本…");
                 view.evaluateJavascript("(function(){return {title:document.title,ready:document.readyState,bundle:Array.from(document.scripts).some(s=>s.src.includes('frontline3d.bundle.js')),module:!!window.__frontlineModuleStarted,canvas:!!document.querySelector('canvas'),url:location.href};})()", result -> {
                     Log.i("FRONTLINE_WEB","PAGE PROBE "+result);
-                    if (result != null && result.contains("\"module\":true")) {
-                        diagnostic.setVisibility(View.GONE);
-                    } else {
-                        showDiagnostic("网页已载入，但游戏脚本没有完成启动。\n检查结果：" + result);
-                    }
+                    waitForPlayable(view, 48);
                 });
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
