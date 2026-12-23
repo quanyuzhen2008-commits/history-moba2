@@ -21,3 +21,11 @@ The build fails if either GLB is missing, has an invalid GLB header, or is impla
 
 ## Project isolation
 This work lives on branch `frontline3d-prototype` under `/frontline3d/`. The existing MOBA 0.10 project is not modified.
+
+
+## 0.3 London battlefield pass
+- Battlefield footprint expanded from 100 m to 180 m; road, rubble, trees and crater distribution expanded with it.
+- Fog starts farther from the camera and ends beyond the expanded map edge, keeping the London skyline readable.
+- Infantry are now custom-built riflemen with AK-pattern visual props and visible faction shoulder bands; the previous binocular-carrying character asset is no longer used for infantry rendering.
+- Tank GLB is normalized from its measured bounds to a 7.4 m footprint instead of a fixed tiny scale; a larger detailed tank fallback remains available.
+- Faction identifiers: RU red shoulder tape, UA yellow tape, IF pale tape. These are game readability markers, not claims about real-world insignia.
