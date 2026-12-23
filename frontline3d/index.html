@@ -34,16 +34,19 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 <div id="top" class="panel"><div><div class="brand">FRONTLINE 3D</div><div class="sub">TACTICAL FIELD PROTOTYPE · 0.1</div></div><div id="status">FIELD EXERCISE<br>SECTOR: EASTERN EUROPE</div></div>
 <div id="left" class="panel"><h3>FIELD UNITS / 单位</h3><div id="units"></div></div>
 <div id="right" class="panel"><h3>COMMAND / 指令</h3><div class="actions"><button id="move" class="selected">移动</button><button id="attack">交战</button><button id="camera">镜头复位</button><button id="pause">暂停</button></div><p style="font-size:9px;color:#aeb5a7;line-height:1.5;margin:9px 1px 1px">选中单位后点击地面下达移动指令。拖动旋转视角，双指缩放。</p></div>
-<div id="bottom"><div id="hint" class="panel">原型演示：程序生成地形、废墟、掩体、步兵与装甲车辆。当前为虚构训练场景，不代表实时战线。</div><div id="coords" class="panel">CAM: ORBIT<br>UNITS: 06</div></div>
+<div id="bottom"><div id="hint" class="panel">本地资源版：地形与场景程序生成；步兵和主战坦克使用随 APK 打包的 GLB 模型。当前为虚构训练场景。</div><div id="coords" class="panel">CAM: ORBIT<br>UNITS: 06</div></div>
 <div id="toast" class="panel"></div>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/three-addons/"}}
+</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
-const assetUrls={infantry:'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb',tank:'https://cdn.3dassets.dev/assets/23667/v1/model.glb'};
+const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb'};
 const assetStatus={infantry:false,tank:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,42,105);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,220);camera.position.set(24,27,30);
