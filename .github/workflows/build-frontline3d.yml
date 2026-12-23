@@ -42,6 +42,16 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 2 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o android/app/src/main/assets/models/infantry-soldier.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o android/app/src/main/assets/models/main-battle-tank.glb
           curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/tracked-infantry-fighting-vehicle/v1/lod0.glb' -o android/app/src/main/assets/models/tracked-ifv.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/ruined-apartment-shell/v2/lod0.glb' -o android/app/src/main/assets/models/ruined-apartment-shell.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/military-guard-tower/v1/lod0.glb' -o android/app/src/main/assets/models/military-guard-tower.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/timber-sandbag-bunker/v1/lod0.glb' -o android/app/src/main/assets/models/timber-sandbag-bunker.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/sandbag-firing-position/v1/lod0.glb' -o android/app/src/main/assets/models/sandbag-firing-position.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/rubble-heap-large/v1/lod0.glb' -o android/app/src/main/assets/models/rubble-heap-large.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/burnt-truck-cab/v1/lod0.glb' -o android/app/src/main/assets/models/burnt-truck-cab.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/wrecked-bus/v1/lod0.glb' -o android/app/src/main/assets/models/wrecked-bus.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/wrecked-pickup/v1/lod0.glb' -o android/app/src/main/assets/models/wrecked-pickup.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/military-utility-vehicle/v1/lod0.glb' -o android/app/src/main/assets/models/military-utility-vehicle.glb
+          curl --fail --location --retry 3 --retry-delay 2 'https://tevy.dev/models/tyre-and-pallet-barricade/v1/lod0.glb' -o android/app/src/main/assets/models/tyre-and-pallet-barricade.glb
           download_pbr() {
             asset="$1"
             for map in diff nor_dx rough; do
@@ -53,6 +63,9 @@ jobs:
           download_pbr asphalt_01
           download_pbr concrete
           download_pbr rocks_ground_08
+          download_pbr gravel
+          download_pbr grass_path_3
+          download_pbr rough_wood
           for f in android/app/src/main/assets/models/*.glb; do
             test "$(head -c 4 "$f")" = glTF
             test "$(stat -c%s "$f")" -gt 50000
@@ -60,7 +73,7 @@ jobs:
           test -s android/app/src/main/assets/vendor/three.module.js
           test -s android/app/src/main/assets/vendor/three-addons/controls/OrbitControls.js
           test -s android/app/src/main/assets/vendor/three-addons/loaders/GLTFLoader.js
-          test "$(find android/app/src/main/assets/textures -type f -name '*.jpg' | wc -l)" -eq 12
+          test "$(find android/app/src/main/assets/textures -type f -name '*.jpg' | wc -l)" -eq 21
           test "$(du -sb android/app/src/main/assets/textures | cut -f1)" -gt 10000000
           test -s android/app/src/main/assets/frontline3d.bundle.js
           grep -q 'frontline3d.bundle.js' android/app/src/main/assets/index.html
@@ -88,6 +101,19 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/textures/asphalt_01_diff_2k.jpg'
           unzip -l "$APK" | grep -q 'assets/textures/concrete_diff_2k.jpg'
           unzip -l "$APK" | grep -q 'assets/textures/rocks_ground_08_diff_2k.jpg'
+          unzip -l "$APK" | grep -q 'assets/textures/gravel_diff_2k.jpg'
+          unzip -l "$APK" | grep -q 'assets/textures/grass_path_3_diff_2k.jpg'
+          unzip -l "$APK" | grep -q 'assets/textures/rough_wood_diff_2k.jpg'
+          unzip -l "$APK" | grep -q 'assets/models/ruined-apartment-shell.glb'
+          unzip -l "$APK" | grep -q 'assets/models/military-guard-tower.glb'
+          unzip -l "$APK" | grep -q 'assets/models/timber-sandbag-bunker.glb'
+          unzip -l "$APK" | grep -q 'assets/models/sandbag-firing-position.glb'
+          unzip -l "$APK" | grep -q 'assets/models/rubble-heap-large.glb'
+          unzip -l "$APK" | grep -q 'assets/models/burnt-truck-cab.glb'
+          unzip -l "$APK" | grep -q 'assets/models/wrecked-bus.glb'
+          unzip -l "$APK" | grep -q 'assets/models/wrecked-pickup.glb'
+          unzip -l "$APK" | grep -q 'assets/models/military-utility-vehicle.glb'
+          unzip -l "$APK" | grep -q 'assets/models/tyre-and-pallet-barricade.glb'
           unzip -l "$APK" | grep -q 'assets/vendor/three.module.js'
           unzip -l "$APK" | grep -q 'assets/vendor/three-addons/loaders/GLTFLoader.js'
           APK_BYTES=$(stat -c%s "$APK")
