@@ -88,14 +88,14 @@ const assetStatus={infantry:false,tank:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',precision:'mediump'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
-const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-22,36,18);sun.castShadow=false;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-90,135,75);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.camera.left=-250;sun.shadow.camera.right=250;sun.shadow.camera.top=250;sun.shadow.camera.bottom=-250;sun.shadow.camera.near=1;sun.shadow.camera.far=420;sun.shadow.bias=-0.00018;sun.shadow.normalBias=0.025;sun.shadow.radius=3;sun.shadow.autoUpdate=true;scene.add(sun);
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4)};
 function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const ground=box(scene,720,.5,720,mats.ground,0,-.38,0);
 const road=box(scene,720,.06,18,mats.road,0,-.10,0,0);
 for(let i=-352;i<353;i+=10)box(scene,3,.025,1.1,mats.mud,i,-.055,0,0);
