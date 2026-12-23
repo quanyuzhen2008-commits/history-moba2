@@ -82,22 +82,30 @@ public class MainActivity extends Activity {
                 if (result != null) {
                     lastJsState = result;
                     Log.i(TAG, "PAGE_PROBE " + result);
-                    if (result.contains("\\"playable\\":true")) {
-                        playable = true;
-                        updateStatus("游戏已完成首帧渲染，进入战场。");
-                        if (diagnostic != null) diagnostic.setVisibility(View.GONE);
-                        return;
-                    }
-                    if (result.contains("\\"error\\":\\"") && !result.contains("\\"error\\":\\"\\"")) {
-                        showDiagnostic("网页报告启动错误：" + result);
-                    } else if (result.contains("\\"bundleFailed\\":true")) {
-                        showDiagnostic("本地游戏主脚本加载失败。请截图反馈完整诊断。");
-                    } else if (result.contains("\\"webgl\\":false") && result.contains("\\"canvas\\":true")) {
-                        showDiagnostic("网页已创建画布，但 WebGL 上下文不可用。请截图反馈。");
-                    } else if (result.contains("\\"module\\":true")) {
-                        updateStatus("游戏脚本已执行，正在创建图形引擎并绘制第一帧…");
-                    } else if (pageCommitted) {
-                        updateStatus("HTML 已加载，主游戏脚本尚未执行；正在检查本地脚本加载…");
+                    try {
+                        Object decoded = new org.json.JSONTokener(result).nextValue();
+                        String payload = decoded instanceof String ? (String) decoded : result;
+                        org.json.JSONObject data = new org.json.JSONObject(payload);
+                        if (data.optBoolean("playable", false)) {
+                            playable = true;
+                            updateStatus("游戏已完成首帧渲染，进入战场。");
+                            if (diagnostic != null) diagnostic.setVisibility(View.GONE);
+                            return;
+                        }
+                        String pageError = data.optString("error", "");
+                        if (!pageError.isEmpty()) {
+                            showDiagnostic("网页报告启动错误：" + pageError);
+                        } else if (data.optBoolean("bundleFailed", false)) {
+                            showDiagnostic("本地游戏主脚本加载失败。请截图反馈完整诊断。");
+                        } else if (data.optBoolean("canvas", false) && !data.optBoolean("webgl", false)) {
+                            showDiagnostic("网页已创建画布，但 WebGL 上下文不可用。请截图反馈。");
+                        } else if (data.optBoolean("module", false)) {
+                            updateStatus("游戏脚本已执行，正在创建图形引擎并绘制第一帧…");
+                        } else if (pageCommitted) {
+                            updateStatus("HTML 已加载，主游戏脚本尚未执行；正在检查本地脚本加载…");
+                        }
+                    } catch (Exception parseError) {
+                        lastJsState = "诊断数据解析失败：" + parseError.getMessage();
                     }
                 }
                 if (!playable) scheduleProbe();
