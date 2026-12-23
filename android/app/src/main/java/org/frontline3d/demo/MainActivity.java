@@ -36,6 +36,8 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView elapsedView;
     private long bootStartedAt;
+    private long totalStartedAt;
+    private long bootGeneration;
     private boolean pageStarted;
     private boolean pageCommitted;
     private boolean playable;
@@ -43,6 +45,12 @@ public class MainActivity extends Activity {
     private long probeStartedAt;
     private String stage = "正在创建 Android WebView…";
     private String lastJsState = "网页脚本尚未回报";
+    private final Runnable bootTicker = new Runnable() {
+        @Override public void run() {
+            if (!playable) renderStatus();
+            handler.postDelayed(this, 500);
+        }
+    };
 
     private void updateStatus(String detail) {
         stage = detail;
@@ -55,9 +63,10 @@ public class MainActivity extends Activity {
         long seconds = Math.max(0, (SystemClock.elapsedRealtime() - bootStartedAt) / 1000);
         status.setText("普通战场 · 启动诊断\n\n" + stage +
             "\n\n网页状态：" + lastJsState +
-            "\n\n启动耗时：" + seconds + " 秒" +
+            "\n\n本轮耗时：" + seconds + " 秒" +
+            "\n累计耗时：" + Math.max(0, (SystemClock.elapsedRealtime() - totalStartedAt) / 1000) + " 秒" +
             "\n\n诊断层由 Android 原生界面显示；不会因网页脚本卡住而停止计时。");
-        if (elapsedView != null) elapsedView.setText("已实际等待 " + seconds + " 秒");
+        if (elapsedView != null) elapsedView.setText("本轮 " + seconds + " 秒 · 累计 " + Math.max(0, (SystemClock.elapsedRealtime() - totalStartedAt) / 1000) + " 秒");
     }
 
     private void showDiagnostic(String detail) {
@@ -72,10 +81,11 @@ public class MainActivity extends Activity {
     private void probePage() {
         if (web == null || playable || !pageStarted || probeBusy) return;
         probeBusy = true;
+        final long generation = bootGeneration;
         probeStartedAt = SystemClock.elapsedRealtime();
         final long thisProbe = probeStartedAt;
         handler.postDelayed(() -> {
-            if (probeBusy && probeStartedAt == thisProbe && !playable) {
+            if (generation == bootGeneration && probeBusy && probeStartedAt == thisProbe && !playable) {
                 lastJsState = "网页 JavaScript 超过 4 秒未响应；可能主线程正在执行阻塞任务";
                 updateStatus("WebView 页面无响应：正在等待网页主线程恢复，已停止把它误报为等待 HTML。");
             }
@@ -86,6 +96,7 @@ public class MainActivity extends Activity {
             "canvas:!!c,canvasCount:document.querySelectorAll('canvas').length,scriptCount:document.scripts.length})})()";
         try {
             web.evaluateJavascript(js, result -> {
+                if (generation != bootGeneration) return;
                 probeBusy = false;
                 if (result == null) {
                     lastJsState = "WebView 未返回 JavaScript 诊断结果（null）";
@@ -129,6 +140,9 @@ public class MainActivity extends Activity {
     }
 
     private void loadLocalEntry() {
+        bootGeneration++;
+        final long generation = bootGeneration;
+        if (totalStartedAt == 0) totalStartedAt = SystemClock.elapsedRealtime();
         bootStartedAt = SystemClock.elapsedRealtime();
         pageStarted = false;
         pageCommitted = false;
@@ -138,7 +152,7 @@ public class MainActivity extends Activity {
         showDiagnostic("正在打开 APK 内置 index.html…");
         web.loadUrl(BASE_URL + "index.html");
         handler.postDelayed(() -> {
-            if (!playable && web != null) {
+            if (generation == bootGeneration && !playable && web != null) {
                 showDiagnostic("启动超过 15 秒仍未进入战场。当前阶段：" + stage +
                     "\n请截图；不要再靠猜测进度判断是否完成。");
             }
@@ -193,9 +207,7 @@ public class MainActivity extends Activity {
         diagnostic.addView(retry, rp);
         retry.setOnClickListener(v -> {
             if (web != null) web.stopLoading();
-            handler.removeCallbacksAndMessages(null);
             loadLocalEntry();
-            handler.postDelayed(this::renderStatus, 1000);
         });
         root.addView(diagnostic, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -262,12 +274,7 @@ public class MainActivity extends Activity {
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
         bootStartedAt = SystemClock.elapsedRealtime();
-        handler.post(new Runnable() {
-            @Override public void run() {
-                if (!playable) renderStatus();
-                handler.postDelayed(this, 500);
-            }
-        });
+        handler.post(bootTicker);
         loadLocalEntry();
     }
 
