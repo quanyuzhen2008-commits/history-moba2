@@ -170,7 +170,7 @@ function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.se
 function trenchPath(points){for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<2)continue;trenchSegment((a[0]+b[0])/2,(a[1]+b[1])/2,len,-Math.atan2(dz,dx))}}
 for(const route of trenchRoutes)trenchPath(route);
 // 3D crater-like dugout mouths, with support timbers placed along the outer shoulders.
-function dugout(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);box(g,5,.12,4,mat(0x39372e),0,-.95,0);for(const side of [-1,1]){box(g,.16,1.3,4,mat(0x3c3429),side*2.05,-.45,0);box(g,5,.16,.16,mat(0x514638),0,-.25,side*2.05)}box(g,5,.2,4,mat(0x514638),0,.18,0)}
+function dugout(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);box(g,5,.12,4,mat(0x39372e),0,-.95,0);for(const side of [-1,1]){box(g,.16,1.3,4,mat(0x3c3429),side*2.05,-.45,0);box(g,5,.16,.16,mat(0x514638),0,-.25,side*2.05)}box(g,.18,.18,4,mat(0x514638),-2.05,.18,0);box(g,.18,.18,4,mat(0x514638),2.05,.18,0)}
 dugout(-90,54,.0);dugout(18,68,Math.PI/2);dugout(210,-138,Math.PI/2);
 
 const teams={RU:{name:'俄军小队',color:0x66745a,band:0xb43c3c,side:'RU'},UA:{name:'乌军小队',color:0x697d80,band:0xe5c342,side:'UA'},IF:{name:'国际志愿兵',color:0x88785e,band:0xd8d2bd,side:'IF'}};
@@ -179,15 +179,24 @@ function soldier(team,x,z,index){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
  const cloth=mat(teams[team].color),skin=mat(0xb99b7b),gear=mat(0x303a32),boots=mat(0x242a27),band=mat(teams[team].band,.65),metal=mat(0x252b2a);
  const limb=(x,y,z,len,r,material,lean=0)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.05,len-r*2),4,7),material);m.position.set(x,y,z);m.rotation.z=lean;m.castShadow=true;g.add(m);return m};
- const torso=new THREE.Mesh(new THREE.BoxGeometry(.58,.68,.34),cloth);torso.position.set(0,1.03,0);torso.rotation.x=-.035;torso.castShadow=true;torso.receiveShadow=true;g.add(torso);\n const pelvis=box(g,.43,.24,.31,gear,0,.62,0);\n const chestPlate=box(g,.55,.38,.075,mat(0x3d473b),0,1.08,.205);\n box(g,.14,.5,.18,cloth,-.34,1.12,0,-.08);box(g,.14,.5,.18,cloth,.34,1.12,0,.08);\n cylinder(g,.105,.105,.16,skin,0,1.43,0,8);
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.58,.68,.34),cloth);torso.position.set(0,1.03,0);torso.rotation.x=-.035;torso.castShadow=true;torso.receiveShadow=true;g.add(torso);
+ const pelvis=box(g,.43,.24,.31,gear,0,.62,0);
+ const chestPlate=box(g,.55,.38,.075,mat(0x3d473b),0,1.08,.205);
+ box(g,.14,.5,.18,cloth,-.34,1.12,0,-.08);box(g,.14,.5,.18,cloth,.34,1.12,0,.08);
+ cylinder(g,.105,.105,.16,skin,0,1.43,0,8);
  box(g,.62,.5,.24,gear,0,1.06,.18);box(g,.22,.48,.24,mat(0x465044),-.22,1.06,.31);box(g,.22,.48,.24,mat(0x465044),.22,1.06,.31);
  box(g,.19,.22,.18,gear,-.23,.82,.29);box(g,.19,.22,.18,gear,.23,.82,.29);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),skin);head.position.set(0,1.62,.015);head.castShadow=true;g.add(head);\n const nose=new THREE.Mesh(new THREE.ConeGeometry(.045,.11,6),skin);nose.position.set(0,1.61,.17);nose.rotation.x=Math.PI/2;g.add(nose);\n const eyeMat=mat(0x211f1a);for(const ex of [-.065,.065]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,6,6),eyeMat);eye.position.set(ex,1.65,.16);g.add(eye)}
- const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,12,8,0,Math.PI*2,0,Math.PI/2),mat(0x3c493b));helmet.position.y=1.76;helmet.scale.set(1.08,.7,1.18);g.add(helmet);\n const brim=new THREE.Mesh(new THREE.CylinderGeometry(.205,.22,.045,12),mat(0x343f34));brim.position.set(0,1.72,0);g.add(brim);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),skin);head.position.set(0,1.62,.015);head.castShadow=true;g.add(head);
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.045,.11,6),skin);nose.position.set(0,1.61,.17);nose.rotation.x=Math.PI/2;g.add(nose);
+ const eyeMat=mat(0x211f1a);for(const ex of [-.065,.065]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,6,6),eyeMat);eye.position.set(ex,1.65,.16);g.add(eye)}
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,12,8,0,Math.PI*2,0,Math.PI/2),mat(0x3c493b));helmet.position.y=1.76;helmet.scale.set(1.08,.7,1.18);g.add(helmet);
+ const brim=new THREE.Mesh(new THREE.CylinderGeometry(.205,.22,.045,12),mat(0x343f34));brim.position.set(0,1.72,0);g.add(brim);
  const backpack=box(g,.42,.55,.2,gear,0,1.08,-.27);box(g,.18,.24,.15,mat(0x4b5141),-.3,.94,-.02);box(g,.18,.24,.15,mat(0x4b5141),.3,.94,-.02);
- const leftArm=limb(-.39,1.16,.02,.62,.115,cloth,-.25),rightArm=limb(.39,1.16,.02,.62,.115,cloth,.25);\n const forearmL=limb(-.43,.91,.18,.42,.09,cloth,-.48),forearmR=limb(.43,.91,.18,.42,.09,cloth,-.48);
+ const leftArm=limb(-.39,1.16,.02,.62,.115,cloth,-.25),rightArm=limb(.39,1.16,.02,.62,.115,cloth,.25);
+ const forearmL=limb(-.43,.91,.18,.42,.09,cloth,-.48),forearmR=limb(.43,.91,.18,.42,.09,cloth,-.48);
  const leftBand=box(g,.25,.12,.25,band,-.42,1.28,.015);leftBand.rotation.z=-.25;const rightBand=box(g,.25,.12,.25,band,.42,1.28,.015);rightBand.rotation.z=.25;
- const leftLeg=limb(-.17,.38,0,.72,.115,mat(0x4c5545),-.04),rightLeg=limb(.17,.38,0,.72,.115,mat(0x4c5545),.04);\n const kneeL=box(g,.22,.17,.22,gear,-.17,.35,.035),kneeR=box(g,.22,.17,.22,gear,.17,.35,.035);
+ const leftLeg=limb(-.17,.38,0,.72,.115,mat(0x4c5545),-.04),rightLeg=limb(.17,.38,0,.72,.115,mat(0x4c5545),.04);
+ const kneeL=box(g,.22,.17,.22,gear,-.17,.35,.035),kneeR=box(g,.22,.17,.22,gear,.17,.35,.035);
  box(g,.2,.16,.34,boots,-.17,.12,.09);box(g,.2,.16,.34,boots,.17,.12,.09);
  const rifle=new THREE.Group();rifle.position.set(.18,1.05,.32);rifle.rotation.x=.12;rifle.rotation.y=-.06;g.add(rifle);
  box(rifle,.105,.11,.36,mat(0x493b2c),0,0,-.32);box(rifle,.13,.14,.38,gear,0,0,.02);box(rifle,.12,.105,.4,mat(0x4a5148),0,.015,.37);
@@ -247,7 +256,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{if(viewMode!=='strategic'
 renderer.domElement.addEventListener('pointermove',e=>{if(lookPointer!==e.pointerId||!selected?.alive)return;const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;selected.group.rotation.y-=dx*.006;lookPitch=THREE.MathUtils.clamp(lookPitch+dy*.003,-.55,.55)});
 renderer.domElement.addEventListener('pointerup',e=>{if(lookPointer===e.pointerId)lookPointer=null});renderer.domElement.addEventListener('pointercancel',()=>lookPointer=null);
 function moveUnit(u,dt,t){if(!u.alive)return;u.isMoving=false;if(u.target){const dx=u.target.x-u.group.position.x,dz=u.target.z-u.group.position.z,dist=Math.hypot(dx,dz);if(dist>.25){const step=Math.min(dist,u.speed*dt);u.group.position.x+=dx/dist*step;u.group.position.z+=dz/dist*step;u.group.rotation.y=Math.atan2(dx,dz);u.isMoving=true}else u.target=null}
-if(u.kind==='INFANTRY'){const swing=u.isMoving?Math.sin(t*8+u.phase)*.52:Math.sin(t*1.8+u.phase)*.025;u.group.position.y=u.isMoving?Math.abs(Math.sin(t*8+u.phase))*.035:0;if(u.limbs){u.limbs.leftArm.rotation.z=-.25+swing*.48;u.limbs.rightArm.rotation.z=.25-swing*.48;u.limbs.leftLeg.rotation.z=-.04-swing*.65;u.limbs.rightLeg.rotation.z=.04+swing*.65}}
+if(u.kind==='INFANTRY'){const swing=u.isMoving?Math.sin(t*8+u.phase)*.52:Math.sin(t*1.8+u.phase)*.025;u.group.position.y=u.isMoving?Math.abs(Math.sin(t*8+u.phase))*.035:0;if(u.limbs){u.limbs.leftArm.rotation.z=-.25+swing*.48;u.limbs.rightArm.rotation.z=.25-swing*.48;u.limbs.leftLeg.rotation.z=-.04-swing*.65;u.limbs.rightLeg.rotation.z=.04+swing*.65;u.limbs.forearmL.rotation.z=-.48+swing*.25;u.limbs.forearmR.rotation.z=-.48-swing*.25}}
 if(u.mixer){const nextState=u.isMoving&&u.walkAction?'walk':'idle';if(nextState!==u.animState){if(nextState==='walk'){u.idleAction?.fadeOut(.2);u.walkAction?.reset().fadeIn(.2).play()}else{u.walkAction?.fadeOut(.2);u.idleAction?.reset().fadeIn(.2).play()}u.animState=nextState}u.mixer.update(dt)}}
 
 // Touch joystick and camera modes; no WASD or arrow-key movement controls.
