@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#151b1b">
+<title>FRONTLINE 3D · Prototype 0.1</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,"Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#141918;color:#e7e8df}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+.panel{position:fixed;background:linear-gradient(145deg,rgba(20,27,26,.94),rgba(30,37,33,.84));border:1px solid rgba(206,195,159,.25);box-shadow:0 8px 28px #0008;backdrop-filter:blur(8px);border-radius:9px}
+#top{top:10px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;padding:9px 12px;gap:8px}
+.brand{font-weight:900;letter-spacing:2px;font-size:13px}.sub{font-size:10px;color:#aeb7aa;letter-spacing:1px;margin-top:2px}
+#status{font-size:11px;color:#d4cba8;text-align:right}
+#left{left:10px;top:76px;padding:10px;width:160px}
+#left h3,#right h3{font-size:10px;letter-spacing:1.4px;color:#c6b98c;margin:0 0 8px}
+.unit{font-size:11px;padding:7px 8px;border-radius:5px;background:#ffffff0a;margin:5px 0;border:1px solid #ffffff12;cursor:pointer}
+.unit.active{border-color:#d7c58a;background:#a18e4a22}
+.hp{height:4px;background:#101514;margin-top:5px;border-radius:3px;overflow:hidden}.hp i{display:block;height:100%;background:#8ca66b}
+#right{right:10px;top:76px;padding:10px;width:142px}
+button{font:inherit;color:#e8e6dc;background:#343d36;border:1px solid #7b806a;border-radius:5px;padding:8px 9px;font-size:11px;cursor:pointer}
+button:active{background:#77734f}button.selected{background:#756a43;border-color:#d6c58d}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#bottom{left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;align-items:end;gap:8px;pointer-events:none}
+#hint{padding:8px 10px;font-size:10px;color:#c7c9bc;max-width:65%;line-height:1.5}
+#coords{padding:8px 10px;font-size:10px;color:#c7b98d;text-align:right}
+#toast{position:fixed;left:50%;top:68px;transform:translateX(-50%);padding:8px 13px;font-size:11px;opacity:0;transition:opacity .2s;pointer-events:none}
+@media(max-width:600px){#left{width:132px;top:72px;padding:7px}#right{width:124px;top:72px;padding:7px}.unit{padding:6px;font-size:10px}button{padding:7px 6px;font-size:10px}.brand{font-size:11px}#status{font-size:9px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="top" class="panel"><div><div class="brand">FRONTLINE 3D</div><div class="sub">TACTICAL FIELD PROTOTYPE · 0.1</div></div><div id="status">FIELD EXERCISE<br>SECTOR: EASTERN EUROPE</div></div>
+<div id="left" class="panel"><h3>FIELD UNITS / 单位</h3><div id="units"></div></div>
+<div id="right" class="panel"><h3>COMMAND / 指令</h3><div class="actions"><button id="move" class="selected">移动</button><button id="attack">交战</button><button id="camera">镜头复位</button><button id="pause">暂停</button></div><p style="font-size:9px;color:#aeb5a7;line-height:1.5;margin:9px 1px 1px">选中单位后点击地面下达移动指令。拖动旋转视角，双指缩放。</p></div>
+<div id="bottom"><div id="hint" class="panel">原型演示：程序生成地形、废墟、掩体、步兵与装甲车辆。当前为虚构训练场景，不代表实时战线。</div><div id="coords" class="panel">CAM: ORBIT<br>UNITS: 06</div></div>
+<div id="toast" class="panel"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,42,105);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,220);camera.position.set(24,27,30);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=9;controls.maxDistance=62;
+scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
+const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-22,36,18);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4)};
+function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+const ground=box(scene,100,.5,100,mats.ground,0,-.38,0);
+const road=box(scene,100,.04,8,mats.road,0,-.1,0,.12);
+for(let i=-44;i<45;i+=8){box(scene,3,.02,1.1,mats.mud,i,-.07,0,.12)}
+// procedural ground mottling
+const dirtCanvas=document.createElement('canvas');dirtCanvas.width=256;dirtCanvas.height=256;const cx=dirtCanvas.getContext('2d');cx.fillStyle='#69715c';cx.fillRect(0,0,256,256);
+for(let i=0;i<1600;i++){cx.fillStyle=['#5e6754','#7b795e','#4f5c4c','#89836a'][Math.floor(Math.random()*4)];cx.globalAlpha=.15+Math.random()*.3;cx.beginPath();cx.ellipse(Math.random()*256,Math.random()*256,2+Math.random()*8,1+Math.random()*5,Math.random()*3,0,Math.PI*2);cx.fill()}cx.globalAlpha=1;
+const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(8,8);ground.material=new THREE.MeshStandardMaterial({map:tex,roughness:1});
+function building(x,z,w=8,d=6,damage=0.4){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,w,2.7,d,mats.concrete,0,1.35,0);box(g,w+.2,.25,d+.2,mats.dark,0,2.75,0);for(let j=-1;j<=1;j++){box(g,.8,1.1,.12,mats.dark,j*w*.25,1.35,d/2+.07);box(g,.8,1.1,.12,mats.dark,j*w*.25,1.35,-d/2-.07)}
+// broken roof slab and rubble
+box(g,w*.48,.2,d*.55,mats.concrete,-w*.22,2.92,-d*.12,.22);
+for(let i=0;i<12;i++){const r=box(g,.35+Math.random()*.8,.18+Math.random()*.45,.3+Math.random()*.8,i%2?mats.concrete:mats.mud,(Math.random()-.5)*w*1.2,.15,(Math.random()-.5)*d*1.2,Math.random()*2);r.rotation.z=(Math.random()-.5)*.5}
+}
+building(-18,-14,10,7);building(18,14,9,7);building(-25,17,6,8);building(24,-19,7,8);
+function barrier(x,z,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);for(let i=0;i<4;i++)box(g,1.7,.65,.75,mats.sand,(i-1.5)*1.65,.33,0);box(g,7,.12,.95,mats.dark,0,.7,0)}
+barrier(-5,-6,.1);barrier(8,7,-.2);barrier(-22,3,.5);barrier(23,-5,-.4);
+function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cylinder(g,.22,.32,1.5,mats.mud,0,.75,0,7);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.15-i*.18,2.2,7),mat(i%2?0x435342:0x52634a));c.position.y=1.8+i*.65;c.castShadow=true;g.add(c)}}
+for(let i=0;i<44;i++){let x=(Math.random()-.5)*88,z=(Math.random()-.5)*88;if(Math.abs(z)<7||Math.abs(x)<9)continue;tree(x,z)}
+// scattered crater marks
+for(let i=0;i<18;i++){const c=new THREE.Mesh(new THREE.CircleGeometry(.6+Math.random()*1.1,16),mat(0x4c4c3f));c.rotation.x=-Math.PI/2;c.position.set((Math.random()-.5)*76,.005,(Math.random()-.5)*76);c.scale.y=.55;scene.add(c)}
+const teams={RU:{name:'俄军小队',color:0x78856b,side:'RU'},UA:{name:'乌军小队',color:0x718d9b,side:'UA'},IF:{name:'国际志愿兵',color:0x9b8864,side:'IF'}};
+const units=[];
+function soldier(team,x,z,index){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const cloth=mat(teams[team].color),skin=mat(0xb99b7b),gear=mat(0x3e463e),boots=mat(0x292e2a);
+cylinder(g,.24,.28,.78,cloth,0,.85,0,8);const head=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),skin);head.position.y=1.37;g.add(head);
+const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,10,7,0,Math.PI*2,0,Math.PI/2),gear);helmet.position.y=1.48;g.add(helmet);
+box(g,.12,.62,.14,cloth,-.3,.78,0,.1);box(g,.12,.62,.14,cloth,.3,.78,0,-.1);box(g,.15,.16,.32,boots,-.13,.12,.03);box(g,.15,.16,.32,boots,.13,.12,.03);
+const rifle=box(g,.09,.09,.82,gear,.2,1.03,.35,-.12);rifle.rotation.x=.08;
+const pack=box(g,.42,.48,.2,gear,0,.91,-.22);
+const u={id:units.length+1,team,group:g,hp:100,maxHp:100,target:null,alive:true,kind:'INFANTRY',speed:1.6+Math.random()*.25,phase:Math.random()*6};units.push(u);return u}
+function tank(team,x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const color=mat(teams[team].color);box(g,2.5,.65,4.2,color,0,.85,0);box(g,1.55,.65,1.7,color,0,1.45,-.25);box(g,.22,.2,2.6,mats.metal,0,1.55,1.3);for(const side of [-1,1]){box(g,.4,.58,4.4,mats.dark,side*1.32,.65,0);for(let i=0;i<5;i++){const w=cylinder(g,.28,.28,.15,mats.metal,side*1.37,.48,-1.5+i*.72,12);w.rotation.z=Math.PI/2}}
+const u={id:units.length+1,team,group:g,hp:260,maxHp:260,target:null,alive:true,kind:'ARMOR',speed:.75,phase:0};units.push(u);return u}
+soldier('RU',-10,-10,0);soldier('RU',-12,-11,1);tank('RU',-16,-8);
+soldier('UA',10,10,0);soldier('UA',12,11,1);tank('UA',16,8);
+soldier('IF',-3,13,0);soldier('IF',-5,14,1);
+const unitsEl=document.querySelector('#units');let selected=units[0],mode='move',paused=false;
+function renderUnits(){unitsEl.innerHTML='';units.forEach(u=>{const d=document.createElement('div');d.className='unit'+(u===selected?' active':'');d.innerHTML='<b>'+u.team+' · '+(u.kind==='ARMOR'?'装甲车':'步兵')+' #'+u.id+'</b><div class="hp"><i style="width:'+(u.hp/u.maxHp*100)+'%"></i></div>';d.onclick=()=>select(u);unitsEl.appendChild(d)})}
+function select(u){selected=u;renderUnits();toast('已选中 '+u.team+' '+(u.kind==='ARMOR'?'装甲单位':'步兵'))}
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1500)}
+renderUnits();
+document.querySelector('#move').onclick=()=>setMode('move');document.querySelector('#attack').onclick=()=>setMode('attack');
+function setMode(m){mode=m;document.querySelector('#move').classList.toggle('selected',m==='move');document.querySelector('#attack').classList.toggle('selected',m==='attack');toast(m==='move'?'移动指令：点击地面':'交战指令：点击敌方单位')}
+document.querySelector('#camera').onclick=()=>{camera.position.set(24,27,30);controls.target.set(0,0,0);controls.update()};
+document.querySelector('#pause').onclick=()=>{paused=!paused;document.querySelector('#pause').textContent=paused?'继续':'暂停';toast(paused?'演示已暂停':'演示继续')};
+const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.target!==renderer.domElement)return;pointer.x=e.clientX/innerWidth*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(units.filter(u=>u.alive).map(u=>u.group),true);let found=null;if(hits.length){let o=hits[0].object;while(o&&!units.some(u=>u.group===o))o=o.parent;found=units.find(u=>u.group===o)}
+if(found){if(mode==='attack'&&selected.team!==found.team){found.hp=Math.max(0,found.hp-(selected.kind==='ARMOR'?35:18));if(found.hp===0){found.alive=false;scene.remove(found.group);toast('目标单位已退出演习')}else toast('命中判定：目标受损');renderUnits()}else select(found);return}
+if(ray.ray.intersectPlane(plane,hit)){if(mode==='move'&&selected.alive){selected.target=hit.clone();toast('移动目标已下达')}else if(mode==='attack'){toast('请点击敌方单位作为目标')}}});
+function moveUnit(u,dt,t){if(!u.alive)return;if(u.target){const dx=u.target.x-u.group.position.x,dz=u.target.z-u.group.position.z,dist=Math.hypot(dx,dz);if(dist>.25){const step=Math.min(dist,u.speed*dt);u.group.position.x+=dx/dist*step;u.group.position.z+=dz/dist*step;u.group.rotation.y=Math.atan2(dx,dz)}else u.target=null}
+if(u.kind==='INFANTRY'){u.group.position.y=Math.sin(t*5+u.phase)*.025}else{u.group.position.y=0}}
+let last=performance.now(),elapsed=0;
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(!paused){elapsed+=dt;units.forEach(u=>moveUnit(u,dt,elapsed))}controls.update();renderer.render(scene,camera);document.querySelector('#coords').innerHTML='CAM: ORBIT<br>UNITS: '+units.filter(u=>u.alive).length}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+</script>
+</body>
+</html>
