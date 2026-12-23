@@ -123,6 +123,10 @@ jobs:
           grep -q '核心战场优先进入' /tmp/frontline3d-index.html
           grep -q '普通战场' /tmp/frontline3d-index.html
           grep -q 'backgroundProgress' /tmp/frontline3d-index.html
+          grep -q 'devicePixelRatio,.95' /tmp/frontline3d-index.html
+          grep -q 'terrainChunk=1024' /tmp/frontline3d-index.html
+          grep -q 'needsUpdate=true},900)' /tmp/frontline3d-index.html
+          grep -q '},12000);window.__frontlineBootComplete' /tmp/frontline3d-index.html
           grep -q 'bootBar' /tmp/frontline3d-index.html
           grep -q 'playableShown' /tmp/frontline3d-bundle.js
           APK_BYTES=$(stat -c%s "$APK")
