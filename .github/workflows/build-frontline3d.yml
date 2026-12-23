@@ -1,4 +1,4 @@
-name: Build FRONTLINE 3D APK
+name: Build 普通战场 APK
 on:
   push:
     branches: [frontline3d-prototype]
@@ -118,13 +118,16 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/vendor/three-addons/loaders/GLTFLoader.js'
           unzip -l "$APK" | grep -q 'assets/frontline3d.bundle.js'
           unzip -p "$APK" assets/index.html | grep -q 'frontline3d.bundle.js'
+          unzip -p "$APK" assets/index.html | grep -q '核心战场优先进入'
+          unzip -p "$APK" assets/index.html | grep -q '普通战场'
+          unzip -p "$APK" assets/index.html | grep -q 'playableShown'
           APK_BYTES=$(stat -c%s "$APK")
           echo "Verified APK bytes: $APK_BYTES"
           test "$APK_BYTES" -gt 500000
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: frontline3d-debug-apk
+          name: ordinary-battle-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
