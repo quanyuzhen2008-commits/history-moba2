@@ -106,9 +106,9 @@ function applyPbr(name,maps,material,rx,ry){
 }
 function bindPbr(name,material,rx,ry){(pbrTargets[name]??=[]).push({material,rx,ry});if(pbrSets[name])applyPbr(name,pbrSets[name],material,rx,ry)}
 function loadPbr(name,base){const files={map:`./textures/${base}_diff_2k.jpg`,normal:`./textures/${base}_nor_dx_2k.jpg`,rough:`./textures/${base}_rough_2k.jpg`},maps={};for(const [key,url] of Object.entries(files)){pbrLoader.load(url,tex=>{if(key==='map')tex.colorSpace=THREE.SRGBColorSpace;maps[key]=tex;if(Object.keys(maps).length===3){pbrSets[name]=maps;for(const t of pbrTargets[name]||[])applyPbr(name,maps,t.material,t.rx,t.ry)}},undefined,err=>console.warn('PBR texture unavailable:',url,err))}}
-loadPbr('dirt','dirt');loadPbr('asphalt','asphalt_01');loadPbr('concrete','concrete');loadPbr('rubble','rocks_ground_08');
-const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4)};
-bindPbr('dirt',mats.ground,14,14);bindPbr('asphalt',mats.road,1,36);
+loadPbr('dirt','dirt');loadPbr('asphalt','asphalt_01');loadPbr('concrete','concrete');loadPbr('rubble','rocks_ground_08');loadPbr('gravel','gravel');loadPbr('grassPath','grass_path_3');loadPbr('wood','rough_wood');
+const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4),wood:mat(0x55412d)};
+bindPbr('dirt',mats.ground,14,14);bindPbr('asphalt',mats.road,1,36);bindPbr('gravel',mats.ru,5,5);bindPbr('grassPath',mats.mud,9,9);bindPbr('wood',mats.wood,2,2);
 function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 // Deep soil slab plus a real displaced terrain skin. The slab is 4m thick;
@@ -200,6 +200,28 @@ for(let i=0;i<17;i++){const x=-300+i*37;const floors=2+(i%3);villageHouse(x,22+(
 for(let i=0;i<8;i++){const z=-280+i*78;villageHouse(-28,z,13,10,2+(i%2),.35,.08);villageHouse(31,z+14,15,11,3,.55,-.06)}
 // Ruined structures with open doorways and blast-broken upper floors
 villageHouse(-86,-64,18,13,3,.82,.08);villageHouse(96,72,17,12,4,.76,-.1);villageHouse(188,-118,20,14,3,.9,.05);villageHouse(-206,145,16,12,2,.68,.12);villageHouse(252,166,19,14,4,.8,-.08);
+// Detailed CC0 battlefield set dressing. Models are loaded asynchronously so the playable scene is not blocked.
+const battlefieldAssets=[
+ ['ruined-apartment-shell',[-232,0,92],23,.18],['military-guard-tower',[278,0,-220],14,-.4],
+ ['timber-sandbag-bunker',[-70,0,56],7,.6],['sandbag-firing-position',[42,0,92],4,-.2],
+ ['rubble-heap-large',[106,0,76],13,.9],['burnt-truck-cab',[-164,0,-42],7,1.1],
+ ['wrecked-bus',[205,0,12],13,-.7],['wrecked-pickup',[-250,0,-188],6,.3],
+ ['military-utility-vehicle',[82,0,-152],6,2.1],['tyre-and-pallet-barricade',[156,0,132],5,-.9]
+];
+function addBattlefieldAsset(name,pos,targetSize,rotation){
+ assetLoader.load('./models/'+name+'.glb',gltf=>{
+  const model=gltf.scene;model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  const maxDim=Math.max(size.x,size.y,size.z)||1,scale=targetSize/maxDim;model.scale.setScalar(scale);
+  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  model.rotation.y=rotation;model.position.x+=pos[0];model.position.z+=pos[2];
+  model.position.y+=terrainHeight(pos[0],pos[2]);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const arr=Array.isArray(o.material)?o.material:[o.material];o.material=arr.map(m=>{const n=m.clone();if(n.map){n.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());n.map.generateMipmaps=true}return n})}}});
+  scene.add(model);
+ },undefined,err=>console.warn('Battlefield asset unavailable:',name,err));
+}
+for(const [name,pos,size,rot] of battlefieldAssets)addBattlefieldAsset(name,pos,size,rot);
+
 // Bare, snapped and scorched trees: no green foliage. Instancing keeps the wide map affordable.
 const burntMat=mat(0x282a25),branchMat=mat(0x34332d);
 const trunkGeo=new THREE.CylinderGeometry(.12,.28,1,6),branchGeo=new THREE.CylinderGeometry(.035,.085,1,5);
@@ -223,7 +245,7 @@ function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.se
  for(const side of [-1,1]){const wall=new THREE.Mesh(new THREE.BoxGeometry(length,1.75,.42),mat(0x655b45));wall.position.set(0,-.53,side*3.02);g.add(wall);
   for(let i=0;i<Math.floor(length/1.35);i++){const xx=-length/2+.7+i*1.35;sandbag(g,xx,.28,side*3.22);if(i%2===0)sandbag(g,xx+.22,.62,side*3.22)}
   // timber revetment is fixed against the trench wall, never down the walking centre
-  for(let i=0;i<Math.floor(length/5);i++){const xx=-length/2+2.5+i*5;const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),mat(0x4b3828));post.position.set(xx,-.53,side*2.78);g.add(post);const plank=new THREE.Mesh(new THREE.BoxGeometry(4.8,.13,.13),mat(0x55412d));plank.position.set(xx,-.3,side*2.8);g.add(plank)}
+  for(let i=0;i<Math.floor(length/5);i++){const xx=-length/2+2.5+i*5;const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),mats.wood);post.position.set(xx,-.53,side*2.78);g.add(post);const plank=new THREE.Mesh(new THREE.BoxGeometry(4.8,.13,.13),mats.wood);plank.position.set(xx,-.3,side*2.8);g.add(plank)}
  }
 }
 function trenchPath(points){for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<2)continue;trenchSegment((a[0]+b[0])/2,(a[1]+b[1])/2,len,-Math.atan2(dz,dx))}}
