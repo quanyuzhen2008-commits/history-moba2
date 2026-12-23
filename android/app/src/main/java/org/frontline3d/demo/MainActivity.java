@@ -21,7 +21,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceResponse;
 import androidx.webkit.WebViewAssetLoader;
-import androidx.webkit.WebViewClientCompat;
 
 public class MainActivity extends Activity {
     private WebView web;
@@ -112,7 +111,7 @@ public class MainActivity extends Activity {
         root.addView(diagnostic,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
 
-        web.setWebViewClient(new WebViewClientCompat() {
+        web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
