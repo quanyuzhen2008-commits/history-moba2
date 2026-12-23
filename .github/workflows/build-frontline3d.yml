@@ -93,34 +93,38 @@ jobs:
         run: |
           set -euo pipefail
           APK=android/app/build/outputs/apk/debug/app-debug.apk
-          unzip -l "$APK" | tee /tmp/frontline3d-apk-files.txt
-          unzip -l "$APK" | grep -q 'assets/models/infantry-soldier.glb'
-          unzip -l "$APK" | grep -q 'assets/models/main-battle-tank.glb'
-          unzip -l "$APK" | grep -q 'assets/models/tracked-ifv.glb'
-          unzip -l "$APK" | grep -q 'assets/textures/dirt_diff_2k.jpg'
-          unzip -l "$APK" | grep -q 'assets/textures/asphalt_01_diff_2k.jpg'
-          unzip -l "$APK" | grep -q 'assets/textures/concrete_diff_2k.jpg'
-          unzip -l "$APK" | grep -q 'assets/textures/rocks_ground_08_diff_2k.jpg'
-          unzip -l "$APK" | grep -q 'assets/textures/gravel_diff_2k.jpg'
-          unzip -l "$APK" | grep -q 'assets/textures/grass_path_3_diff_2k.jpg'
-          unzip -l "$APK" | grep -q 'assets/textures/rough_wood_diff_2k.jpg'
-          unzip -l "$APK" | grep -q 'assets/models/ruined-apartment-shell.glb'
-          unzip -l "$APK" | grep -q 'assets/models/military-guard-tower.glb'
-          unzip -l "$APK" | grep -q 'assets/models/timber-sandbag-bunker.glb'
-          unzip -l "$APK" | grep -q 'assets/models/sandbag-firing-position.glb'
-          unzip -l "$APK" | grep -q 'assets/models/rubble-heap-large.glb'
-          unzip -l "$APK" | grep -q 'assets/models/burnt-truck-cab.glb'
-          unzip -l "$APK" | grep -q 'assets/models/wrecked-bus.glb'
-          unzip -l "$APK" | grep -q 'assets/models/wrecked-pickup.glb'
-          unzip -l "$APK" | grep -q 'assets/models/military-utility-vehicle.glb'
-          unzip -l "$APK" | grep -q 'assets/models/tyre-and-pallet-barricade.glb'
-          unzip -l "$APK" | grep -q 'assets/vendor/three.module.js'
-          unzip -l "$APK" | grep -q 'assets/vendor/three-addons/loaders/GLTFLoader.js'
-          unzip -l "$APK" | grep -q 'assets/frontline3d.bundle.js'
-          unzip -p "$APK" assets/index.html | grep -q 'frontline3d.bundle.js'
-          unzip -p "$APK" assets/index.html | grep -q '核心战场优先进入'
-          unzip -p "$APK" assets/index.html | grep -q '普通战场'
-          unzip -p "$APK" assets/index.html | grep -q 'playableShown'
+          unzip -l "$APK" > /tmp/frontline3d-apk-files.txt
+          unzip -p "$APK" assets/index.html > /tmp/frontline3d-index.html
+          unzip -p "$APK" assets/frontline3d.bundle.js > /tmp/frontline3d-bundle.js
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/infantry-soldier.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/main-battle-tank.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/tracked-ifv.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/textures/dirt_diff_2k.jpg'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/textures/asphalt_01_diff_2k.jpg'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/textures/concrete_diff_2k.jpg'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/textures/rocks_ground_08_diff_2k.jpg'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/textures/gravel_diff_2k.jpg'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/textures/grass_path_3_diff_2k.jpg'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/textures/rough_wood_diff_2k.jpg'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/ruined-apartment-shell.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/military-guard-tower.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/timber-sandbag-bunker.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/sandbag-firing-position.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/rubble-heap-large.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/burnt-truck-cab.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/wrecked-bus.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/wrecked-pickup.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/military-utility-vehicle.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/models/tyre-and-pallet-barricade.glb'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/vendor/three.module.js'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/vendor/three-addons/loaders/GLTFLoader.js'
+          grep -q '/tmp/frontline3d-apk-files.txt' 'assets/frontline3d.bundle.js'
+          grep -q 'frontline3d.bundle.js' /tmp/frontline3d-index.html
+          grep -q '核心战场优先进入' /tmp/frontline3d-index.html
+          grep -q '普通战场' /tmp/frontline3d-index.html
+          grep -q 'backgroundProgress' /tmp/frontline3d-index.html
+          grep -q 'bootBar' /tmp/frontline3d-index.html
+          grep -q 'playableShown' /tmp/frontline3d-bundle.js
           APK_BYTES=$(stat -c%s "$APK")
           echo "Verified APK bytes: $APK_BYTES"
           test "$APK_BYTES" -gt 500000
