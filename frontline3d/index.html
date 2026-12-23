@@ -27,15 +27,37 @@ button:active{background:#77734f}button.selected{background:#756a43;border-color
 #coords{padding:8px 10px;font-size:10px;color:#c7b98d;text-align:right}
 #toast{position:fixed;left:50%;top:68px;transform:translateX(-50%);padding:8px 13px;font-size:11px;opacity:0;transition:opacity .2s;pointer-events:none}
 @media(max-width:600px){#left{width:132px;top:72px;padding:7px}#right{width:124px;top:72px;padding:7px}.unit{padding:6px;font-size:10px}button{padding:7px 6px;font-size:10px}.brand{font-size:11px}#status{font-size:9px}}
+
+#extra{position:fixed;right:10px;bottom:72px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:48%}
+#directPad{position:fixed;left:12px;bottom:76px;display:grid;grid-template-columns:repeat(3,42px);gap:4px;opacity:.92}
+#directPad button{height:40px;padding:0;font-size:15px;touch-action:none}
+#fireBtn{position:fixed;right:18px;bottom:126px;width:74px;height:74px;border-radius:50%;background:#754238;border-color:#c98c72;font-weight:900}
+#loadout{position:fixed;inset:8% 5%;z-index:5;padding:16px;display:none;overflow:auto}
+#loadout h2{font-size:15px;margin:0 0 12px;color:#d8c99b}
+.loadrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;padding:9px;background:#ffffff0b;border-radius:6px;font-size:12px}
+#loadout select{background:#303a34;color:#eee;border:1px solid #888;padding:7px;border-radius:5px;max-width:55%}
+#crew{font-size:10px;color:#d9cda8;margin-top:8px}
+@media(max-width:600px){#extra{bottom:68px;max-width:60%}#directPad{bottom:72px;grid-template-columns:repeat(3,38px)}#directPad button{height:37px}#fireBtn{width:64px;height:64px;bottom:120px}}
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div id="top" class="panel"><div><div class="brand">FRONTLINE 3D</div><div class="sub">LONDON URBAN SECTOR · FIELD BUILD 0.3</div></div><div id="status">LONDON FIELD<br>SECTOR: WEST LONDON</div></div>
+<div id="top" class="panel"><div><div class="brand">FRONTLINE 3D</div><div class="sub">EASTERN EUROPEAN THEATER · FIELD BUILD 0.4</div></div><div id="status">EASTERN FRONT<br>SECTOR: OPEN COUNTRY</div></div>
 <div id="left" class="panel"><h3>FIELD UNITS / 单位</h3><div id="units"></div></div>
 <div id="right" class="panel"><h3>COMMAND / 指令</h3><div class="actions"><button id="move" class="selected">移动</button><button id="attack">交战</button><button id="camera">镜头复位</button><button id="pause">暂停</button></div><p style="font-size:9px;color:#aeb5a7;line-height:1.5;margin:9px 1px 1px">选中单位后点击地面下达移动指令。拖动旋转视角，双指缩放。</p></div>
-<div id="bottom"><div id="hint" class="panel">伦敦城区战场：扩展地图、轻雾边界、AK 系列步枪、阵营肩带与加大比例的 T-72 风格主战坦克。当前为虚构游戏场景。</div><div id="coords" class="panel">CAM: ORBIT<br>UNITS: 06</div></div>
+<div id="bottom"><div id="hint" class="panel">东欧乡野战区：大尺度农田、战壕与沙袋、弹坑、焦枯树木、受损建筑。可切换单兵/坦克直接操控并调整装备。</div><div id="coords" class="panel">CAM: ORBIT<br>UNITS: 06</div></div>
 <div id="toast" class="panel"></div>
+<div id="extra"><button id="directBtn">直接操控</button><button id="crewBtn">坦克乘员</button><button id="loadBtn">装备改装</button></div>
+<div id="directPad" style="display:none"><span></span><button data-dir="f">▲</button><span></span><button data-dir="l">◀</button><button data-dir="b">▼</button><button data-dir="r">▶</button></div>
+<button id="fireBtn" style="display:none">开火</button>
+<div id="loadout" class="panel"><h2>单兵装备配置 / LOADOUT</h2>
+<div class="loadrow"><span>防弹衣等级</span><select id="armorChoice"><option value="light">轻型防弹衣</option><option value="heavy">重型防弹衣</option></select></div>
+<div class="loadrow"><span>头盔类型</span><select id="helmetChoice"><option value="light">轻型单兵头盔</option><option value="heavy">重型防护头盔</option></select></div>
+<div class="loadrow"><span>主武器外观</span><select id="weaponChoice"><option value="ak">AK 系列步枪</option><option value="carbine">短管卡宾枪</option></select></div>
+<div class="loadrow"><span>携行装备</span><select id="kitChoice"><option value="standard">标准背心与背包</option><option value="recon">轻量化携行具</option></select></div>
+<p style="font-size:10px;color:#b8b9ad;line-height:1.6">配置仅影响游戏角色外观与抽象属性，不对应现实防护等级或真实装备性能。</p>
+<button id="applyLoad">应用配置</button> <button id="closeLoad">关闭</button><div id="crew">当前：步兵直接操控可用 WASD 或屏幕方向键；坦克可直接驾驶并开火。</div></div>
+
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/three-addons/"}}
 </script>
@@ -48,24 +70,24 @@ const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
 const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb'};
 const assetStatus={infantry:false,tank:false};
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,145,310);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,220);camera.position.set(48,46,58);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,520,980);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1400);camera.position.set(150,138,178);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=145;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=480;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
-const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-22,36,18);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-22,36,18);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;scene.add(sun);
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const mats={ground:mat(0x69715c),road:mat(0x77766b),mud:mat(0x514d40),concrete:mat(0x77786f),dark:mat(0x343a34),sand:mat(0xaaa080),ru:mat(0x626d58),ua:mat(0x596f78),if:mat(0x82765b),metal:mat(0x333a38),glass:mat(0x283a3b,.4)};
 function box(parent,w,h,d,material,x,y,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.rotation.y=rot;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function cylinder(parent,rt,rb,h,material,x,y,z,seg=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
-const ground=box(scene,180,.5,180,mats.ground,0,-.38,0);
-const road=box(scene,180,.04,11,mats.road,0,-.1,0,.12);
-for(let i=-82;i<83;i+=8){box(scene,3,.02,1.1,mats.mud,i,-.07,0,.12)}
+const ground=box(scene,600,.5,600,mats.ground,0,-.38,0);
+const road=box(scene,600,.04,16,mats.road,0,-.1,0,.12);
+for(let i=-292;i<293;i+=8){box(scene,3,.02,1.1,mats.mud,i,-.07,0,.12)}
 // procedural ground mottling
 const dirtCanvas=document.createElement('canvas');dirtCanvas.width=256;dirtCanvas.height=256;const cx=dirtCanvas.getContext('2d');cx.fillStyle='#69715c';cx.fillRect(0,0,256,256);
 for(let i=0;i<1600;i++){cx.fillStyle=['#5e6754','#7b795e','#4f5c4c','#89836a'][Math.floor(Math.random()*4)];cx.globalAlpha=.15+Math.random()*.3;cx.beginPath();cx.ellipse(Math.random()*256,Math.random()*256,2+Math.random()*8,1+Math.random()*5,Math.random()*3,0,Math.PI*2);cx.fill()}cx.globalAlpha=1;
-const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(14,14);ground.material=new THREE.MeshStandardMaterial({map:tex,roughness:1});
+const tex=new THREE.CanvasTexture(dirtCanvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(48,48);ground.material=new THREE.MeshStandardMaterial({map:tex,roughness:1});
 function building(x,z,w=8,d=6,damage=0.4){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,w,2.7,d,mats.concrete,0,1.35,0);box(g,w+.2,.25,d+.2,mats.dark,0,2.75,0);for(let j=-1;j<=1;j++){box(g,.8,1.1,.12,mats.dark,j*w*.25,1.35,d/2+.07);box(g,.8,1.1,.12,mats.dark,j*w*.25,1.35,-d/2-.07)}
 // broken roof slab and rubble
 box(g,w*.48,.2,d*.55,mats.concrete,-w*.22,2.92,-d*.12,.22);
@@ -76,9 +98,31 @@ londonBlock(-34,-27,15,10,0x806b5c);londonBlock(34,28,13,9,0x75665a);londonBlock
 function barrier(x,z,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);for(let i=0;i<4;i++)box(g,1.7,.65,.75,mats.sand,(i-1.5)*1.65,.33,0);box(g,7,.12,.95,mats.dark,0,.7,0)}
 barrier(-5,-6,.1);barrier(8,7,-.2);barrier(-22,3,.5);barrier(23,-5,-.4);
 function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cylinder(g,.22,.32,1.5,mats.mud,0,.75,0,7);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.15-i*.18,2.2,7),mat(i%2?0x435342:0x52634a));c.position.y=1.8+i*.65;c.castShadow=true;g.add(c)}}
-for(let i=0;i<88;i++){let x=(Math.random()-.5)*164,z=(Math.random()-.5)*164;if(Math.abs(z)<7||Math.abs(x)<9)continue;tree(x,z)}
+for(let i=0;i<360;i++){let x=(Math.random()-.5)*570,z=(Math.random()-.5)*570;if(Math.abs(z)<12||Math.abs(x)<12)continue;tree(x,z)}
 // scattered crater marks
-for(let i=0;i<38;i++){const c=new THREE.Mesh(new THREE.CircleGeometry(.6+Math.random()*1.1,16),mat(0x4c4c3f));c.rotation.x=-Math.PI/2;c.position.set((Math.random()-.5)*150,.005,(Math.random()-.5)*150);c.scale.y=.55;scene.add(c)}
+for(let i=0;i<180;i++){const c=new THREE.Mesh(new THREE.CircleGeometry(1.1+Math.random()*3.4,18),mat(0x4c4c3f));c.rotation.x=-Math.PI/2;c.position.set((Math.random()-.5)*550,.005,(Math.random()-.5)*550);c.scale.y=.5+Math.random()*.35;scene.add(c)}
+
+// 0.4 eastern-European rural terrain dressing: crop stubble, shell scars and burnt timber.
+const strawMat=mat(0x9b8950),stubbleMat=mat(0x746b42),burntMat=mat(0x282a25);
+for(let patch=0;patch<46;patch++){const px=(Math.random()-.5)*540,pz=(Math.random()-.5)*540;if(Math.abs(pz)<20)continue;for(let n=0;n<85;n++){const x=px+(Math.random()-.5)*22,z=pz+(Math.random()-.5)*18;const stalk=new THREE.Mesh(new THREE.CylinderGeometry(.018,.035,.35+Math.random()*.5,4),Math.random()>.5?strawMat:stubbleMat);stalk.position.set(x,.22,z);stalk.rotation.z=(Math.random()-.5)*.35;scene.add(stalk)}}
+function burntTree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cylinder(g,.12,.25,3,burntMat,0,1.5,0,6);for(let b=0;b<4;b++){const branch=cylinder(g,.045,.09,1.7,burntMat,(Math.random()-.5)*.8,2.3,(Math.random()-.5)*.8,5);branch.rotation.z=(Math.random()-.5)*1.4;branch.rotation.x=(Math.random()-.5)*.8}}
+for(let i=0;i<42;i++)burntTree((Math.random()-.5)*520,(Math.random()-.5)*520);
+function sandbag(parent,x,y,z,rot=0){const b=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.52,3,7),mat(0xaaa080));b.position.set(x,y,z);b.rotation.z=Math.PI/2;b.rotation.y=rot;b.castShadow=true;b.receiveShadow=true;parent.add(b)}
+function trenchSegment(x,z,length,angle){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);
+ const cut=box(g,length,.65,2.8,mat(0x39372e),0,-.26,0);cut.position.y=-.22;
+ box(g,length,.22,1.0,mat(0x655b45),0,-.55,0);
+ for(let side of [-1,1]){for(let i=0;i<Math.ceil(length/1.15);i++){const xx=-length/2+.55+i*1.15;sandbag(g,xx,.36,side*1.72);if(i%2===0)sandbag(g,xx+.35,.66,side*1.72,.1)}}
+ for(let i=0;i<Math.ceil(length/4);i++){const xx=-length/2+2+i*4;box(g,.14,.45,.18,mat(0x4b4231),xx,.08,0)}
+}
+const trenchRuns=[[-40,-18,42,.08],[-12,-15,30,.08],[20,-12,48,.08],[-35,15,36,-.12],[4,18,55,-.12],[48,20,34,-.12],[-90,-35,42,.2],[95,34,48,-.18]];
+for(const t of trenchRuns)trenchSegment(...t);
+// dugouts, timber revetments and covered firing bays as scenery
+function dugout(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);box(g,5,.55,4,mat(0x4c4436),0,.15,0);for(let i=-2;i<=2;i++)box(g,.18,.45,4,mat(0x3c3429),i,0,0);box(g,5,.28,4,mat(0x514638),0,.58,0);for(let i=0;i<6;i++)box(g,.16,.12,4.2,mat(0x3b3328),-2.3+i*.9,.78,0)}
+dugout(-8,-16,.08);dugout(26,-12,.08);dugout(4,18,-.12);dugout(92,34,-.18);
+// Several blast-damaged rural houses with missing roof sections and blackened facades.
+function ruinedHouse(x,z,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const brick=mat(0x66574a),char=mat(0x292b27),roof=mat(0x49433b);box(g,9,4.2,7,brick,0,2.1,0);box(g,9.4,.3,7.4,roof,0,4.35,0);box(g,3.8,.22,3.2,char,-2,4.62,-1,.35);box(g,3,.18,2.7,roof,2.4,4.5,1,-.3);box(g,1.2,2.2,.18,char,-1,1.2,3.58);box(g,1.1,1.3,.16,char,2.5,2.2,-3.58);for(let i=0;i<24;i++){const r=box(g,.3+Math.random()*.8,.15+Math.random()*.35,.3+Math.random()*.8,i%2?brick:char,(Math.random()-.5)*12,.12,(Math.random()-.5)*10,Math.random()*2);r.rotation.z=(Math.random()-.5)*.6}}
+ruinedHouse(-70,-48,.3);ruinedHouse(74,55,-.4);ruinedHouse(128,-92,.1);ruinedHouse(-145,104,-.2);ruinedHouse(188,132,.5);
+
 const teams={RU:{name:'俄军小队',color:0x66745a,band:0xb43c3c,side:'RU'},UA:{name:'乌军小队',color:0x697d80,band:0xe5c342,side:'UA'},IF:{name:'国际志愿兵',color:0x88785e,band:0xd8d2bd,side:'IF'}};
 const units=[];
 function soldier(team,x,z,index){
@@ -124,7 +168,7 @@ function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.
 renderUnits();
 document.querySelector('#move').onclick=()=>setMode('move');document.querySelector('#attack').onclick=()=>setMode('attack');
 function setMode(m){mode=m;document.querySelector('#move').classList.toggle('selected',m==='move');document.querySelector('#attack').classList.toggle('selected',m==='attack');toast(m==='move'?'移动指令：点击地面':'交战指令：点击敌方单位')}
-document.querySelector('#camera').onclick=()=>{camera.position.set(48,46,58);controls.target.set(0,0,0);controls.update()};
+document.querySelector('#camera').onclick=()=>{camera.position.set(150,138,178);controls.target.set(0,0,0);controls.update()};
 document.querySelector('#pause').onclick=()=>{paused=!paused;document.querySelector('#pause').textContent=paused?'继续':'暂停';toast(paused?'演示已暂停':'演示继续')};
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.target!==renderer.domElement)return;pointer.x=e.clientX/innerWidth*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(units.filter(u=>u.alive).map(u=>u.group),true);let found=null;if(hits.length){let o=hits[0].object;while(o&&!units.some(u=>u.group===o))o=o.parent;found=units.find(u=>u.group===o)}
@@ -133,8 +177,24 @@ if(ray.ray.intersectPlane(plane,hit)){if(mode==='move'&&selected.alive){selected
 function moveUnit(u,dt,t){if(!u.alive)return;u.isMoving=false;if(u.target){const dx=u.target.x-u.group.position.x,dz=u.target.z-u.group.position.z,dist=Math.hypot(dx,dz);if(dist>.25){const step=Math.min(dist,u.speed*dt);u.group.position.x+=dx/dist*step;u.group.position.z+=dz/dist*step;u.group.rotation.y=Math.atan2(dx,dz);u.isMoving=true}else u.target=null}
 if(u.kind==='INFANTRY'&&!u.mixer){u.group.position.y=Math.sin(t*5+u.phase)*.025}else{u.group.position.y=0}
 if(u.mixer){const nextState=u.isMoving&&u.walkAction?'walk':'idle';if(nextState!==u.animState){if(nextState==='walk'){u.idleAction?.fadeOut(.2);u.walkAction?.reset().fadeIn(.2).play()}else{u.walkAction?.fadeOut(.2);u.idleAction?.reset().fadeIn(.2).play()}u.animState=nextState}u.mixer.update(dt)}}
+
+// Direct-control layer: touch buttons and keyboard both drive the selected unit.
+let directControl=false,crewControl=false,driveVector={x:0,z:0},fireCooldown=0;
+function setDirect(on){directControl=on;document.querySelector('#directPad').style.display=on?'grid':'none';document.querySelector('#fireBtn').style.display=on?'block':'none';document.querySelector('#directBtn').classList.toggle('selected',on);toast(on?'直接操控已开启：方向键/WASD + 开火':'返回小队指令模式')}
+document.querySelector('#directBtn').onclick=()=>setDirect(!directControl);
+document.querySelector('#crewBtn').onclick=()=>{const tankUnit=selected.kind==='ARMOR'?selected:units.find(u=>u.kind==='ARMOR'&&u.team===selected.team&&u.alive);if(!tankUnit){toast('当前小队没有可用坦克');return}select(tankUnit);crewControl=true;setDirect(true);toast('已进入坦克乘员席：当前控制整车与主炮')};
+function setDir(k,v){if(k==='f')driveVector.z=v?-1:0;if(k==='b')driveVector.z=v?1:0;if(k==='l')driveVector.x=v?-1:0;if(k==='r')driveVector.x=v?1:0}
+document.querySelectorAll('[data-dir]').forEach(b=>{const k=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();setDir(k,true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>setDir(k,false)))});
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+function muzzleEffect(u){const p=new THREE.Vector3(0,u.kind==='ARMOR'?2.3:1.35,u.kind==='ARMOR'?4.4:1.1);u.group.localToWorld(p);const flash=new THREE.Mesh(new THREE.SphereGeometry(u.kind==='ARMOR'?.55:.22,8,8),new THREE.MeshBasicMaterial({color:0xffc36a,transparent:true,opacity:.9}));flash.position.copy(p);scene.add(flash);setTimeout(()=>scene.remove(flash),85);
+ const target=units.find(v=>v.alive&&v.team!==u.team&&v.kind!==u.kind)||units.find(v=>v.alive&&v.team!==u.team);if(target){const end=target.group.position.clone();end.y+=1;const geo=new THREE.BufferGeometry().setFromPoints([p,end]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xffd28a,transparent:true,opacity:.85}));scene.add(line);setTimeout(()=>{scene.remove(line);geo.dispose()},130);target.hp=Math.max(0,target.hp-(u.kind==='ARMOR'?48:12));if(target.hp===0){target.alive=false;scene.remove(target.group)}renderUnits()}}
+function fireSelected(){if(!directControl||!selected?.alive||fireCooldown>0)return;muzzleEffect(selected);fireCooldown=selected.kind==='ARMOR'?.95:.22}
+document.querySelector('#fireBtn').onclick=fireSelected;
+document.querySelector('#armorChoice').onchange=()=>{};document.querySelector('#applyLoad').onclick=()=>{const u=selected;if(u.kind!=='INFANTRY'){toast('请先选择步兵单位配置装备');return}const heavy=document.querySelector('#armorChoice').value==='heavy',helmet=document.querySelector('#helmetChoice').value;u.hp=u.maxHp=heavy?135:100;u.group.traverse(o=>{if(o.isMesh&&o.geometry?.type==='CapsuleGeometry'&&o.position.y>1.5){o.scale.set(helmet==='heavy'?1.16:1,helmet==='heavy'?1.15:1,helmet==='heavy'?1.12:1)}});u.loadout={armor:heavy?'heavy':'light',helmet,weapon:document.querySelector('#weaponChoice').value,kit:document.querySelector('#kitChoice').value};document.querySelector('#loadout').style.display='none';renderUnits();toast('装备配置已应用：'+(heavy?'重型':'轻型')+'防护方案')};
+document.querySelector('#loadBtn').onclick=()=>{document.querySelector('#loadout').style.display='block'};document.querySelector('#closeLoad').onclick=()=>document.querySelector('#loadout').style.display='none';
+
 let last=performance.now(),elapsed=0;
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(!paused){elapsed+=dt;units.forEach(u=>moveUnit(u,dt,elapsed))}controls.update();renderer.render(scene,camera);document.querySelector('#coords').innerHTML='CAM: ORBIT<br>UNITS: '+units.filter(u=>u.alive).length}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(!paused){elapsed+=dt;fireCooldown=Math.max(0,fireCooldown-dt);if(directControl&&selected?.alive){const x=driveVector.x+(keys.a?-1:0)+(keys.d?1:0),z=driveVector.z+(keys.w?-1:0)+(keys.s?1:0);const len=Math.hypot(x,z)||1;selected.group.position.x+=x/len*selected.speed*dt*2.1;selected.group.position.z+=z/len*selected.speed*dt*2.1;if(x||z)selected.group.rotation.y=Math.atan2(x,z)}units.forEach(u=>moveUnit(u,dt,elapsed))}controls.update();renderer.render(scene,camera);document.querySelector('#coords').innerHTML='CAM: ORBIT<br>UNITS: '+units.filter(u=>u.alive).length}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
 </script>
