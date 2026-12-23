@@ -26,11 +26,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
-import androidx.webkit.WebViewAssetLoader;
+import android.content.res.AssetManager;
 
 public class MainActivity extends Activity {
     private WebView web;
-    private WebViewAssetLoader assetLoader;
     private LinearLayout diagnostic;
     private TextView status;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -67,7 +66,7 @@ public class MainActivity extends Activity {
             while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
             String html = out.toString("UTF-8");
             Log.i("FRONTLINE_WEB", "APK index.html bytes=" + out.size());
-            web.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null);
+            web.loadUrl(BASE_URL + "index.html");
         } catch (IOException e) {
             showDiagnostic("APK 内找不到或无法读取 index.html：\n" + e.getMessage());
             Log.e("FRONTLINE_WEB", "Cannot read APK index.html", e);
@@ -113,21 +112,38 @@ public class MainActivity extends Activity {
         root.addView(diagnostic,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
 
-        assetLoader = new WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-            .build();
-
         web.setWebViewClient(new WebViewClient() {
             private WebResourceResponse intercept(Uri uri) {
-                WebResourceResponse response = assetLoader.shouldInterceptRequest(uri);
-                if (response != null) {
+                if (!"appassets.androidplatform.net".equals(uri.getHost()) ||
+                    uri.getPath() == null || !uri.getPath().startsWith("/assets/")) return null;
+                String path = uri.getPath().substring("/assets/".length());
+                if (path.isEmpty() || path.contains("..") || path.startsWith("/"))
+                    return new WebResourceResponse("text/plain", "UTF-8", 400, "Bad Request",
+                        java.util.Collections.emptyMap(),
+                        new java.io.ByteArrayInputStream("bad asset path".getBytes(StandardCharsets.UTF_8)));
+                try {
+                    InputStream stream = getAssets().open(path, AssetManager.ACCESS_STREAMING);
+                    String lower = path.toLowerCase(java.util.Locale.ROOT);
+                    String mime = lower.endsWith(".html") ? "text/html" :
+                        lower.endsWith(".js") || lower.endsWith(".mjs") ? "application/javascript" :
+                        lower.endsWith(".css") ? "text/css" :
+                        lower.endsWith(".json") ? "application/json" :
+                        lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" :
+                        lower.endsWith(".png") ? "image/png" :
+                        lower.endsWith(".webp") ? "image/webp" :
+                        lower.endsWith(".glb") ? "model/gltf-binary" :
+                        lower.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
                     int count = intercepted.incrementAndGet();
-                    Log.i("FRONTLINE_WEB", "ASSET OK #" + count + " " + uri);
-                    if (count == 1) setStage("本地 HTML 已读取，正在加载游戏脚本…");
-                } else {
-                    Log.e("FRONTLINE_WEB", "ASSET MISS " + uri);
+                    Log.i("FRONTLINE_WEB", "APK ASSET OK #" + count + " " + path);
+                    if (path.equals("index.html")) setStage("APK 本地 HTML 已响应，正在启动游戏…");
+                    return new WebResourceResponse(mime, null, 200, "OK",
+                        java.util.Collections.singletonMap("Access-Control-Allow-Origin", "*"), stream);
+                } catch (IOException e) {
+                    Log.e("FRONTLINE_WEB", "APK ASSET MISS " + path, e);
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                        java.util.Collections.emptyMap(),
+                        new java.io.ByteArrayInputStream(("asset not found: " + path).getBytes(StandardCharsets.UTF_8)));
                 }
-                return response;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return intercept(request.getUrl());
@@ -167,8 +183,10 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage message) {
-                Log.e("FRONTLINE_WEB",message.message()+" @"+message.sourceId()+":"+message.lineNumber());
-                showDiagnostic("游戏脚本报错：\n" + message.message());
+                Log.println(message.messageLevel() == ConsoleMessage.MessageLevel.ERROR ? Log.ERROR : Log.INFO,
+                    "FRONTLINE_WEB", message.message()+" @"+message.sourceId()+":"+message.lineNumber());
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                    showDiagnostic("游戏脚本报错：\n" + message.message());
                 return true;
             }
         });
