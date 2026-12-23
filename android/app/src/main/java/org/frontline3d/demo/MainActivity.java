@@ -20,20 +20,17 @@ import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceResponse;
-import android.net.Uri;
-import java.io.InputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicInteger;
-import android.content.res.AssetManager;
+import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewClientCompat;
 
 public class MainActivity extends Activity {
     private WebView web;
     private LinearLayout diagnostic;
     private TextView status;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final AtomicInteger intercepted = new AtomicInteger(0);
+    private final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+        .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+        .build();
     private volatile String stage = "正在创建 WebView…";
     private volatile boolean pageFinished = false;
     private static final String BASE_URL = "https://appassets.androidplatform.net/assets/";
@@ -43,8 +40,7 @@ public class MainActivity extends Activity {
         Log.i("FRONTLINE_WEB", value);
         runOnUiThread(() -> {
             if (status != null) status.setText("普通战场\n\n" + value +
-                "\n\n资源请求数：" + intercepted.get() +
-                "\n\n本地入口由 APK AssetManager 直接读取；其余资源由本地资源代理提供。");
+                "\n\n本地资源通过 AndroidX WebViewAssetLoader 加载。");
         });
     }
 
@@ -64,33 +60,17 @@ public class MainActivity extends Activity {
                 if (diagnostic != null) diagnostic.setVisibility(View.GONE);
                 handler.postDelayed(() -> waitForPlayable(view, attempts - 1), 250);
             } else {
-                showDiagnostic("游戏脚本已加载，但核心战场没有完成首帧。\\n诊断结果：" + result);
+                showDiagnostic("核心战场未能完成首帧。\\n请把这段诊断截图发我：\\n" + result);
             }
         });
     }
 
-    // Read the entry HTML directly from the APK. This avoids relying on WebView's
-    // first navigation request to appassets.androidplatform.net being intercepted.
+    // Use the official AndroidX asset origin for the entry page and every local JS/model/texture.
+    // This avoids loadDataWithBaseURL edge cases with ES module bundles and relative asset URLs.
     private void loadLocalEntry() {
         pageFinished = false;
-        intercepted.set(0);
-        showDiagnostic("正在从 APK 内直接读取 index.html…");
-        try (InputStream in = getAssets().open("index.html");
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[16 * 1024];
-            int n;
-            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
-            String html = out.toString("UTF-8");
-            Log.i("FRONTLINE_WEB", "APK index.html bytes=" + out.size());
-            // Feed the HTML bytes we just read directly to WebView. The previous
-            // loadUrl(BASE_URL + "index.html") discarded this string and depended
-            // on WebView intercepting its own first appassets navigation. That
-            // first request was the reported zero-resource startup failure.
-            web.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null);
-        } catch (IOException e) {
-            showDiagnostic("APK 内找不到或无法读取 index.html：\n" + e.getMessage());
-            Log.e("FRONTLINE_WEB", "Cannot read APK index.html", e);
-        }
+        showDiagnostic("正在通过 AndroidX 本地资源通道启动…");
+        web.loadUrl(BASE_URL + "index.html");
     }
 
     @Override public void onCreate(Bundle savedInstanceState) {
@@ -132,69 +112,33 @@ public class MainActivity extends Activity {
         root.addView(diagnostic,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
 
-        web.setWebViewClient(new WebViewClient() {
-            private WebResourceResponse intercept(Uri uri) {
-                if (!"appassets.androidplatform.net".equals(uri.getHost()) ||
-                    uri.getPath() == null || !uri.getPath().startsWith("/assets/")) return null;
-                String path = uri.getPath().substring("/assets/".length());
-                if (path.isEmpty() || path.contains("..") || path.startsWith("/"))
-                    return new WebResourceResponse("text/plain", "UTF-8", 400, "Bad Request",
-                        java.util.Collections.emptyMap(),
-                        new java.io.ByteArrayInputStream("bad asset path".getBytes(StandardCharsets.UTF_8)));
-                try {
-                    InputStream stream = getAssets().open(path, AssetManager.ACCESS_STREAMING);
-                    String lower = path.toLowerCase(java.util.Locale.ROOT);
-                    String mime = lower.endsWith(".html") ? "text/html" :
-                        lower.endsWith(".js") || lower.endsWith(".mjs") ? "application/javascript" :
-                        lower.endsWith(".css") ? "text/css" :
-                        lower.endsWith(".json") ? "application/json" :
-                        lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" :
-                        lower.endsWith(".png") ? "image/png" :
-                        lower.endsWith(".webp") ? "image/webp" :
-                        lower.endsWith(".glb") ? "model/gltf-binary" :
-                        lower.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
-                    int count = intercepted.incrementAndGet();
-                    Log.i("FRONTLINE_WEB", "APK ASSET OK #" + count + " " + path);
-                    if (path.equals("index.html")) setStage("APK 本地 HTML 已响应，正在启动游戏…");
-                    return new WebResourceResponse(mime, null, 200, "OK",
-                        java.util.Collections.singletonMap("Access-Control-Allow-Origin", "*"), stream);
-                } catch (IOException e) {
-                    Log.e("FRONTLINE_WEB", "APK ASSET MISS " + path, e);
-                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
-                        java.util.Collections.emptyMap(),
-                        new java.io.ByteArrayInputStream(("asset not found: " + path).getBytes(StandardCharsets.UTF_8)));
-                }
-            }
+        web.setWebViewClient(new WebViewClientCompat() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return intercept(request.getUrl());
-            }
-            @Override public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
-                return intercept(Uri.parse(url));
+                return assetLoader.shouldInterceptRequest(request.getUrl());
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(view,url,favicon);
-                showDiagnostic("APK 内的 HTML 已交给 WebView…\n" + url);
+                showDiagnostic("本地战场入口已打开，正在启动游戏脚本…");
             }
             @Override public void onPageCommitVisible(WebView view, String url) {
                 super.onPageCommitVisible(view,url);
-                setStage("HTML 已显示，正在等待游戏脚本…");
+                setStage("启动界面已显示，正在等待首帧…");
             }
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view,url);
                 pageFinished = true;
-                setStage("HTML 页面加载完成，检查游戏脚本…");
-                view.evaluateJavascript("(function(){return {title:document.title,ready:document.readyState,bundle:Array.from(document.scripts).some(s=>s.src.includes('frontline3d.bundle.js')),module:!!window.__frontlineModuleStarted,canvas:!!document.querySelector('canvas'),url:location.href};})()", result -> {
+                view.evaluateJavascript("(function(){return {title:document.title,ready:document.readyState,bundle:Array.from(document.scripts).some(s=>s.src.includes('frontline3d.bundle.js')),module:!!window.__frontlineModuleStarted,canvas:!!document.querySelector('canvas'),bundleError:!!window.__frontlineBundleLoadFailed,error:window.__frontlineLastError||'',url:location.href};})()", result -> {
                     Log.i("FRONTLINE_WEB","PAGE PROBE "+result);
-                    waitForPlayable(view, 48);
+                    waitForPlayable(view, 80);
                 });
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view,request,error);
-                if (request.isForMainFrame()) showDiagnostic("网页读取失败：" + error.getDescription());
+                if (request.isForMainFrame()) showDiagnostic("本地入口读取失败：" + error.getDescription());
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 super.onReceivedHttpError(view,request,response);
-                if (request.isForMainFrame()) showDiagnostic("页面 HTTP 错误：" + response.getStatusCode());
+                if (request.isForMainFrame()) showDiagnostic("本地入口 HTTP 错误：" + response.getStatusCode());
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
