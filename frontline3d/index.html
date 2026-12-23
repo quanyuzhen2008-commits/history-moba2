@@ -87,7 +87,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const root=document.querySelector('#game');
 const assetLoader=new GLTFLoader();
-const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb'};
+const assetUrls={infantry:'./models/infantry-soldier.glb',tank:'./models/main-battle-tank.glb',ifv:'./models/tracked-ifv.glb'};
 const assetStatus={infantry:false,tank:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x89918a);scene.fog=new THREE.Fog(0x89918a,650,1250);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);camera.position.set(150,138,178);
@@ -312,6 +312,7 @@ function armoredVehicle(team,x,z,type){const g=new THREE.Group();g.position.set(
  else if(!isMTLB){const turret=new THREE.Group();turret.position.set(0,1.72,-.1);g.add(turret);cylinder(turret,.5,.58,.34,metal,0,0,0,10);const gun=cylinder(turret,.055,.07,1.65,dark,0,.08,.9,8);gun.rotation.x=Math.PI/2}else{box(g,.6,.24,.8,metal,0,1.75,-.15)}
  for(let side of [-1,1])box(g,.18,.22,length*.76,dark,side*width*.52,.38,0);
  box(g,.55,.24,.35,windowMat,-.45,1.45,length*.3);box(g,.55,.24,.35,windowMat,.45,1.45,length*.3);
+ if(isIFV){assetLoader.load(assetUrls.ifv,gltf=>{if(!u.alive)return;const model=gltf.scene;model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const scale=Math.min(5.9/(size.z||1),2.6/(size.x||1),2.7/(size.y||1));model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});while(g.children.length)g.remove(g.children[0]);g.add(model);u.model=model;},undefined,err=>console.warn('Tracked IFV GLB failed; procedural IFV fallback retained',err))}
  return u;
 }
 soldier('RU',-10,-10,0);soldier('RU',-12,-11,1);tank('RU',-16,-8);armoredVehicle('RU',-24,-12,'BMP-2');armoredVehicle('RU',-29,-18,'BTR-80');armoredVehicle('RU',-34,-24,'MT-LB');
