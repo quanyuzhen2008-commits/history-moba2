@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
                 setStage("HTML 页面加载完成，检查游戏脚本…");
                 view.evaluateJavascript("(function(){return {title:document.title,ready:document.readyState,bundle:!!document.querySelector('script[src*=frontline3d\\\\.bundle]'),module:!!window.__frontlineModuleStarted,webgl:!!document.querySelector('canvas'),url:location.href};})()", result -> {
                     Log.i("FRONTLINE_WEB","PAGE PROBE "+result);
-                    if (result != null && result.contains("\\"module\\":true")) {
+                    if (result != null && result.contains("\"module\":true")) {
                         diagnostic.setVisibility(View.GONE);
                     } else {
                         showDiagnostic("网页已载入，但游戏脚本没有完成启动。\n检查结果：" + result);
