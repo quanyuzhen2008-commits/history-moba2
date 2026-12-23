@@ -123,6 +123,33 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,.55));renderer.setSize(innerWid
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=1.42;controls.minDistance=12;controls.maxDistance=580;
 scene.add(new THREE.HemisphereLight(0xdde3d4,0x4a5043,2.0));
 const sun=new THREE.DirectionalLight(0xffe7c2,2.2);sun.position.set(-90,135,75);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-220;sun.shadow.camera.right=220;sun.shadow.camera.top=220;sun.shadow.camera.bottom=-220;sun.shadow.camera.near=1;sun.shadow.camera.far=420;sun.shadow.bias=-0.00045;sun.shadow.normalBias=0.065;sun.shadow.radius=4;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=false;scene.add(sun);
+const qualityLevels=[
+ {name:'低',ratio:.55,shadows:false,antialias:false},
+ {name:'中',ratio:.75,shadows:false,antialias:false},
+ {name:'高',ratio:.95,shadows:true,antialias:false},
+ {name:'极高',ratio:1.15,shadows:true,antialias:true}
+];
+let qualityIndex=0;
+const qualityButton=document.createElement('button');
+qualityButton.id='qualitySwitch';
+qualityButton.textContent='画质：低 ▸';
+qualityButton.style.cssText='position:fixed;right:14px;top:76px;z-index:1000;padding:10px 14px;border:1px solid #b9aa78;border-radius:7px;background:#202820e8;color:#f2e7bd;font-weight:700;font-size:14px';
+qualityButton.addEventListener('click',()=>{
+ qualityIndex=(qualityIndex+1)%qualityLevels.length;
+ const q=qualityLevels[qualityIndex];
+ renderer.setPixelRatio(Math.min(devicePixelRatio,q.ratio));
+ renderer.setSize(innerWidth,innerHeight,false);
+ renderer.shadowMap.enabled=q.shadows;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ sun.shadow.mapSize.set(q.name==='极高'?2048:1024, q.name==='极高'?2048:1024);
+ sun.shadow.needsUpdate=q.shadows;
+ sun.shadow.autoUpdate=q.shadows;
+ qualityButton.textContent='画质：'+q.name+' ▸';
+ document.querySelector('#status').textContent='画质档位：'+q.name+' · 离线模式';
+});
+document.body.appendChild(qualityButton);
+window.__frontlineSetQuality=(name)=>{const n=qualityLevels.findIndex(q=>q.name===name);if(n>=0){qualityIndex=(n-1+qualityLevels.length)%qualityLevels.length;qualityButton.click();}};
+
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const pbrLoader=new THREE.TextureLoader(),pbrSets={},pbrTargets={};
 function applyPbr(name,maps,material,rx,ry){
