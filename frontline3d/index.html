@@ -147,19 +147,19 @@ function terrainHeight(x,z){
  for(const seg of segs){const {a,dx,dz,l2}=seg,t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/l2,0,1),d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<3.65){const k=1-d/3.65;h=Math.min(h,-1.72*k*k)}else if(d<5.8){const k=(d-3.65)/2.15;h=Math.max(h,.34*Math.sin(Math.PI*k))}}
  return h;
 }
-const terrainGeo=new THREE.PlaneGeometry(720,720,320,320);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
+const terrainGeo=new THREE.PlaneGeometry(720,720,320,320);terrainGeo.rotateX(-Math.PI/2);const tp=terrainGeo.attributes.position,terrainPos=tp.array;
 const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});const terrain=new THREE.Mesh(terrainGeo,terrainMaterial);bindPbr('dirt',terrainMaterial,5,5);terrain.receiveShadow=true;terrain.castShadow=false;terrain.position.y=.015;scene.add(terrain);
 let terrainReady=false,terrainCursor=0;
 const terrainTotal=tp.count,terrainChunk=4096;
 function buildTerrainChunk(){
  try{
   const end=Math.min(terrainCursor+terrainChunk,terrainTotal);
-  for(let i=terrainCursor;i<end;i++){const j=i*3,x=terrainPos[j],z=-terrainPos[j+1];terrainPos[j+2]=terrainHeight(x,z)}
+  for(let i=terrainCursor;i<end;i++){const j=i*3,x=terrainPos[j],z=terrainPos[j+2];terrainPos[j+1]=terrainHeight(x,z)}
   terrainCursor=end;
   const msg=document.querySelector('#bootMessage');
   if(msg){const pct=Math.floor(terrainCursor/terrainTotal*100);msg.textContent='正在生成高精度地形… '+pct+'%（战壕与弹坑细节保留）';window.__frontlineSetProgress?.(20+pct*.68,'正在生成高精度地形… '+pct+'%');}
   if(terrainCursor<terrainTotal){requestAnimationFrame(buildTerrainChunk);return}
-  tp.needsUpdate=true;terrainGeo.rotateX(-Math.PI/2);terrainGeo.computeVertexNormals();terrainReady=true;
+  tp.needsUpdate=true;terrainGeo.computeVertexNormals();terrainReady=true;
   if(msg)msg.textContent='地形完成，正在准备首帧画面…';window.__frontlineSetProgress?.(92,'地形完成，正在准备首帧画面…');
  }catch(err){console.error('Terrain generation failed; continuing with fallback ground:',err);terrainReady=true;tp.needsUpdate=true;try{terrainGeo.computeVertexNormals()}catch(_){}window.__frontlineSetProgress?.(92,'地形细节遇到问题，已切换基础地面并继续…');}
 }
