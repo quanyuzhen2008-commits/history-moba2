@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private boolean pageCommitted;
     private boolean playable;
     private boolean probeBusy;
+    private long probeStartedAt;
     private String stage = "正在创建 Android WebView…";
     private String lastJsState = "网页脚本尚未回报";
 
@@ -71,15 +72,25 @@ public class MainActivity extends Activity {
     private void probePage() {
         if (web == null || playable || !pageStarted || probeBusy) return;
         probeBusy = true;
-        final String js = "(function(){var c=document.querySelector('canvas'),g=null,ge='';" +
-            "try{if(c)g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl')}catch(e){ge=String(e)}" +
+        probeStartedAt = SystemClock.elapsedRealtime();
+        final long thisProbe = probeStartedAt;
+        handler.postDelayed(() -> {
+            if (probeBusy && probeStartedAt == thisProbe && !playable) {
+                lastJsState = "网页 JavaScript 超过 4 秒未响应；可能主线程正在执行阻塞任务";
+                updateStatus("WebView 页面无响应：正在等待网页主线程恢复，已停止把它误报为等待 HTML。");
+            }
+        }, 4000);
+        final String js = "(function(){var c=document.querySelector('canvas');" +
             "return JSON.stringify({ready:document.readyState,title:document.title,module:!!window.__frontlineModuleStarted," +
             "playable:!!window.__frontlinePlayableShown,error:window.__frontlineLastError||'',bundleFailed:!!window.__frontlineBundleLoadFailed," +
-            "canvas:!!c,webgl:!!g,webglError:ge,canvasCount:document.querySelectorAll('canvas').length})})()";
+            "canvas:!!c,canvasCount:document.querySelectorAll('canvas').length,scriptCount:document.scripts.length})})()";
         try {
             web.evaluateJavascript(js, result -> {
                 probeBusy = false;
-                if (result != null) {
+                if (result == null) {
+                    lastJsState = "WebView 未返回 JavaScript 诊断结果（null）";
+                    updateStatus("网页诊断调用没有返回结果；正在区分页面阻塞与脚本未加载。");
+                } else {
                     lastJsState = result;
                     Log.i(TAG, "PAGE_PROBE " + result);
                     try {
@@ -191,7 +202,9 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return assetLoader.shouldInterceptRequest(request.getUrl());
+                WebResourceResponse response = assetLoader.shouldInterceptRequest(request.getUrl());
+                Log.i(TAG, "ASSET_REQUEST " + request.getUrl() + " handled=" + (response != null));
+                return response;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
@@ -213,8 +226,8 @@ public class MainActivity extends Activity {
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 String message = "WebView 资源读取错误：" + error.getDescription();
-                Log.e(TAG, message + " url=" + request.getUrl());
-                if (request.isForMainFrame()) showDiagnostic(message);
+                Log.e(TAG, message + " url=" + request.getUrl() + " mainFrame=" + request.isForMainFrame());
+                if (request.isForMainFrame() || request.getUrl().toString().endsWith("frontline3d.bundle.js") || request.getUrl().toString().endsWith("index.html")) showDiagnostic(message + "\n" + request.getUrl());
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 super.onReceivedHttpError(view, request, response);
