@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         stage = value;
         Log.i("FRONTLINE_WEB", value);
         runOnUiThread(() -> {
-            if (status != null) status.setText("FRONTLINE 3D\n\n" + value +
+            if (status != null) status.setText("普通战场\n\n" + value +
                 "\n\n资源请求数：" + intercepted.get() +
                 "\n\n本地入口由 APK AssetManager 直接读取；其余资源由本地资源代理提供。");
         });
