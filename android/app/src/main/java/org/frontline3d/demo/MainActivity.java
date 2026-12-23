@@ -66,7 +66,11 @@ public class MainActivity extends Activity {
             while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
             String html = out.toString("UTF-8");
             Log.i("FRONTLINE_WEB", "APK index.html bytes=" + out.size());
-            web.loadUrl(BASE_URL + "index.html");
+            // Feed the HTML bytes we just read directly to WebView. The previous
+            // loadUrl(BASE_URL + "index.html") discarded this string and depended
+            // on WebView intercepting its own first appassets navigation. That
+            // first request was the reported zero-resource startup failure.
+            web.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null);
         } catch (IOException e) {
             showDiagnostic("APK 内找不到或无法读取 index.html：\n" + e.getMessage());
             Log.e("FRONTLINE_WEB", "Cannot read APK index.html", e);
