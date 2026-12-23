@@ -7,7 +7,7 @@ Android-first Three.js battlefield prototype. The previous MOBA project is isola
 - Added stylized zig-zag trench scenery with earthen cuts, layered sandbags, timber revetments and dugout props. These are visual game assets, not construction instructions.
 - Added crop-stubble fields (instanced for mobile performance), burnt trees, 240 shell craters and several blast-damaged rural houses.
 - Added direct control for the selected infantry or vehicle using on-screen directional controls or WASD, plus a firing button with muzzle flash/tracer/hit feedback.
-- Added a tank-crew entry shortcut: selects a friendly tank and switches direct control to the vehicle. This version controls the tank as a whole; individual crew-seat switching and independent turret/track animation remain future work.
+- Added a tank-crew entry shortcut: selects a friendly tank and switches direct control to the vehicle. A visible tank crew avatar can be switched into separately controllable crew mode while the vehicle stays still; switching back controls the whole vehicle. Independent turret/track animation remains future work.
 - Added a loadout panel for light/heavy armor appearance, light/heavy helmet appearance, weapon silhouette and kit style. Armor choice changes abstract game HP only; it is not a real-world protection rating.
 - Combat is abstract game logic in a fictional scenario. No live-frontline data or real-world tactical instructions are included.
 
