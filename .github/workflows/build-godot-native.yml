@@ -1,4 +1,5 @@
 name: Build 普通战场 Godot Native APK
+# Native export writes into the project-relative build/ directory.
 
 on:
   push:
