@@ -1070,15 +1070,21 @@ func _update_projectiles(delta: float) -> void:
     for i in range(projectiles.size() - 1, -1, -1):
         var shot: Dictionary = projectiles[i]
         var node: MeshInstance3D = shot.node
+        var previous_position := node.global_position
         node.position += shot.direction * float(shot.speed) * delta
+        var current_position := node.global_position
+        var travel_segment := current_position - previous_position
+        var segment_length_sq := maxf(travel_segment.length_squared(), 0.0001)
         shot.ttl = float(shot.ttl) - delta
         var impact := false
         for unit in units:
             if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == int(shot.team):
                 continue
             var actor: CharacterBody3D = unit.actor
-            var blast_center := node.global_position
-            if blast_center.distance_to(actor.global_position + Vector3(0, 1.0, 0)) < maxf(0.8, float(shot.radius)):
+            var target_center := actor.global_position + Vector3(0, 1.0, 0)
+            var closest_t := clampf((target_center - previous_position).dot(travel_segment) / segment_length_sq, 0.0, 1.0)
+            var blast_center := previous_position + travel_segment * closest_t
+            if blast_center.distance_to(target_center) < maxf(0.8, float(shot.radius)):
                 _spawn_impact_effect(blast_center, float(shot.radius))
                 for victim_index in range(units.size()):
                     var victim: Dictionary = units[victim_index]
