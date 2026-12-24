@@ -139,6 +139,14 @@ jobs:
           echo "Project ZIP bytes: $PROJECT_BYTES"
           echo "Project ZIP KB: $((PROJECT_BYTES / 1024))"
 
+      - name: Upload native project ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ordinary-battle-native-project
+          path: godot-native/build/ordinary-battle-project.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Export Android APK
         shell: bash
         run: |
@@ -158,8 +166,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ordinary-battle-godot-native-apk
-          path: |
-            godot-native/build/ordinary-battle-native.apk
-            godot-native/build/ordinary-battle-project.zip
+          path: godot-native/build/ordinary-battle-native.apk
           if-no-files-found: error
           retention-days: 14
