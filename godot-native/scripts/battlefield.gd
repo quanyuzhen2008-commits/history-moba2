@@ -1168,12 +1168,36 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
             var debris_pos := Vector3(rng.randf_range(-width * 0.65, width * 0.65), 0.16, rng.randf_range(-depth * 0.65, depth * 0.65))
             _add_box_mesh(root, debris_size, debris_pos, stone_material)
     _add_building_facades(root, width, height, depth, floors, material)
-    var collision := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = Vector3(width, height, depth)
-    collision.shape = shape
-    collision.position.y = height * 0.5
-    root.add_child(collision)
+    # Interior floor plates and a visible stair run make multi-storey shells readable.
+    for floor_index in range(1, floors):
+        var floor_y := float(floor_index) * floor_height
+        _add_box_mesh(root, Vector3(width - 0.8, 0.18, depth - 0.8), Vector3(0, floor_y, 0), stone_material)
+        if floor_index < floors:
+            var stair_material := _make_material(Color(0.34, 0.32, 0.28), 0.98)
+            for step_index in range(9):
+                var step_z := depth * 0.28 - float(step_index) * minf(0.62, depth * 0.055)
+                var step_y := floor_y - floor_height + 0.24 + float(step_index) * 0.29
+                _add_box_mesh(root, Vector3(1.25, 0.22, 0.72), Vector3(width * 0.28, step_y, step_z), stair_material)
+    # Side elevations receive window bays too; corner columns remain visible.
+    for face in [-1.0, 1.0]:
+        var x := face * (width * 0.5 + 0.035)
+        for floor_index in range(floors):
+            var floor_bottom := float(floor_index) * floor_height
+            var opening_y := floor_bottom + floor_height * 0.57
+            for window_index in range(2):
+                var window_z := -depth * 0.22 + float(window_index) * depth * 0.44
+                var side_pane := _add_box_mesh(root, Vector3(0.06, floor_height * 0.38, minf(1.45, depth * 0.22)), Vector3(x + face * 0.10, opening_y, window_z), glass)
+                side_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+                for frame_side in [-1.0, 1.0]:
+                    _add_box_mesh(root, Vector3(0.15, floor_height * 0.43, 0.12), Vector3(x + face * 0.18, opening_y, window_z + frame_side * 0.76), trim)
+                _add_box_mesh(root, Vector3(0.12, 0.12, 1.5), Vector3(x + face * 0.18, opening_y + floor_height * 0.20, window_z), trim)
+    # Interior collision is split into walls and floors rather than one solid block.
+    _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, -depth * 0.5))
+    _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, depth * 0.5))
+    _add_building_collision_box(root, Vector3(0.34, height, depth), Vector3(-width * 0.5, height * 0.5, 0))
+    _add_building_collision_box(root, Vector3(0.34, height, depth), Vector3(width * 0.5, height * 0.5, 0))
+    for floor_index in range(1, floors):
+        _add_building_collision_box(root, Vector3(width - 0.5, 0.22, depth - 0.5), Vector3(0, float(floor_index) * floor_height, 0))
     # Infantry cover points are placed outside each building footprint.
     var cover_offset_x := width * 0.5 + 2.8
     var cover_offset_z := depth * 0.5 + 2.8
@@ -1181,6 +1205,15 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
         var cover_point := position_value + Vector3(cos(rotation_y) * cover_offset.x - sin(rotation_y) * cover_offset.z, 0, sin(rotation_y) * cover_offset.x + cos(rotation_y) * cover_offset.z)
         cover_point.y = _terrain_height(cover_point.x, cover_point.z)
         cover_positions.append(cover_point)
+
+
+func _add_building_collision_box(root: StaticBody3D, size_value: Vector3, position_value: Vector3) -> void:
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = size_value
+    collision.shape = shape
+    collision.position = position_value
+    root.add_child(collision)
 
 
 func _add_building_facades(root: Node3D, width: float, height: float, depth: float, floors: int, wall: Material) -> void:
