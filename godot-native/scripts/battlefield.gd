@@ -1019,6 +1019,9 @@ func _physics_process(delta: float) -> void:
             unit.has_target = false
         elif target:
             var distance := actor.global_position.distance_to(target.global_position)
+            var engage_distance := 18.0 if kind == "TANK" else 13.0
+            if squad_stance == 1:
+                engage_distance = 26.0 if kind == "INFANTRY" else 42.0
             var cover_target := Vector3.ZERO
             if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.72:
                 cover_target = _find_cover_position(actor, target)
@@ -1028,7 +1031,7 @@ func _physics_process(delta: float) -> void:
             elif squad_stance == 2 and kind == "INFANTRY" and distance < 24.0:
                 input_direction = (actor.global_position - target.global_position).normalized()
                 input_direction.y = 0
-            elif distance > (26.0 if kind == "INFANTRY" else 42.0) if squad_stance == 1 else distance > (18.0 if kind == "TANK" else 13.0):
+            elif distance > engage_distance:
                 if squad_stance != 1:
                     input_direction = (target.global_position - actor.global_position).normalized()
                     input_direction.y = 0
