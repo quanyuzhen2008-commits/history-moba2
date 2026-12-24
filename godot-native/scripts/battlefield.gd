@@ -57,6 +57,9 @@ var loadout_status: Label
 var ammo_row_ui: HBoxContainer
 var weapon_row_ui: VBoxContainer
 var garage_controls_ui: VBoxContainer
+var minimap_panel: PanelContainer
+var minimap_canvas: Control
+var minimap_markers: Array[ColorRect] = []
 var fire_cooldown := 0.0
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
@@ -206,6 +209,32 @@ func _setup_ui() -> void:
     stance_button.text = "战术：推进"
     stance_button.pressed.connect(_cycle_squad_stance.bind(stance_button))
     utility_row.add_child(stance_button)
+    var pause_button := Button.new()
+    pause_button.text = "暂停/继续"
+    pause_button.pressed.connect(_toggle_pause)
+    utility_row.add_child(pause_button)
+    minimap_panel = PanelContainer.new()
+    minimap_panel.anchor_left = 1.0
+    minimap_panel.anchor_right = 1.0
+    minimap_panel.offset_left = -174.0
+    minimap_panel.offset_right = -14.0
+    minimap_panel.offset_top = 14.0
+    minimap_panel.offset_bottom = 174.0
+    layer.add_child(minimap_panel)
+    minimap_canvas = Control.new()
+    minimap_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    minimap_canvas.clip_contents = true
+    minimap_panel.add_child(minimap_canvas)
+    var minimap_back := ColorRect.new()
+    minimap_back.color = Color(0.17, 0.20, 0.16, 0.94)
+    minimap_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    minimap_canvas.add_child(minimap_back)
+    for marker_index in range(24):
+        var marker := ColorRect.new()
+        marker.size = Vector2(6, 6)
+        marker.color = Color(0.18, 0.48, 0.95) if marker_index % 2 == 0 else Color(0.88, 0.20, 0.16)
+        minimap_canvas.add_child(marker)
+        minimap_markers.append(marker)
     loadout_panel = PanelContainer.new()
     loadout_panel.position = Vector2(14, 112)
     loadout_panel.custom_minimum_size = Vector2(330, 250)
@@ -1618,6 +1647,7 @@ func _refresh_hud() -> void:
         elif ua_alive == 0:
             battle_result = "俄军获胜"
             mission_phase = "任务完成"
+    _refresh_minimap()
     if ui_label:
         var map_status := "区块 %d/%d" % [terrain_chunks_completed, terrain_chunks_total]
         ui_label.text = "任务：%s | 俄军 %d : %d 乌军 | %s | %s" % [mission_phase, ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中" if not mission_deployment else "等待部署", map_status]
@@ -1631,6 +1661,30 @@ func _refresh_hud() -> void:
                 selected_status = "   |   HP %.0f/%.0f%s   |   弹药 %d/%d（备弹%d）%s" % [float(unit.hp), float(unit.max_hp), condition_text, int(unit.get("ammo_in_mag", 0)), int(unit.get("magazine_size", 0)), int(unit.get("reserve_ammo", 0)), reload_text]
                 break
         unit_label.text = "存活单位：%d / %d   |   当前：%s%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无", selected_status]
+
+func _refresh_minimap() -> void:
+    if minimap_canvas == null:
+        return
+    for marker_index in range(minimap_markers.size()):
+        var marker := minimap_markers[marker_index]
+        if marker_index >= units.size():
+            marker.visible = false
+            continue
+        var unit: Dictionary = units[marker_index]
+        if not unit.alive:
+            marker.visible = false
+            continue
+        marker.visible = true
+        var actor: CharacterBody3D = unit.actor
+        var map_x := clampf((actor.global_position.x + MAP_SIZE * 0.5) / MAP_SIZE * 148.0, 3.0, 145.0)
+        var map_y := clampf((actor.global_position.z + MAP_SIZE * 0.5) / MAP_SIZE * 148.0, 3.0, 145.0)
+        marker.position = Vector2(map_x, map_y)
+        marker.color = Color(0.18, 0.52, 1.0) if int(unit.team) == TEAM_RU else Color(0.92, 0.20, 0.15)
+        if actor == selected_unit:
+            marker.size = Vector2(9, 9)
+        else:
+            marker.size = Vector2(6, 6)
+
 
 func _update_camera() -> void:
     if camera == null:
