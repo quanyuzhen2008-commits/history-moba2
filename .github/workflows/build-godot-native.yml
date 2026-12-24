@@ -115,8 +115,13 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
           EOF
-          godot --headless --editor --path godot-native --import --quit
-          godot --headless --path godot-native --editor --quit
+          set -o pipefail
+          godot --headless --editor --path godot-native --import --quit 2>&1 | tee /tmp/godot-import.log
+          godot --headless --path godot-native --editor --quit 2>&1 | tee /tmp/godot-validate.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/godot-import.log /tmp/godot-validate.log; then
+            echo 'Godot script validation failed.'
+            exit 1
+          fi
 
       - name: Export Android APK
         shell: bash
