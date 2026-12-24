@@ -1315,6 +1315,31 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var lip_z := pz + sin(angle) * lip_radius
             var lip := _add_box_mesh(self, Vector3(lip_size, rng.randf_range(0.25, 0.65), lip_size * 0.72), Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z), rim_material)
             lip.rotation.y = angle + rng.randf_range(-0.5, 0.5)
+        # Soot halo, angular stones and torn turf fragments around the blast lip.
+        var soot_halo := MeshInstance3D.new()
+        var halo_mesh := TorusMesh.new()
+        halo_mesh.inner_radius = radius * 0.78
+        halo_mesh.outer_radius = radius * 1.02
+        halo_mesh.rings = 32
+        halo_mesh.ring_segments = 48
+        soot_halo.mesh = halo_mesh
+        soot_halo.material_override = scorched_material
+        soot_halo.position = Vector3(px, _terrain_height(px, pz) + 0.035, pz)
+        soot_halo.rotation.x = PI * 0.5
+        add_child(soot_halo)
+        for rock_index in range(14):
+            var rock := MeshInstance3D.new()
+            var rock_mesh := SphereMesh.new()
+            rock_mesh.radius = rng.randf_range(0.22, 0.62)
+            rock_mesh.height = rock_mesh.radius * rng.randf_range(0.65, 1.25)
+            rock.mesh = rock_mesh
+            rock.material_override = debris_material if rock_index % 3 else rim_material
+            var rock_angle := rng.randf_range(0.0, TAU)
+            var rock_distance := rng.randf_range(radius * 0.72, radius * 1.35)
+            rock.position = Vector3(px + cos(rock_angle) * rock_distance, _terrain_height(px + cos(rock_angle) * rock_distance, pz + sin(rock_angle) * rock_distance) + rock_mesh.radius * 0.35, pz + sin(rock_angle) * rock_distance)
+            rock.scale = Vector3(rng.randf_range(0.7, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.7, 1.4))
+            rock.rotation = Vector3(rng.randf_range(-0.5, 0.5), rock_angle, rng.randf_range(-0.5, 0.5))
+            add_child(rock)
         for debris_index in range(7):
             var debris_angle := rng.randf_range(0.0, TAU)
             var debris_distance := rng.randf_range(radius * 0.55, radius * 1.42)
@@ -1622,7 +1647,7 @@ func _build_vegetation() -> void:
     # Tree belts are kept away from the central road, trench lanes and main deployment yard.
     var placed := 0
     var attempts := 0
-    while placed < 36 and attempts < 200:
+    while placed < 68 and attempts < 420:
         attempts += 1
         var x := rng.randf_range(-330.0, 330.0)
         var z := rng.randf_range(-330.0, 330.0)
@@ -1639,20 +1664,33 @@ func _build_vegetation() -> void:
         trunk.position = Vector3(x, ground_y + trunk_mesh.height * 0.5, z)
         trunk.rotation.z = rng.randf_range(-0.06, 0.06)
         add_child(trunk)
-        for crown_index in range(3):
+        for crown_index in range(5):
             var crown := MeshInstance3D.new()
             var crown_mesh := CylinderMesh.new()
             crown_mesh.top_radius = 0.0
-            crown_mesh.bottom_radius = 1.65 - float(crown_index) * 0.28
-            crown_mesh.height = 3.2
+            crown_mesh.bottom_radius = 1.85 - float(crown_index) * 0.31
+            crown_mesh.height = 2.55
             crown.mesh = crown_mesh
             crown.material_override = pine_needles if crown_index % 2 == 0 else pine_needles_light
-            crown.position = Vector3(x, ground_y + 3.0 + float(crown_index) * 1.35, z)
+            crown.position = Vector3(x, ground_y + 2.4 + float(crown_index) * 1.02, z)
             crown.rotation.y = rng.randf_range(0.0, TAU)
             add_child(crown)
+        # Three-dimensional exposed roots and broken lower limbs keep the tree silhouette organic.
+        for root_index in range(4):
+            var root_limb := MeshInstance3D.new()
+            var root_mesh := CylinderMesh.new()
+            root_mesh.top_radius = 0.045
+            root_mesh.bottom_radius = 0.13
+            root_mesh.height = rng.randf_range(0.9, 1.45)
+            root_limb.mesh = root_mesh
+            root_limb.material_override = pine_bark
+            root_limb.position = Vector3(x + rng.randf_range(-0.35, 0.35), ground_y + 0.22, z + rng.randf_range(-0.35, 0.35))
+            root_limb.rotation.z = rng.randf_range(-1.1, 1.1)
+            root_limb.rotation.x = rng.randf_range(-1.1, 1.1)
+            add_child(root_limb)
         placed += 1
     # Scattered blasted trunks and snapped branches create a damaged tree line.
-    for dead_index in range(14):
+    for dead_index in range(28):
         var dead_x := rng.randf_range(-320.0, 320.0)
         var dead_z := rng.randf_range(-320.0, 320.0)
         if absf(dead_z) < 32.0 or _distance_to_trench(dead_x, dead_z) < 7.0:
@@ -1684,12 +1722,12 @@ func _build_vegetation() -> void:
             add_child(branch)
     # Low vegetation patches break up empty ground without carpeting roads and trenches.
     var grass_material := _make_material(Color(0.28, 0.31, 0.19), 1.0)
-    for patch_index in range(60):
+    for patch_index in range(150):
         var patch_x := rng.randf_range(-340.0, 340.0)
         var patch_z := rng.randf_range(-340.0, 340.0)
         if absf(patch_z) < 24.0 or _distance_to_trench(patch_x, patch_z) < 5.0:
             continue
-        for blade_index in range(2):
+        for blade_index in range(5):
             var blade := MeshInstance3D.new()
             var blade_mesh := CylinderMesh.new()
             blade_mesh.top_radius = 0.015
