@@ -684,6 +684,36 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
                 _add_box_mesh(detail_root, Vector3(0.52, 0.42, 0.62), Vector3(side * 1.48, 1.72, -1.25 + float(block) * 0.78), armor)
     else:
         _add_box_mesh(detail_root, Vector3(2.35, 0.30, 0.50), Vector3(0, 1.82, 1.58), armor)
+    # Model-specific silhouette cues: turret cheeks, bustle, ERA and sensor housings.
+    if variant == "T-72B3":
+        for side in [-1.0, 1.0]:
+            for block in range(3):
+                var era := _add_box_mesh(detail_root, Vector3(0.46, 0.34, 0.48), Vector3(side * 1.24, 2.36, -0.82 + float(block) * 0.72), armor)
+                era.rotation.z = side * -0.12
+        _add_box_mesh(detail_root, Vector3(0.72, 0.34, 0.72), Vector3(0.0, 2.42, 0.62), dark_metal)
+    elif variant == "T-90M":
+        for side in [-1.0, 1.0]:
+            var cheek := _add_box_mesh(detail_root, Vector3(0.54, 0.48, 1.38), Vector3(side * 1.24, 2.20, -0.35), armor)
+            cheek.rotation.z = side * -0.18
+            _add_box_mesh(detail_root, Vector3(0.12, 0.78, 1.85), Vector3(side * 1.78, 1.88, -0.15), dark_metal)
+        _add_box_mesh(detail_root, Vector3(1.85, 0.36, 0.62), Vector3(0.0, 1.88, 1.72), armor)
+        _add_box_mesh(detail_root, Vector3(0.34, 0.34, 0.42), Vector3(0.72, 2.55, 0.20), dark_metal)
+    elif variant == "M1A1":
+        for side in [-1.0, 1.0]:
+            var cheek := _add_box_mesh(detail_root, Vector3(0.72, 0.62, 1.48), Vector3(side * 1.28, 2.10, -0.42), armor)
+            cheek.rotation.z = side * -0.10
+        _add_box_mesh(detail_root, Vector3(2.10, 0.58, 0.86), Vector3(0.0, 2.02, 1.42), armor)
+        _add_box_mesh(detail_root, Vector3(0.40, 0.42, 0.58), Vector3(-0.86, 2.55, 0.18), dark_metal)
+    elif variant == "豹2A6":
+        for side in [-1.0, 1.0]:
+            var cheek := _add_box_mesh(detail_root, Vector3(0.66, 0.54, 1.56), Vector3(side * 1.30, 2.16, -0.34), armor)
+            cheek.rotation.z = side * -0.14
+        _add_box_mesh(detail_root, Vector3(2.28, 0.48, 0.96), Vector3(0.0, 1.98, 1.48), armor)
+        _add_box_mesh(detail_root, Vector3(0.32, 0.28, 0.50), Vector3(0.78, 2.54, 0.12), dark_metal)
+    # Shared visible periscope and commander optic blocks.
+    for optic_index in range(3):
+        var optic := _add_box_mesh(detail_root, Vector3(0.22, 0.16, 0.24), Vector3(-0.62 + float(optic_index) * 0.62, 2.42, -0.72), dark_metal)
+        optic.rotation.y = float(optic_index) * 0.12
 
 func _toggle_vehicle_crew(button: Button) -> void:
     if is_instance_valid(mounted_vehicle) and is_instance_valid(mounted_soldier):
