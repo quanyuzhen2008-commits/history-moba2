@@ -37,6 +37,8 @@ var direct_control := false
 var camera_mode := 0
 var loadout_panel: PanelContainer
 var loadout_status: Label
+var ammo_row_ui: HBoxContainer
+var garage_controls_ui: VBoxContainer
 var fire_cooldown := 0.0
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
@@ -157,11 +159,11 @@ func _setup_ui() -> void:
     column.add_child(utility_row)
     var loadout_button := Button.new()
     loadout_button.text = "装备配置"
-    loadout_button.pressed.connect(_toggle_loadout_panel)
+    loadout_button.pressed.connect(_show_loadout_panel)
     utility_row.add_child(loadout_button)
     var garage_button := Button.new()
     garage_button.text = "载具车库"
-    garage_button.pressed.connect(_toggle_loadout_panel)
+    garage_button.pressed.connect(_show_garage_panel)
     utility_row.add_child(garage_button)
     var camera_button := Button.new()
     camera_button.text = "镜头：战术"
@@ -177,20 +179,22 @@ func _setup_ui() -> void:
     loadout_status = Label.new()
     loadout_status.text = "选择单位后配置装备或调用车库"
     loadout_column.add_child(loadout_status)
-    var ammo_row := HBoxContainer.new()
-    loadout_column.add_child(ammo_row)
-    _add_panel_button(ammo_row, "标准弹", _set_loadout.bind("standard"))
-    _add_panel_button(ammo_row, "穿甲弹", _set_loadout.bind("ap"))
-    _add_panel_button(ammo_row, "高爆弹", _set_loadout.bind("he"))
+    ammo_row_ui = HBoxContainer.new()
+    loadout_column.add_child(ammo_row_ui)
+    _add_panel_button(ammo_row_ui, "标准弹", _set_loadout.bind("standard"))
+    _add_panel_button(ammo_row_ui, "穿甲弹", _set_loadout.bind("ap"))
+    _add_panel_button(ammo_row_ui, "高爆弹", _set_loadout.bind("he"))
+    garage_controls_ui = VBoxContainer.new()
+    loadout_column.add_child(garage_controls_ui)
     var garage_title := Label.new()
     garage_title.text = "载具车库 · 生成己方单位"
-    loadout_column.add_child(garage_title)
+    garage_controls_ui.add_child(garage_title)
     var garage_row_one := HBoxContainer.new()
-    loadout_column.add_child(garage_row_one)
+    garage_controls_ui.add_child(garage_row_one)
     _add_panel_button(garage_row_one, "步兵班", _spawn_garage_unit.bind("INFANTRY"))
     _add_panel_button(garage_row_one, "主战坦克", _spawn_garage_unit.bind("TANK"))
     var garage_row_two := HBoxContainer.new()
-    loadout_column.add_child(garage_row_two)
+    garage_controls_ui.add_child(garage_row_two)
     _add_panel_button(garage_row_two, "步战车", _spawn_garage_unit.bind("IFV"))
     _add_panel_button(garage_row_two, "装甲运输车", _spawn_garage_unit.bind("APC"))
     var close_button := Button.new()
@@ -243,9 +247,18 @@ func _add_panel_button(parent: HBoxContainer, caption: String, action: Callable)
     button.pressed.connect(action)
     parent.add_child(button)
 
-func _toggle_loadout_panel() -> void:
+func _show_loadout_panel() -> void:
     if loadout_panel:
-        loadout_panel.visible = not loadout_panel.visible
+        loadout_panel.visible = true
+        ammo_row_ui.visible = true
+        garage_controls_ui.visible = false
+        _refresh_loadout_status()
+
+func _show_garage_panel() -> void:
+    if loadout_panel:
+        loadout_panel.visible = true
+        ammo_row_ui.visible = false
+        garage_controls_ui.visible = true
         _refresh_loadout_status()
 
 func _refresh_loadout_status() -> void:
