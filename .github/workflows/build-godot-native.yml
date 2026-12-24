@@ -2,7 +2,7 @@ name: Build 普通战场 Godot Native APK
 
 on:
   push:
-    branches: [godot-native-prototype]
+    branches: [godot-native-prototype, godot-native-wip-0.10]
     paths:
       - 'godot-native/**'
       - '.github/workflows/build-godot-native.yml'
