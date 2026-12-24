@@ -907,7 +907,10 @@ func _physics_process(delta: float) -> void:
             continue
         var team: int = unit.team
         var kind: String = unit.kind
-        var target: CharacterBody3D = _find_enemy_target(actor, team, 42.0, kind)
+        var player_controls_actor := direct_control and (actor == selected_unit or (is_instance_valid(mounted_vehicle) and actor == mounted_vehicle))
+        var target: CharacterBody3D
+        if not player_controls_actor:
+            target = _find_enemy_target(actor, team, 42.0, kind)
         var input_direction := Vector3.ZERO
         if direct_control and (actor == selected_unit or (is_instance_valid(mounted_vehicle) and actor == mounted_vehicle)) and move_vector.length() > 0.05:
             var raw := Vector3(move_vector.x, 0, move_vector.y)
