@@ -1,13 +1,25 @@
 extends Node3D
 
+# 普通战场 Godot 原生移植 0.10
+# 地图、单位控制、载具、移动、AI 与交战由本场景统一管理。
 const MAP_SIZE := 720.0
 const CHUNK_SIZE := 90.0
 const CHUNKS_PER_AXIS := 8
 const CELLS_PER_CHUNK := 24
+const TEAM_RU := 0
+const TEAM_UA := 1
 
 var camera: Camera3D
-var soldier: Node3D
-var selected_unit: Node3D
+var selected_unit: CharacterBody3D
+var units: Array[Dictionary] = []
+var projectiles: Array[Dictionary] = []
+var crater_data: Array[Dictionary] = []
+var terrain_material: StandardMaterial3D
+var stone_material: StandardMaterial3D
+var road_material: StandardMaterial3D
+var building_materials: Array[StandardMaterial3D] = []
+var ui_label: Label
+var unit_label: Label
 var move_vector := Vector2.ZERO
 var camera_dragging := false
 var last_pointer := Vector2.ZERO
@@ -15,30 +27,32 @@ var camera_yaw := 0.72
 var camera_pitch := 0.78
 var camera_distance := 250.0
 var paused := false
-var crater_data: Array[Dictionary] = []
-var terrain_material: StandardMaterial3D
-var stone_material: StandardMaterial3D
-var ui_label: Label
+var direct_control := false
+var fire_cooldown := 0.0
+var elapsed := 0.0
+var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+    rng.seed = 20261224
     _seed_battlefield()
     _setup_materials()
     _setup_environment()
     _setup_camera()
     _setup_ui()
     await _build_terrain()
-    _spawn_initial_units()
-    _spawn_battlefield_landmarks()
+    _build_roads()
+    _build_town()
+    _build_trench_details()
+    _spawn_units()
     _update_camera()
-    ui_label.text = "普通战场 · 原生引擎测试 | 地形与单位已部署"
+    _refresh_hud()
+    ui_label.text = "普通战场 0.10 · 地图、步兵、装甲单位已部署"
 
 func _seed_battlefield() -> void:
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 20261224
     for i in range(115):
         var x := rng.randf_range(-330.0, 330.0)
         var z := rng.randf_range(-330.0, 330.0)
-        if abs(z) < 22.0 and abs(x) < 125.0:
+        if absf(z) < 22.0 and absf(x) < 125.0:
             x += 150.0
         crater_data.append({"x": x, "z": z, "r": rng.randf_range(5.2, 10.6), "depth": rng.randf_range(1.0, 2.0)})
 
@@ -56,10 +70,17 @@ func _setup_materials() -> void:
         terrain_material.normal_texture = normal
     if rough:
         terrain_material.roughness_texture = rough
-    terrain_material.roughness = 0.95
-    stone_material = StandardMaterial3D.new()
-    stone_material.albedo_color = Color(0.35, 0.36, 0.34)
-    stone_material.roughness = 0.96
+    terrain_material.roughness = 0.96
+    stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
+    road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
+    for color in [Color(0.39, 0.34, 0.28), Color(0.43, 0.39, 0.32), Color(0.34, 0.32, 0.29), Color(0.48, 0.43, 0.35)]:
+        building_materials.append(_make_material(color, 0.94))
+
+func _make_material(color: Color, roughness_value: float) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = roughness_value
+    return material
 
 func _setup_environment() -> void:
     var world := WorldEnvironment.new()
@@ -75,15 +96,15 @@ func _setup_environment() -> void:
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.62, 0.65, 0.60)
-    env.ambient_light_energy = 0.65
+    env.ambient_light_energy = 0.72
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world.environment = env
     add_child(world)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-52, -28, 0)
-    sun.light_energy = 1.15
+    sun.light_energy = 1.2
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 180.0
+    sun.directional_shadow_max_distance = 220.0
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
     add_child(sun)
 
@@ -99,53 +120,68 @@ func _setup_ui() -> void:
     add_child(layer)
     var panel := PanelContainer.new()
     panel.position = Vector2(14, 14)
-    panel.custom_minimum_size = Vector2(440, 64)
+    panel.custom_minimum_size = Vector2(520, 76)
     layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
     ui_label = Label.new()
-    ui_label.text = "普通战场 · Godot 原生迁移测试"
-    ui_label.add_theme_font_size_override("font_size", 20)
-    panel.add_child(ui_label)
+    ui_label.text = "普通战场 · 正在构建原生战场"
+    ui_label.add_theme_font_size_override("font_size", 19)
+    column.add_child(ui_label)
+    unit_label = Label.new()
+    unit_label.text = "单位：0"
+    column.add_child(unit_label)
+
     var controls := HBoxContainer.new()
     controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-    controls.offset_left = 14
-    controls.offset_right = -14
-    controls.offset_top = -84
-    controls.offset_bottom = -14
-    controls.add_theme_constant_override("separation", 10)
+    controls.offset_left = 12
+    controls.offset_right = -12
+    controls.offset_top = -78
+    controls.offset_bottom = -12
+    controls.add_theme_constant_override("separation", 7)
     layer.add_child(controls)
     _add_move_button(controls, "前进", Vector2.UP)
     _add_move_button(controls, "后退", Vector2.DOWN)
     _add_move_button(controls, "左移", Vector2.LEFT)
     _add_move_button(controls, "右移", Vector2.RIGHT)
+    var attack_button := Button.new()
+    attack_button.text = "开火"
+    attack_button.custom_minimum_size = Vector2(100, 60)
+    attack_button.pressed.connect(_fire_selected)
+    controls.add_child(attack_button)
+    var next_button := Button.new()
+    next_button.text = "切换单位"
+    next_button.custom_minimum_size = Vector2(110, 60)
+    next_button.pressed.connect(_select_next_unit)
+    controls.add_child(next_button)
     var pause_button := Button.new()
     pause_button.text = "暂停"
-    pause_button.custom_minimum_size = Vector2(112, 64)
+    pause_button.custom_minimum_size = Vector2(90, 60)
     pause_button.pressed.connect(_toggle_pause)
     controls.add_child(pause_button)
 
 func _add_move_button(parent: HBoxContainer, caption: String, direction: Vector2) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(112, 64)
+    button.custom_minimum_size = Vector2(86, 60)
     button.button_down.connect(func(): move_vector = direction)
     button.button_up.connect(func(): move_vector = Vector2.ZERO)
     parent.add_child(button)
 
 func _toggle_pause() -> void:
     paused = not paused
-    get_tree().paused = paused
     if ui_label:
-        ui_label.text = "演示已暂停" if paused else "普通战场 · 原生引擎测试"
+        ui_label.text = "演示已暂停" if paused else "普通战场 0.10 · 战场运行中"
 
 func _terrain_height(x: float, z: float) -> float:
     var height := 0.22 * sin(x * 0.018) * cos(z * 0.021)
     for crater in crater_data:
-        var distance := Vector2(x - crater.x, z - crater.z).length()
-        if distance < crater.r:
-            var t: float = distance / float(crater.r)
-            height = minf(height, -crater.depth * pow(1.0 - t * t, 1.35))
-        elif distance < crater.r * 1.28:
-            var rim_t: float = (distance - float(crater.r)) / (float(crater.r) * 0.28)
+        var distance := Vector2(x - float(crater.x), z - float(crater.z)).length()
+        if distance < float(crater.r):
+            var t := distance / float(crater.r)
+            height = minf(height, -float(crater.depth) * pow(1.0 - t * t, 1.35))
+        elif distance < float(crater.r) * 1.28:
+            var rim_t := (distance - float(crater.r)) / (float(crater.r) * 0.28)
             height = maxf(height, 0.16 * sin(PI * rim_t))
     var trench_distance := _distance_to_trench(x, z)
     if trench_distance < 4.2:
@@ -154,20 +190,22 @@ func _terrain_height(x: float, z: float) -> float:
         height = maxf(height, 0.22)
     return height
 
-func _distance_to_trench(x: float, z: float) -> float:
-    var routes := [
+func _trench_routes() -> Array:
+    return [
         [Vector2(-260, -70), Vector2(-245, -70), Vector2(-245, -52), Vector2(-210, -52), Vector2(-210, -34), Vector2(-178, -34), Vector2(-178, -12), Vector2(-145, -12), Vector2(-145, 8), Vector2(-110, 8), Vector2(-110, 28), Vector2(-72, 28), Vector2(-72, 48), Vector2(-36, 48), Vector2(-36, 68), Vector2(4, 68), Vector2(4, 88), Vector2(42, 88), Vector2(42, 108), Vector2(78, 108), Vector2(78, 126), Vector2(116, 126)],
         [Vector2(150, -180), Vector2(150, -160), Vector2(176, -160), Vector2(176, -140), Vector2(205, -140), Vector2(205, -118), Vector2(236, -118), Vector2(236, -96), Vector2(265, -96), Vector2(265, -74), Vector2(292, -74)],
         [Vector2(-300, 150), Vector2(-280, 150), Vector2(-280, 170), Vector2(-250, 170), Vector2(-250, 190), Vector2(-220, 190), Vector2(-220, 210), Vector2(-190, 210), Vector2(-190, 230)]
     ]
+
+func _distance_to_trench(x: float, z: float) -> float:
     var p := Vector2(x, z)
     var best := 99999.0
-    for points in routes:
+    for points in _trench_routes():
         for i in range(points.size() - 1):
             var a: Vector2 = points[i]
             var b: Vector2 = points[i + 1]
             var segment := b - a
-            var length_sq := segment.length_squared()
+            var length_sq := maxf(segment.length_squared(), 0.001)
             var t := clampf((p - a).dot(segment) / length_sq, 0.0, 1.0)
             best = minf(best, p.distance_to(a + segment * t))
     return best
@@ -187,9 +225,13 @@ func _build_terrain() -> void:
     chunk_jobs.sort_custom(func(a: Vector2i, b: Vector2i):
         return Vector2(a.x - 3.5, a.y - 3.5).length_squared() < Vector2(b.x - 3.5, b.y - 3.5).length_squared()
     )
+    var done := 0
     for chunk in chunk_jobs:
         _create_terrain_chunk(chunk.x, chunk.y)
-        await get_tree().process_frame
+        done += 1
+        if done % 2 == 0:
+            ui_label.text = "普通战场 · 地形生成 %d/64" % done
+            await get_tree().process_frame
 
 func _create_terrain_chunk(cx: int, cz: int) -> void:
     var surface := SurfaceTool.new()
@@ -223,91 +265,365 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> v
     surface.set_uv(uv)
     surface.add_vertex(point)
 
-func _load_model(file_name: String, position: Vector3, scale_value: Vector3) -> Node3D:
-    var path := "res://assets/models/" + file_name
-    var packed := load(path) as PackedScene
+func _build_roads() -> void:
+    _add_box_mesh(self, Vector3(720, 0.16, 18), Vector3(0, 0.08, 0), road_material)
+    _add_box_mesh(self, Vector3(18, 0.13, 620), Vector3(-28, 0.07, -40), road_material)
+    _add_box_mesh(self, Vector3(16, 0.13, 620), Vector3(31, 0.07, -26), road_material)
+    for x in range(-330, 331, 36):
+        _add_box_mesh(self, Vector3(0.22, 0.025, 0.7), Vector3(float(x), 0.18, 0), _make_material(Color(0.68, 0.63, 0.46), 1.0))
+
+func _build_town() -> void:
+    # 主街两侧 34 栋房屋，次级农道 16 栋，另有 5 栋严重毁坏建筑。
+    for i in range(17):
+        var x := -300.0 + float(i) * 37.0
+        _create_building(Vector3(x, _terrain_height(x, 22), 22.0), Vector3(12.0 + float(i % 3) * 2.0, 6.2 + float(i % 3) * 3.1, 10.0), 0.18 + float(i % 4) * 0.16, 0.0)
+        _create_building(Vector3(x, _terrain_height(x, -23), -23.0), Vector3(13.0 + float(i % 2) * 2.0, 6.2 + float(i % 2) * 3.1, 11.0), 0.22 + float(i % 3) * 0.18, 0.0)
+        if i % 4 == 0:
+            await get_tree().process_frame
+    for i in range(8):
+        var z := -280.0 + float(i) * 78.0
+        _create_building(Vector3(-28, _terrain_height(-28, z), z), Vector3(13, 6.2 + float(i % 2) * 3.1, 10), 0.35, 0.08)
+        _create_building(Vector3(31, _terrain_height(31, z + 14), z + 14), Vector3(15, 9.3, 11), 0.55, -0.06)
+        await get_tree().process_frame
+    var ruins := [
+        [Vector3(-86, 0, -64), Vector3(18, 10, 13), 0.82, 0.08],
+        [Vector3(96, 0, 72), Vector3(17, 13, 12), 0.76, -0.1],
+        [Vector3(188, 0, -118), Vector3(20, 10, 14), 0.9, 0.05],
+        [Vector3(-206, 0, 145), Vector3(16, 6.2, 12), 0.68, 0.12],
+        [Vector3(252, 0, 166), Vector3(19, 13, 14), 0.8, -0.08]
+    ]
+    for item in ruins:
+        var pos: Vector3 = item[0]
+        pos.y = _terrain_height(pos.x, pos.z)
+        _create_building(pos, item[1], item[2], item[3])
+    _spawn_landmark_models()
+
+func _create_building(position_value: Vector3, dimensions: Vector3, damage: float, rotation_y: float) -> void:
+    var root := StaticBody3D.new()
+    root.position = position_value
+    root.rotation.y = rotation_y
+    add_child(root)
+    var material: StandardMaterial3D = building_materials[rng.randi_range(0, building_materials.size() - 1)]
+    var width := dimensions.x
+    var height := dimensions.y
+    var depth := dimensions.z
+    var floors := maxi(1, int(round(height / 3.1)))
+    # Ground floor is partially open; upper floors have window bays and damaged sections.
+    _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(-width * 0.5, height * 0.5, -depth * 0.5), material)
+    _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(width * 0.5, height * 0.5, -depth * 0.5), material)
+    _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(-width * 0.5, height * 0.5, depth * 0.5), material)
+    _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(width * 0.5, height * 0.5, depth * 0.5), material)
+    for floor_index in range(floors):
+        var y := float(floor_index) * 3.1 + 2.8
+        if floor_index > 0:
+            _add_box_mesh(root, Vector3(width, 0.42, 0.42), Vector3(0, y, -depth * 0.5), material)
+            _add_box_mesh(root, Vector3(width, 0.42, 0.42), Vector3(0, y, depth * 0.5), material)
+            for side in [-1.0, 1.0]:
+                _add_box_mesh(root, Vector3(0.42, 3.1, depth), Vector3(side * width * 0.5, y - 1.4, 0), material)
+            for window_x in [-0.28, 0.0, 0.28]:
+                var glass := _make_material(Color(0.10, 0.15, 0.15), 0.35)
+                _add_box_mesh(root, Vector3(1.1, 1.35, 0.10), Vector3(window_x * width, y - 0.1, depth * 0.5 + 0.24), glass)
+        _add_box_mesh(root, Vector3(width, 0.20, depth), Vector3(0, float(floor_index) * 3.1, 0), stone_material)
+    _add_box_mesh(root, Vector3(width, 0.3, depth), Vector3(0, height + 0.12, 0), stone_material)
+    if damage > 0.5:
+        _add_box_mesh(root, Vector3(width * 0.42, 0.2, depth * 0.5), Vector3(-width * 0.2, height + 0.28, -depth * 0.16), stone_material)
+        for debris_index in range(5 + int(damage * 7.0)):
+            var debris_size := Vector3(rng.randf_range(0.35, 1.2), rng.randf_range(0.18, 0.5), rng.randf_range(0.35, 1.0))
+            var debris_pos := Vector3(rng.randf_range(-width * 0.65, width * 0.65), 0.16, rng.randf_range(-depth * 0.65, depth * 0.65))
+            _add_box_mesh(root, debris_size, debris_pos, stone_material)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(width, height, depth)
+    collision.shape = shape
+    collision.position.y = height * 0.5
+    root.add_child(collision)
+
+func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3, material: Material) -> MeshInstance3D:
+    var mesh_instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size_value
+    mesh_instance.mesh = mesh
+    mesh_instance.position = position_value
+    mesh_instance.material_override = material
+    mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    mesh_instance.receive_shadows = true
+    parent.add_child(mesh_instance)
+    return mesh_instance
+
+func _build_trench_details() -> void:
+    var sandbag_material := _make_material(Color(0.42, 0.39, 0.29), 1.0)
+    var timber_material := _make_material(Color(0.25, 0.20, 0.14), 1.0)
+    for route in _trench_routes():
+        for point in route:
+            var x := point.x
+            var z := point.y
+            var y := _terrain_height(x, z) + 0.55
+            for side in [-1.0, 1.0]:
+                _add_box_mesh(self, Vector3(2.1, 0.75, 1.0), Vector3(x, y, z + side * 4.8), sandbag_material)
+            if rng.randf() > 0.55:
+                _add_box_mesh(self, Vector3(1.5, 0.16, 4.0), Vector3(x, y - 0.35, z), timber_material)
+    # Dugout entrances and timber revetments.
+    for point in [Vector2(-178, -34), Vector2(42, 88), Vector2(205, -118)]:
+        var entrance := Vector3(point.x, _terrain_height(point.x, point.y) + 0.25, point.y)
+        _add_box_mesh(self, Vector3(5.0, 0.35, 2.0), entrance, timber_material)
+        _add_box_mesh(self, Vector3(0.4, 2.1, 2.2), entrance + Vector3(-2.0, 1.0, 0), timber_material)
+        _add_box_mesh(self, Vector3(0.4, 2.1, 2.2), entrance + Vector3(2.0, 1.0, 0), timber_material)
+
+func _spawn_landmark_models() -> void:
+    _load_model("ruined-apartment-shell.glb", Vector3(-232, _terrain_height(-232, 92), 92), Vector3(26, 16, 20))
+    _load_model("military-guard-tower.glb", Vector3(278, _terrain_height(278, -220), -220), Vector3(5, 13, 5))
+    _load_model("timber-sandbag-bunker.glb", Vector3(-70, _terrain_height(-70, 56), 56), Vector3(8, 3.2, 6))
+    _load_model("sandbag-firing-position.glb", Vector3(42, _terrain_height(42, 92), 92), Vector3(5, 2, 4))
+    _load_model("rubble-heap-large.glb", Vector3(106, _terrain_height(106, 76), 76), Vector3(13, 4, 10))
+    _load_model("burnt-truck-cab.glb", Vector3(-164, _terrain_height(-164, -42), -42), Vector3(7, 3, 5))
+    _load_model("wrecked-bus.glb", Vector3(205, _terrain_height(205, 12), 12), Vector3(13, 4, 3))
+    _load_model("wrecked-pickup.glb", Vector3(-250, _terrain_height(-250, -188), -188), Vector3(6, 3, 3))
+    _load_model("military-utility-vehicle.glb", Vector3(82, _terrain_height(82, -152), -152), Vector3(6, 3, 4))
+    _load_model("tyre-and-pallet-barricade.glb", Vector3(156, _terrain_height(156, 132), 132), Vector3(5, 2, 3))
+
+func _load_model(file_name: String, position_value: Vector3, desired_size: Vector3) -> Node3D:
+    var packed := load("res://assets/models/" + file_name) as PackedScene
     if packed == null:
-        push_warning("Model unavailable: " + path)
+        push_warning("模型缺失，使用程序化占位： " + file_name)
         return null
     var instance := packed.instantiate() as Node3D
     if instance == null:
         return null
-    instance.position = position
-    instance.scale = scale_value
     add_child(instance)
-
-    # Normalize different GLB authoring scales so imported assets do not appear microscopic or enormous.
-    var desired_size := Vector3(3.0, 2.8, 6.2)
-    match file_name:
-        "infantry-soldier.glb":
-            desired_size = Vector3(0.9, 1.9, 0.9)
-        "main-battle-tank.glb":
-            desired_size = Vector3(3.2, 2.8, 6.8)
-        "tracked-ifv.glb":
-            desired_size = Vector3(2.8, 2.7, 6.0)
-        "ruined-apartment-shell.glb":
-            desired_size = Vector3(26.0, 16.0, 20.0)
-        "military-guard-tower.glb":
-            desired_size = Vector3(5.0, 13.0, 5.0)
-        "timber-sandbag-bunker.glb":
-            desired_size = Vector3(8.0, 3.2, 6.0)
-    var combined_bounds := AABB()
+    instance.position = position_value
+    instance.scale = Vector3.ONE
+    var combined := AABB()
     var has_bounds := false
+    instance.update_transform()
     for visual in instance.find_children("*", "VisualInstance3D", true, false):
         var visual_instance := visual as VisualInstance3D
-        var visual_bounds: AABB = visual_instance.global_transform * visual_instance.get_aabb()
+        var bounds: AABB = visual_instance.transform * visual_instance.get_aabb()
         if not has_bounds:
-            combined_bounds = visual_bounds
+            combined = bounds
             has_bounds = true
         else:
-            combined_bounds = combined_bounds.merge(visual_bounds)
-    if has_bounds and combined_bounds.size.length() > 0.001:
-        var factor := minf(
-            desired_size.x / maxf(combined_bounds.size.x, 0.001),
-            minf(desired_size.y / maxf(combined_bounds.size.y, 0.001), desired_size.z / maxf(combined_bounds.size.z, 0.001))
-        )
-        var old_y := instance.position.y
-        instance.scale *= factor
-        instance.position.y -= (combined_bounds.position.y - old_y) * factor
+            combined = combined.merge(bounds)
+    if has_bounds and combined.size.length() > 0.001:
+        var factor := minf(desired_size.x / maxf(combined.size.x, 0.001), minf(desired_size.y / maxf(combined.size.y, 0.001), desired_size.z / maxf(combined.size.z, 0.001)))
+        instance.scale = Vector3.ONE * factor
+        instance.position.y -= combined.position.y * factor
     return instance
 
-func _spawn_initial_units() -> void:
-    soldier = _load_model("infantry-soldier.glb", Vector3(-10, 0.15, -10), Vector3.ONE)
-    selected_unit = soldier
-    _load_model("main-battle-tank.glb", Vector3(-18, 0.15, -12), Vector3.ONE)
-    _load_model("tracked-ifv.glb", Vector3(18, 0.15, 12), Vector3.ONE)
-    if soldier == null:
-        var fallback := MeshInstance3D.new()
-        fallback.mesh = CapsuleMesh.new()
-        fallback.position = Vector3(-10, 1.0, -10)
-        add_child(fallback)
-        soldier = fallback
-        selected_unit = fallback
+func _spawn_units() -> void:
+    _spawn_unit(TEAM_RU, "INFANTRY", Vector3(-10, 0, -10), "infantry-soldier.glb")
+    _spawn_unit(TEAM_RU, "TANK", Vector3(-18, 0, -12), "main-battle-tank.glb")
+    _spawn_unit(TEAM_RU, "IFV", Vector3(-30, 0, -16), "tracked-ifv.glb")
+    _spawn_unit(TEAM_RU, "INFANTRY", Vector3(-14, 0, -17), "infantry-soldier.glb")
+    _spawn_unit(TEAM_RU, "INFANTRY", Vector3(-7, 0, -20), "infantry-soldier.glb")
+    _spawn_unit(TEAM_RU, "APC", Vector3(-36, 0, -23), "tracked-ifv.glb")
+    _spawn_unit(TEAM_UA, "INFANTRY", Vector3(10, 0, 10), "infantry-soldier.glb")
+    _spawn_unit(TEAM_UA, "TANK", Vector3(18, 0, 12), "main-battle-tank.glb")
+    _spawn_unit(TEAM_UA, "IFV", Vector3(30, 0, 16), "tracked-ifv.glb")
+    _spawn_unit(TEAM_UA, "INFANTRY", Vector3(14, 0, 17), "infantry-soldier.glb")
+    _spawn_unit(TEAM_UA, "INFANTRY", Vector3(7, 0, 20), "infantry-soldier.glb")
+    _spawn_unit(TEAM_UA, "APC", Vector3(36, 0, 23), "tracked-ifv.glb")
+    if not units.is_empty():
+        selected_unit = units[0].actor
 
-func _spawn_battlefield_landmarks() -> void:
-    _load_model("ruined-apartment-shell.glb", Vector3(-75, 0.0, -65), Vector3.ONE)
-    _load_model("military-guard-tower.glb", Vector3(95, 0.0, -90), Vector3.ONE)
-    _load_model("timber-sandbag-bunker.glb", Vector3(-120, 0.0, 75), Vector3.ONE)
+func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: String) -> void:
+    var actor := CharacterBody3D.new()
+    actor.name = ("RU_" if team == TEAM_RU else "UA_") + kind + "_" + str(units.size() + 1)
+    actor.position = spawn_position
+    actor.position.y = _terrain_height(spawn_position.x, spawn_position.z)
+    actor.collision_layer = 2
+    actor.collision_mask = 2
+    add_child(actor)
+    var collision := CollisionShape3D.new()
+    if kind == "INFANTRY":
+        var capsule := CapsuleShape3D.new()
+        capsule.radius = 0.42
+        capsule.height = 1.9
+        collision.shape = capsule
+        collision.position.y = 0.95
+    else:
+        var box_shape := BoxShape3D.new()
+        box_shape.size = Vector3(2.8, 2.5, 6.0)
+        collision.shape = box_shape
+        collision.position.y = 1.25
+    actor.add_child(collision)
+    var model := _load_child_model(actor, model_file, kind)
+    if model == null:
+        var fallback := MeshInstance3D.new()
+        fallback.mesh = CapsuleMesh.new() if kind == "INFANTRY" else BoxMesh.new()
+        fallback.position.y = 1.0
+        actor.add_child(fallback)
+    var max_hp := 100.0 if kind == "INFANTRY" else 520.0 if kind == "TANK" else 360.0 if kind == "IFV" else 300.0
+    var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "alive": true})
+
+func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
+    var packed := load("res://assets/models/" + file_name) as PackedScene
+    if packed == null:
+        return null
+    var model := packed.instantiate() as Node3D
+    parent.add_child(model)
+    var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(3.2, 2.8, 6.8) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
+    var combined := AABB()
+    var has_bounds := false
+    for visual in model.find_children("*", "VisualInstance3D", true, false):
+        var visual_instance := visual as VisualInstance3D
+        var bounds: AABB = visual_instance.transform * visual_instance.get_aabb()
+        if not has_bounds:
+            combined = bounds
+            has_bounds = true
+        else:
+            combined = combined.merge(bounds)
+    if has_bounds and combined.size.length() > 0.001:
+        var factor := minf(desired.x / maxf(combined.size.x, 0.001), minf(desired.y / maxf(combined.size.y, 0.001), desired.z / maxf(combined.size.z, 0.001)))
+        model.scale = Vector3.ONE * factor
+        model.position.y = -combined.position.y * factor
+    return model
+
+func _select_next_unit() -> void:
+    if units.is_empty():
+        return
+    var current_index := 0
+    for i in range(units.size()):
+        if units[i].actor == selected_unit:
+            current_index = i
+            break
+    for offset in range(1, units.size() + 1):
+        var candidate: Dictionary = units[(current_index + offset) % units.size()]
+        if candidate.alive:
+            selected_unit = candidate.actor
+            _refresh_hud()
+            return
+
+func _refresh_hud() -> void:
+    var alive_count := 0
+    for unit in units:
+        if unit.alive:
+            alive_count += 1
+    if unit_label:
+        unit_label.text = "存活单位：%d / %d   |   当前：%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无"]
 
 func _update_camera() -> void:
     if camera == null:
         return
     var target := Vector3.ZERO
-    if selected_unit:
+    if is_instance_valid(selected_unit):
         target = selected_unit.global_position
     var horizontal := camera_distance * cos(camera_pitch)
     camera.position = target + Vector3(sin(camera_yaw) * horizontal, camera_distance * sin(camera_pitch), cos(camera_yaw) * horizontal)
     camera.look_at(target + Vector3(0, 1.5, 0), Vector3.UP)
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
     if paused:
         return
-    if soldier and move_vector.length() > 0.05:
-        var direction := Vector3(move_vector.x, 0, move_vector.y).normalized()
-        soldier.position += direction * 5.0 * delta
-        soldier.position.x = clampf(soldier.position.x, -350, 350)
-        soldier.position.z = clampf(soldier.position.z, -350, 350)
+    elapsed += delta
+    fire_cooldown = maxf(0.0, fire_cooldown - delta)
+    for unit in units:
+        if not unit.alive:
+            continue
+        var actor: CharacterBody3D = unit.actor
+        var team: int = unit.team
+        var kind: String = unit.kind
+        var target: CharacterBody3D = _find_enemy_target(actor, team, 42.0)
+        var input_direction := Vector3.ZERO
+        if actor == selected_unit and move_vector.length() > 0.05:
+            var raw := Vector3(move_vector.x, 0, move_vector.y)
+            input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
+            unit.has_target = false
+        elif target:
+            var distance := actor.global_position.distance_to(target.global_position)
+            if distance > (18.0 if kind == "TANK" else 13.0):
+                input_direction = (target.global_position - actor.global_position).normalized()
+                input_direction.y = 0
+            else:
+                unit.cooldown = float(unit.cooldown) - delta
+                if unit.cooldown <= 0.0:
+                    _launch_projectile(unit, target)
+                    unit.cooldown = 1.8 if kind == "TANK" else 1.1 if kind == "IFV" else 2.4
+        elif bool(unit.has_target):
+            var to_goal: Vector3 = unit.target - actor.global_position
+            to_goal.y = 0
+            if to_goal.length() > 1.0:
+                input_direction = to_goal.normalized()
+            else:
+                unit.has_target = false
+        if input_direction.length() > 0.01:
+            actor.velocity.x = input_direction.x * float(unit.speed)
+            actor.velocity.z = input_direction.z * float(unit.speed)
+            actor.move_and_slide()
+            actor.rotation.y = atan2(input_direction.x, input_direction.z)
+        else:
+            actor.velocity = Vector3.ZERO
+        var ground_y := _terrain_height(actor.position.x, actor.position.z)
+        actor.position.y = lerpf(actor.position.y, ground_y, minf(1.0, delta * 8.0))
+        actor.position.x = clampf(actor.position.x, -350, 350)
+        actor.position.z = clampf(actor.position.z, -350, 350)
+    _update_projectiles(delta)
     _update_camera()
+    _refresh_hud()
+
+func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float) -> CharacterBody3D:
+    var best: CharacterBody3D
+    var best_distance := max_distance
+    for unit in units:
+        if not unit.alive or int(unit.team) == team:
+            continue
+        var other: CharacterBody3D = unit.actor
+        var distance := actor.global_position.distance_to(other.global_position)
+        if distance < best_distance:
+            best_distance = distance
+            best = other
+    return best
+
+func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
+    var actor: CharacterBody3D = source.actor
+    var origin := actor.global_position + Vector3(0, 1.25 if source.kind == "INFANTRY" else 2.0, 0)
+    var direction := (target.global_position + Vector3(0, 1.0, 0) - origin).normalized()
+    var projectile := MeshInstance3D.new()
+    var sphere := SphereMesh.new()
+    sphere.radius = 0.10 if source.kind == "INFANTRY" else 0.25
+    sphere.height = sphere.radius * 2.0
+    projectile.mesh = sphere
+    projectile.material_override = _make_material(Color(1.0, 0.62, 0.24), 0.35)
+    projectile.position = origin
+    add_child(projectile)
+    projectiles.append({"node": projectile, "direction": direction, "speed": 95.0 if source.kind == "TANK" else 58.0, "damage": 42.0 if source.kind == "TANK" else 16.0 if source.kind == "INFANTRY" else 25.0, "team": source.team, "ttl": 2.0, "radius": 2.5 if source.kind == "TANK" else 0.9})
+
+func _fire_selected() -> void:
+    if paused or fire_cooldown > 0.0 or not is_instance_valid(selected_unit):
+        return
+    for unit in units:
+        if unit.actor == selected_unit and unit.alive:
+            var target := _find_enemy_target(selected_unit, int(unit.team), 90.0)
+            if target:
+                _launch_projectile(unit, target)
+                fire_cooldown = 0.5 if unit.kind == "INFANTRY" else 1.0
+            else:
+                ui_label.text = "附近没有可攻击的敌方单位"
+            return
+
+func _update_projectiles(delta: float) -> void:
+    for i in range(projectiles.size() - 1, -1, -1):
+        var shot: Dictionary = projectiles[i]
+        var node: MeshInstance3D = shot.node
+        node.position += shot.direction * float(shot.speed) * delta
+        shot.ttl = float(shot.ttl) - delta
+        var impact := false
+        for unit in units:
+            if not unit.alive or int(unit.team) == int(shot.team):
+                continue
+            var actor: CharacterBody3D = unit.actor
+            if node.global_position.distance_to(actor.global_position + Vector3(0, 1.0, 0)) < float(shot.radius):
+                unit.hp = maxf(0.0, float(unit.hp) - float(shot.damage))
+                impact = true
+                if float(unit.hp) <= 0.0:
+                    unit.alive = false
+                    actor.queue_free()
+                break
+        if impact or float(shot.ttl) <= 0.0:
+            node.queue_free()
+            projectiles.remove_at(i)
+        else:
+            projectiles[i] = shot
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
@@ -323,8 +639,28 @@ func _unhandled_input(event: InputEvent) -> void:
             camera_distance = maxf(35.0, camera_distance - 18.0)
         elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             camera_distance = minf(420.0, camera_distance + 18.0)
+        elif event.button_index == MOUSE_BUTTON_LEFT:
+            _issue_move_order(event.position)
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         camera_yaw -= event.relative.x * 0.004
         camera_pitch = clampf(camera_pitch + event.relative.y * 0.003, 0.22, 1.25)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         _toggle_pause()
+
+func _issue_move_order(screen_position: Vector2) -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    var origin := camera.project_ray_origin(screen_position)
+    var direction := camera.project_ray_normal(screen_position)
+    var plane := Plane(Vector3.UP, 0.0)
+    var hit = plane.intersects_ray(origin, direction)
+    if hit == null:
+        return
+    var point: Vector3 = hit
+    point.x = clampf(point.x, -350, 350)
+    point.z = clampf(point.z, -350, 350)
+    for unit in units:
+        if unit.actor == selected_unit:
+            unit.target = point
+            unit.has_target = true
+            break
