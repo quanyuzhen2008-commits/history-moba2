@@ -522,6 +522,8 @@ func _set_weapon_profile(profile: String) -> void:
         unit.ammo_in_mag = magazine
         unit.reserve_ammo = magazine * 4
         unit.base_reload_duration = reload_time
+        unit.base_weapon_spread = 0.035 if profile in ["AK-12", "AK-74M", "M4A1", "HK416", "G36", "AUG"] else 0.042 if profile in ["SCAR-L", "RPK-16"] else 0.052 if profile in ["PKM", "M249", "MG3"] else 0.018
+        unit.weapon_spread = float(unit.base_weapon_spread)
         unit.attachments = []
         units[i] = unit
         _refresh_loadout_status()
@@ -549,6 +551,7 @@ func _toggle_attachment(attachment: String) -> void:
         var base_damage := float(unit.get("base_weapon_damage", 16.0))
         unit.weapon_damage = base_damage
         unit.weapon_range = 90.0
+        unit.weapon_spread = float(unit.get("base_weapon_spread", 0.035))
         unit.magazine_size = int(unit.get("base_magazine_size", 30))
         if attachments.has("optic_1x"):
             unit.weapon_range = 102.0
@@ -557,12 +560,19 @@ func _toggle_attachment(attachment: String) -> void:
         if attachments.has("suppressor"):
             unit.weapon_damage *= 0.94
             unit.weapon_range *= 0.92
+            unit.weapon_spread *= 1.06
+        if attachments.has("vertical_grip"):
+            unit.weapon_spread *= 0.72
         if attachments.has("compensator"):
             unit.weapon_damage *= 1.02
         if attachments.has("laser"):
             unit.weapon_range *= 1.08
+            unit.weapon_spread *= 0.82
         if attachments.has("bipod"):
             unit.weapon_range *= 1.12
+            unit.weapon_spread *= 0.48
+        if attachments.has("compensator"):
+            unit.weapon_spread *= 0.84
         if attachments.has("extended_mag"):
             unit.magazine_size = int(float(unit.magazine_size) * 1.5)
         unit.ammo_in_mag = mini(int(unit.ammo_in_mag), int(unit.magazine_size))
@@ -1550,7 +1560,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -1959,7 +1969,10 @@ func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     units[source_index] = source_record
     source = source_record
     var origin := actor.global_position + Vector3(0, 1.25 if source.kind == "INFANTRY" else 2.0, 0)
-    var direction := (target.global_position + Vector3(0, 1.0, 0) - origin).normalized()
+    var aim_point := target.global_position + Vector3(0, 1.0, 0)
+    var spread := maxf(0.001, float(source_record.get("weapon_spread", 0.035)))
+    aim_point += Vector3(rng.randf_range(-spread, spread), rng.randf_range(-spread * 0.55, spread * 0.55), rng.randf_range(-spread, spread)) * actor.global_position.distance_to(aim_point)
+    var direction := (aim_point - origin).normalized()
     var projectile := MeshInstance3D.new()
     var sphere := SphereMesh.new()
     sphere.radius = 0.10 if source.kind == "INFANTRY" else 0.25
