@@ -387,6 +387,10 @@ func _toggle_vehicle_crew(button: Button) -> void:
         return
     mounted_vehicle = nearest_vehicle
     mounted_soldier = selected_unit
+    mounted_soldier.reparent(mounted_vehicle)
+    mounted_soldier.position = Vector3(0.0, 0.15, -0.45)
+    mounted_soldier.collision_layer = 0
+    mounted_soldier.collision_mask = 0
     mounted_soldier.visible = false
     for i in range(units.size()):
         if units[i].actor == mounted_soldier:
@@ -410,8 +414,12 @@ func _dismount_vehicle() -> void:
         mounted_soldier = null
         crew_camera = false
         return
+    var exit_position := mounted_vehicle.global_position + mounted_vehicle.global_transform.basis * Vector3(3.2, 0.0, 1.5)
+    mounted_soldier.reparent(self)
+    mounted_soldier.global_position = exit_position
+    mounted_soldier.collision_layer = 2
+    mounted_soldier.collision_mask = 3
     mounted_soldier.visible = true
-    mounted_soldier.global_position = mounted_vehicle.global_position + Vector3(3.0, 0.0, 2.0)
     for i in range(units.size()):
         if units[i].actor == mounted_soldier:
             var record: Dictionary = units[i]
@@ -953,8 +961,8 @@ func _update_camera() -> void:
     var active_distance := camera_distance
     var active_pitch := camera_pitch
     if crew_camera:
-        active_distance = 18.0
-        active_pitch = 0.20
+        active_distance = 10.5
+        active_pitch = 0.16
     elif camera_mode == 1:
         active_distance = 72.0
         active_pitch = 0.38
