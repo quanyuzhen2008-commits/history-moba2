@@ -13,6 +13,7 @@ var camera: Camera3D
 var selected_unit: CharacterBody3D
 var units: Array[Dictionary] = []
 var projectiles: Array[Dictionary] = []
+var impact_effects: Array[Dictionary] = []
 var crater_data: Array[Dictionary] = []
 var trench_routes_cache: Array = []
 var terrain_material: StandardMaterial3D
@@ -29,6 +30,9 @@ var camera_pitch := 0.78
 var camera_distance := 250.0
 var paused := false
 var direct_control := false
+var camera_mode := 0
+var loadout_panel: PanelContainer
+var loadout_status: Label
 var fire_cooldown := 0.0
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
@@ -134,6 +138,51 @@ func _setup_ui() -> void:
     unit_label = Label.new()
     unit_label.text = "单位：0"
     column.add_child(unit_label)
+    var utility_row := HBoxContainer.new()
+    utility_row.add_theme_constant_override("separation", 7)
+    column.add_child(utility_row)
+    var loadout_button := Button.new()
+    loadout_button.text = "装备配置"
+    loadout_button.pressed.connect(_toggle_loadout_panel)
+    utility_row.add_child(loadout_button)
+    var garage_button := Button.new()
+    garage_button.text = "载具车库"
+    garage_button.pressed.connect(_toggle_loadout_panel)
+    utility_row.add_child(garage_button)
+    var camera_button := Button.new()
+    camera_button.text = "镜头：战术"
+    camera_button.pressed.connect(_cycle_camera_mode.bind(camera_button))
+    utility_row.add_child(camera_button)
+    loadout_panel = PanelContainer.new()
+    loadout_panel.position = Vector2(14, 112)
+    loadout_panel.custom_minimum_size = Vector2(330, 250)
+    loadout_panel.visible = false
+    layer.add_child(loadout_panel)
+    var loadout_column := VBoxContainer.new()
+    loadout_panel.add_child(loadout_column)
+    loadout_status = Label.new()
+    loadout_status.text = "选择单位后配置装备或调用车库"
+    loadout_column.add_child(loadout_status)
+    var ammo_row := HBoxContainer.new()
+    loadout_column.add_child(ammo_row)
+    _add_panel_button(ammo_row, "标准弹", _set_loadout.bind("standard"))
+    _add_panel_button(ammo_row, "穿甲弹", _set_loadout.bind("ap"))
+    _add_panel_button(ammo_row, "高爆弹", _set_loadout.bind("he"))
+    var garage_title := Label.new()
+    garage_title.text = "载具车库 · 生成己方单位"
+    loadout_column.add_child(garage_title)
+    var garage_row_one := HBoxContainer.new()
+    loadout_column.add_child(garage_row_one)
+    _add_panel_button(garage_row_one, "步兵班", _spawn_garage_unit.bind("INFANTRY"))
+    _add_panel_button(garage_row_one, "主战坦克", _spawn_garage_unit.bind("TANK"))
+    var garage_row_two := HBoxContainer.new()
+    loadout_column.add_child(garage_row_two)
+    _add_panel_button(garage_row_two, "步战车", _spawn_garage_unit.bind("IFV"))
+    _add_panel_button(garage_row_two, "装甲运输车", _spawn_garage_unit.bind("APC"))
+    var close_button := Button.new()
+    close_button.text = "关闭"
+    close_button.pressed.connect(func(): loadout_panel.visible = false)
+    loadout_column.add_child(close_button)
 
     var controls := HBoxContainer.new()
     controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -167,6 +216,81 @@ func _setup_ui() -> void:
     pause_button.custom_minimum_size = Vector2(90, 60)
     pause_button.pressed.connect(_toggle_pause)
     controls.add_child(pause_button)
+
+func _add_panel_button(parent: HBoxContainer, caption: String, action: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.pressed.connect(action)
+    parent.add_child(button)
+
+func _toggle_loadout_panel() -> void:
+    if loadout_panel:
+        loadout_panel.visible = not loadout_panel.visible
+        _refresh_loadout_status()
+
+func _refresh_loadout_status() -> void:
+    if not loadout_status:
+        return
+    if not is_instance_valid(selected_unit):
+        loadout_status.text = "当前没有选中的单位"
+        return
+    for unit in units:
+        if unit.actor == selected_unit:
+            loadout_status.text = "%s | %s | 伤害 %.0f | 护甲 %.0f" % [selected_unit.name, String(unit.ammo), float(unit.weapon_damage), float(unit.armor)]
+            return
+
+func _set_loadout(ammo_type: String) -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    for i in range(units.size()):
+        var unit: Dictionary = units[i]
+        if unit.actor != selected_unit:
+            continue
+        var kind := String(unit.kind)
+        var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
+        match ammo_type:
+            "ap":
+                unit.weapon_damage = base_damage * (1.65 if kind != "INFANTRY" else 0.8)
+                unit.weapon_radius = 0.65 if kind == "TANK" else 0.9
+                unit.ammo = "穿甲弹"
+            "he":
+                unit.weapon_damage = base_damage * 0.82
+                unit.weapon_radius = 3.8 if kind == "TANK" else 2.2
+                unit.ammo = "高爆弹"
+            _:
+                unit.weapon_damage = base_damage
+                unit.weapon_radius = 1.2 if kind == "TANK" else 0.9
+                unit.ammo = "标准弹"
+        units[i] = unit
+        _refresh_loadout_status()
+        _refresh_hud()
+        return
+
+func _spawn_garage_unit(kind: String) -> void:
+    if units.size() >= 24:
+        if loadout_status:
+            loadout_status.text = "战场单位已达24个上限"
+        return
+    var team := TEAM_RU
+    if is_instance_valid(selected_unit):
+        for unit in units:
+            if unit.actor == selected_unit:
+                team = int(unit.team)
+                break
+    var origin := selected_unit.global_position if is_instance_valid(selected_unit) else Vector3(-12, 0, -12)
+    var offset := Vector3(8.0 + float(units.size() % 3) * 3.0, 0, 8.0 + float(units.size() % 4) * 2.0)
+    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "tracked-ifv.glb"
+    _spawn_unit(team, kind, origin + offset, model_file)
+    selected_unit = units[-1].actor
+    _refresh_hud()
+    _refresh_loadout_status()
+
+func _cycle_camera_mode(button: Button) -> void:
+    camera_mode = (camera_mode + 1) % 3
+    var names := ["镜头：战术", "镜头：近距", "镜头：俯瞰"]
+    button.text = names[camera_mode]
+    _update_camera()
 
 func _add_move_button(parent: HBoxContainer, caption: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -560,7 +684,9 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
                 animation_player.play(idle_animation)
     var max_hp := 100.0 if kind == "INFANTRY" else 520.0 if kind == "TANK" else 360.0 if kind == "IFV" else 300.0
     var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "alive": true})
+    var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
+    var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "ammo": "标准弹", "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -619,8 +745,16 @@ func _update_camera() -> void:
     var target := Vector3.ZERO
     if is_instance_valid(selected_unit):
         target = selected_unit.global_position
-    var horizontal := camera_distance * cos(camera_pitch)
-    camera.position = target + Vector3(sin(camera_yaw) * horizontal, camera_distance * sin(camera_pitch), cos(camera_yaw) * horizontal)
+    var active_distance := camera_distance
+    var active_pitch := camera_pitch
+    if camera_mode == 1:
+        active_distance = 72.0
+        active_pitch = 0.38
+    elif camera_mode == 2:
+        active_distance = 350.0
+        active_pitch = 1.18
+    var horizontal := active_distance * cos(active_pitch)
+    camera.position = target + Vector3(sin(camera_yaw) * horizontal, active_distance * sin(active_pitch), cos(camera_yaw) * horizontal)
     camera.look_at(target + Vector3(0, 1.5, 0), Vector3.UP)
 
 func _physics_process(delta: float) -> void:
@@ -722,6 +856,8 @@ func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
             projectile_speed = 64.0
             projectile_damage = 18.0
             impact_radius = 1.2
+    projectile_damage = float(source.get("weapon_damage", projectile_damage))
+    impact_radius = float(source.get("weapon_radius", impact_radius))
     projectiles.append({"node": projectile, "direction": direction, "speed": projectile_speed, "damage": projectile_damage, "team": source.team, "ttl": 2.0, "radius": impact_radius})
 
 func _fire_selected() -> void:
@@ -737,7 +873,43 @@ func _fire_selected() -> void:
                 ui_label.text = "附近没有可攻击的敌方单位"
             return
 
+func _spawn_impact_effect(position_value: Vector3, radius: float) -> void:
+    var flash := MeshInstance3D.new()
+    var sphere := SphereMesh.new()
+    sphere.radius = 0.35
+    sphere.height = 0.7
+    flash.mesh = sphere
+    var material := StandardMaterial3D.new()
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.albedo_color = Color(1.0, 0.52, 0.18, 0.92)
+    material.emission_enabled = true
+    material.emission = Color(1.0, 0.22, 0.04)
+    material.emission_energy_multiplier = 2.8
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    flash.material_override = material
+    flash.global_position = position_value
+    add_child(flash)
+    impact_effects.append({"node": flash, "age": 0.0, "duration": 0.34, "radius": clampf(radius, 0.6, 4.0)})
+
+func _update_impact_effects(delta: float) -> void:
+    for i in range(impact_effects.size() - 1, -1, -1):
+        var effect: Dictionary = impact_effects[i]
+        var node: MeshInstance3D = effect.node
+        effect.age = float(effect.age) + delta
+        var progress := clampf(float(effect.age) / float(effect.duration), 0.0, 1.0)
+        var scale_value := lerpf(0.35, float(effect.radius), progress)
+        node.scale = Vector3.ONE * scale_value
+        var material := node.material_override as StandardMaterial3D
+        if material:
+            material.albedo_color.a = 1.0 - progress
+        if progress >= 1.0:
+            node.queue_free()
+            impact_effects.remove_at(i)
+        else:
+            impact_effects[i] = effect
+
 func _update_projectiles(delta: float) -> void:
+    _update_impact_effects(delta)
     for i in range(projectiles.size() - 1, -1, -1):
         var shot: Dictionary = projectiles[i]
         var node: MeshInstance3D = shot.node
@@ -750,6 +922,7 @@ func _update_projectiles(delta: float) -> void:
             var actor: CharacterBody3D = unit.actor
             if node.global_position.distance_to(actor.global_position + Vector3(0, 1.0, 0)) < float(shot.radius):
                 unit.hp = maxf(0.0, float(unit.hp) - float(shot.damage))
+                _spawn_impact_effect(node.global_position, float(shot.radius))
                 impact = true
                 if float(unit.hp) <= 0.0:
                     unit.alive = false
