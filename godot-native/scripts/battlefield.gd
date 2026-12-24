@@ -34,6 +34,7 @@ var camera_pitch := 0.78
 var camera_distance := 250.0
 var paused := false
 var direct_control := false
+var squad_command := false
 var camera_mode := 0
 var loadout_panel: PanelContainer
 var loadout_status: Label
@@ -224,6 +225,11 @@ func _setup_ui() -> void:
     next_button.custom_minimum_size = Vector2(110, 60)
     next_button.pressed.connect(_select_next_unit)
     controls.add_child(next_button)
+    var squad_button := Button.new()
+    squad_button.text = "小队命令：关"
+    squad_button.custom_minimum_size = Vector2(125, 60)
+    squad_button.pressed.connect(_toggle_squad_command.bind(squad_button))
+    controls.add_child(squad_button)
     var mode_button := Button.new()
     mode_button.text = "直接控制：关"
     mode_button.custom_minimum_size = Vector2(145, 60)
@@ -433,11 +439,13 @@ func _handle_move_button(direction: Vector2) -> void:
     var world_direction := (right * direction.x - forward * direction.y).normalized()
     var destination := selected_unit.global_position + world_direction * 28.0
     destination.y = _terrain_height(destination.x, destination.z)
-    for unit in units:
-        if unit.actor == selected_unit and unit.alive:
-            unit.target = destination
-            unit.has_target = true
-            break
+    _issue_move_target(destination)
+
+func _toggle_squad_command(button: Button) -> void:
+    squad_command = not squad_command
+    button.text = "小队命令：开" if squad_command else "小队命令：关"
+    if ui_label:
+        ui_label.text = "小队编队移动：已开启" if squad_command else "单兵移动命令"
 
 func _toggle_control_mode(button: Button) -> void:
     direct_control = not direct_control
@@ -1127,8 +1135,35 @@ func _issue_move_order(screen_position: Vector2) -> void:
     var point: Vector3 = hit
     point.x = clampf(point.x, -350, 350)
     point.z = clampf(point.z, -350, 350)
-    for unit in units:
-        if unit.actor == selected_unit:
-            unit.target = point
-            unit.has_target = true
-            break
+    _issue_move_target(point)
+
+func _issue_move_target(destination: Vector3) -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    var selected_record := _find_unit_record(selected_unit)
+    if selected_record.is_empty():
+        return
+    var selected_team := int(selected_record.team)
+    var selected_position := selected_unit.global_position
+    var formation_index := 0
+    for i in range(units.size()):
+        var unit: Dictionary = units[i]
+        if not unit.alive or int(unit.team) != selected_team or bool(unit.get("mounted", false)):
+            continue
+        var actor: CharacterBody3D = unit.actor
+        if not squad_command and actor != selected_unit:
+            continue
+        if squad_command and actor.global_position.distance_to(selected_position) > 42.0:
+            continue
+        var target_position := destination
+        if squad_command:
+            var column := float(formation_index % 3) - 1.0
+            var row := float(formation_index / 3)
+            target_position += Vector3(column * 4.0, 0.0, (row + 1.0) * 4.5)
+            formation_index += 1
+        target_position.x = clampf(target_position.x, -350.0, 350.0)
+        target_position.z = clampf(target_position.z, -350.0, 350.0)
+        target_position.y = _terrain_height(target_position.x, target_position.z)
+        unit.target = target_position
+        unit.has_target = true
+        units[i] = unit
