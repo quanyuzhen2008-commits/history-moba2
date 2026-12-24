@@ -210,10 +210,6 @@ func _setup_ui() -> void:
     stance_button.text = "战术：推进"
     stance_button.pressed.connect(_cycle_squad_stance.bind(stance_button))
     utility_row.add_child(stance_button)
-    var pause_button := Button.new()
-    pause_button.text = "暂停/继续"
-    pause_button.pressed.connect(_toggle_pause)
-    utility_row.add_child(pause_button)
     minimap_panel = PanelContainer.new()
     minimap_panel.anchor_left = 1.0
     minimap_panel.anchor_right = 1.0
