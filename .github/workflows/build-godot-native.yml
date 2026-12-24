@@ -129,6 +129,13 @@ jobs:
             echo 'Godot script validation failed.'
             exit 1
           fi
+          # Run the actual main scene headlessly for several seconds so _ready(),
+          # terrain generation, unit spawning, and the first physics frames are exercised.
+          godot --headless --path godot-native --quit-after 300 2>&1 | tee /tmp/godot-runtime.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:|Invalid call|Invalid get index' /tmp/godot-runtime.log; then
+            echo 'Godot runtime smoke test failed.'
+            exit 1
+          fi
 
       - name: Package complete native project ZIP
         shell: bash
