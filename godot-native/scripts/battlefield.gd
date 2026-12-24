@@ -15,6 +15,7 @@ var units: Array[Dictionary] = []
 var projectiles: Array[Dictionary] = []
 var impact_effects: Array[Dictionary] = []
 var crater_data: Array[Dictionary] = []
+var crater_spatial_index: Dictionary = {}
 var trench_routes_cache: Array = []
 var terrain_material: StandardMaterial3D
 var stone_material: StandardMaterial3D
@@ -61,7 +62,17 @@ func _seed_battlefield() -> void:
         var z := rng.randf_range(-330.0, 330.0)
         if absf(z) < 22.0 and absf(x) < 125.0:
             x += 150.0
-        crater_data.append({"x": x, "z": z, "r": rng.randf_range(5.2, 10.6), "depth": rng.randf_range(1.0, 2.0)})
+        var crater := {"x": x, "z": z, "r": rng.randf_range(5.2, 10.6), "depth": rng.randf_range(1.0, 2.0)}
+        crater_data.append(crater)
+        var reach := float(crater.r) * 1.28
+        var min_cell := Vector2i(floori((x - reach) / 32.0), floori((z - reach) / 32.0))
+        var max_cell := Vector2i(floori((x + reach) / 32.0), floori((z + reach) / 32.0))
+        for cell_z in range(min_cell.y, max_cell.y + 1):
+            for cell_x in range(min_cell.x, max_cell.x + 1):
+                var cell := Vector2i(cell_x, cell_z)
+                if not crater_spatial_index.has(cell):
+                    crater_spatial_index[cell] = []
+                crater_spatial_index[cell].append(crater)
 
 func _setup_materials() -> void:
     terrain_material = StandardMaterial3D.new()
@@ -332,7 +343,9 @@ func _toggle_pause() -> void:
 
 func _terrain_height(x: float, z: float) -> float:
     var height := 0.22 * sin(x * 0.018) * cos(z * 0.021)
-    for crater in crater_data:
+    var crater_cell := Vector2i(floori(x / 32.0), floori(z / 32.0))
+    var nearby_craters: Array = crater_spatial_index.get(crater_cell, [])
+    for crater in nearby_craters:
         var distance := Vector2(x - float(crater.x), z - float(crater.z)).length()
         if distance < float(crater.r):
             var t := distance / float(crater.r)
@@ -453,7 +466,6 @@ func _build_town() -> void:
         var pos: Vector3 = item[0]
         pos.y = _terrain_height(pos.x, pos.z)
         _create_building(pos, item[1], item[2], item[3])
-    _spawn_landmark_models()
 
 func _create_building(position_value: Vector3, dimensions: Vector3, damage: float, rotation_y: float) -> void:
     var root := StaticBody3D.new()
@@ -921,7 +933,9 @@ func _update_projectiles(delta: float) -> void:
                 continue
             var actor: CharacterBody3D = unit.actor
             if node.global_position.distance_to(actor.global_position + Vector3(0, 1.0, 0)) < float(shot.radius):
-                unit.hp = maxf(0.0, float(unit.hp) - float(shot.damage))
+                var armor_reduction := clampf(float(unit.get("armor", 0.0)) * 0.08, 0.0, 8.0)
+                var final_damage := maxf(1.0, float(shot.damage) - armor_reduction)
+                unit.hp = maxf(0.0, float(unit.hp) - final_damage)
                 _spawn_impact_effect(node.global_position, float(shot.radius))
                 impact = true
                 if float(unit.hp) <= 0.0:
