@@ -460,6 +460,7 @@ func _set_weapon_profile(profile: String) -> void:
         unit.weapon_name = profile
         unit.base_weapon_damage = damage
         unit.weapon_damage = damage
+        unit.base_magazine_size = magazine
         unit.magazine_size = magazine
         unit.ammo_in_mag = magazine
         unit.reserve_ammo = magazine * 4
@@ -491,7 +492,7 @@ func _toggle_attachment(attachment: String) -> void:
         var base_damage := float(unit.get("base_weapon_damage", 16.0))
         unit.weapon_damage = base_damage
         unit.weapon_range = 90.0
-        unit.magazine_size = 30 if String(unit.get("weapon_name", "AK-12")) != "PKM" else 100
+        unit.magazine_size = int(unit.get("base_magazine_size", 30))
         if attachments.has("optic_4x"):
             unit.weapon_range = 125.0
         if attachments.has("suppressor"):
@@ -514,7 +515,7 @@ func _set_loadout(ammo_type: String) -> void:
         if unit.actor != selected_unit:
             continue
         var kind := String(unit.kind)
-        var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
+        var base_damage := float(unit.get("base_weapon_damage", 16.0)) if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
         match ammo_type:
             "ap":
                 unit.weapon_damage = 48.0 if kind == "INFANTRY" else base_damage * 1.65
@@ -1363,7 +1364,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -1466,7 +1467,7 @@ func _begin_reload(unit_index: int) -> void:
         return
     if float(record.get("reload_timer", 0.0)) > 0.0:
         return
-    record.reload_timer = 3.2 if String(record.kind) == "TANK" else 2.4
+    record.reload_timer = 3.2 if String(record.kind) == "TANK" else float(record.get("base_reload_duration", 2.4))
     units[unit_index] = record
 
 
@@ -1822,7 +1823,7 @@ func _fire_selected() -> void:
         return
     for unit in units:
         if unit.actor == selected_unit and unit.alive:
-            var target := _find_enemy_target(selected_unit, int(unit.team), 90.0, String(unit.kind))
+            var target := _find_enemy_target(selected_unit, int(unit.team), float(unit.get("weapon_range", 90.0)), String(unit.kind))
             if target:
                 _launch_projectile(unit, target)
                 fire_cooldown = 0.5 if unit.kind == "INFANTRY" else 1.0
