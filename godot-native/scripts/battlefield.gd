@@ -234,6 +234,12 @@ func _setup_ui() -> void:
     _add_panel_button(rifle_row_two, "SCAR-L", _set_weapon_profile.bind("SCAR-L"))
     _add_panel_button(rifle_row_two, "PKM", _set_weapon_profile.bind("PKM"))
     _add_panel_button(rifle_row_two, "SVD", _set_weapon_profile.bind("SVD"))
+    var rifle_row_three := HBoxContainer.new()
+    weapon_row_ui.add_child(rifle_row_three)
+    _add_panel_button(rifle_row_three, "M249", _set_weapon_profile.bind("M249"))
+    _add_panel_button(rifle_row_three, "RPK-16", _set_weapon_profile.bind("RPK-16"))
+    _add_panel_button(rifle_row_three, "M110", _set_weapon_profile.bind("M110"))
+    _add_panel_button(rifle_row_three, "VSS", _set_weapon_profile.bind("VSS"))
     var attachment_row_one := HBoxContainer.new()
     weapon_row_ui.add_child(attachment_row_one)
     _add_panel_button(attachment_row_one, "红点/全息", _toggle_attachment.bind("optic_1x"))
@@ -243,6 +249,11 @@ func _setup_ui() -> void:
     weapon_row_ui.add_child(attachment_row_two)
     _add_panel_button(attachment_row_two, "垂直握把", _toggle_attachment.bind("vertical_grip"))
     _add_panel_button(attachment_row_two, "扩容弹匣", _toggle_attachment.bind("extended_mag"))
+    var attachment_row_three := HBoxContainer.new()
+    weapon_row_ui.add_child(attachment_row_three)
+    _add_panel_button(attachment_row_three, "激光指示器", _toggle_attachment.bind("laser"))
+    _add_panel_button(attachment_row_three, "两脚架", _toggle_attachment.bind("bipod"))
+    _add_panel_button(attachment_row_three, "枪口制退器", _toggle_attachment.bind("compensator"))
     garage_controls_ui = VBoxContainer.new()
     loadout_column.add_child(garage_controls_ui)
     var garage_title := Label.new()
@@ -465,6 +476,22 @@ func _set_weapon_profile(profile: String) -> void:
                 damage = 27.0
                 magazine = 10
                 reload_time = 2.8
+            "M249":
+                damage = 18.0
+                magazine = 100
+                reload_time = 4.0
+            "RPK-16":
+                damage = 19.0
+                magazine = 45
+                reload_time = 3.0
+            "M110":
+                damage = 29.0
+                magazine = 20
+                reload_time = 2.6
+            "VSS":
+                damage = 24.0
+                magazine = 20
+                reload_time = 2.5
         unit.weapon_name = profile
         unit.base_weapon_damage = damage
         unit.weapon_damage = damage
@@ -505,9 +532,17 @@ func _toggle_attachment(attachment: String) -> void:
             unit.weapon_range = 125.0
         if attachments.has("suppressor"):
             unit.weapon_damage *= 0.94
+            unit.weapon_range *= 0.92
+        if attachments.has("compensator"):
+            unit.weapon_damage *= 1.02
+        if attachments.has("laser"):
+            unit.weapon_range *= 1.08
+        if attachments.has("bipod"):
+            unit.weapon_range *= 1.12
         if attachments.has("extended_mag"):
             unit.magazine_size = int(float(unit.magazine_size) * 1.5)
         unit.ammo_in_mag = mini(int(unit.ammo_in_mag), int(unit.magazine_size))
+        unit.attachments = attachments
         units[i] = unit
         _refresh_loadout_status()
         _refresh_hud()
