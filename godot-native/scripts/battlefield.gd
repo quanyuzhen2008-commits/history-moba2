@@ -203,6 +203,7 @@ func _setup_ui() -> void:
     var garage_row_three := HBoxContainer.new()
     garage_controls_ui.add_child(garage_row_three)
     _add_panel_button(garage_row_three, "维修/补给所选单位", _repair_selected_unit)
+    _add_panel_button(garage_row_three, "回收所选单位", _recall_selected_unit)
     var close_button := Button.new()
     close_button.text = "关闭"
     close_button.pressed.connect(func(): loadout_panel.visible = false)
@@ -1037,6 +1038,33 @@ func _apply_unit_avoidance(actor: CharacterBody3D, desired_direction: Vector3, k
     if separation.length() < 0.01:
         return desired_direction.normalized()
     return (desired_direction.normalized() + separation.normalized() * 0.85).normalized()
+
+
+func _recall_selected_unit() -> void:
+    if not is_instance_valid(selected_unit):
+        if loadout_status:
+            loadout_status.text = "先选择要回收的单位"
+        return
+    if selected_unit == mounted_vehicle or selected_unit == mounted_soldier:
+        if loadout_status:
+            loadout_status.text = "请先退出载具乘员状态，再回收单位"
+        return
+    for i in range(units.size()):
+        var record: Dictionary = units[i]
+        if record.actor != selected_unit:
+            continue
+        var removed_actor: CharacterBody3D = record.actor
+        units.remove_at(i)
+        removed_actor.queue_free()
+        selected_unit = null
+        for remaining in units:
+            if remaining.alive and not bool(remaining.get("mounted", false)):
+                selected_unit = remaining.actor
+                break
+        if loadout_status:
+            loadout_status.text = "单位已从战场回收"
+        _refresh_hud()
+        return
 
 
 func _repair_selected_unit() -> void:
