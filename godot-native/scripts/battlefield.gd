@@ -844,6 +844,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var animation_player: AnimationPlayer
     var idle_animation := ""
     var walk_animation := ""
+    var crouch_animation := ""
     if model:
         var animation_nodes := model.find_children("*", "AnimationPlayer", true, false)
         if not animation_nodes.is_empty():
@@ -854,6 +855,8 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
                     walk_animation = animation_name
                 if idle_animation.is_empty() and (lower_name.contains("idle") or lower_name.contains("stand")):
                     idle_animation = animation_name
+                if crouch_animation.is_empty() and (lower_name.contains("crouch") or lower_name.contains("prone") or lower_name.contains("kneel")):
+                    crouch_animation = animation_name
             if not idle_animation.is_empty():
                 animation_player.play(idle_animation)
             elif not animation_player.get_animation_list().is_empty():
@@ -881,7 +884,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "mounted": false, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -1084,8 +1087,10 @@ func _physics_process(delta: float) -> void:
         var animation_player: AnimationPlayer = unit.animation_player
         if animation_player:
             var next_animation := "walk" if moving and not String(unit.walk_animation).is_empty() else "idle"
+            if not moving and kind == "INFANTRY" and squad_stance == 1 and not String(unit.get("crouch_animation", "")).is_empty():
+                next_animation = "crouch"
             if next_animation != String(unit.animation_state):
-                var animation_name := String(unit.walk_animation) if next_animation == "walk" else String(unit.idle_animation)
+                var animation_name := String(unit.walk_animation) if next_animation == "walk" else String(unit.get("crouch_animation", "")) if next_animation == "crouch" else String(unit.idle_animation)
                 if not animation_name.is_empty():
                     animation_player.play(animation_name, 0.2)
                 unit.animation_state = next_animation
