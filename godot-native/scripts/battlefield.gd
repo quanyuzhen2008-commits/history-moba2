@@ -2750,3 +2750,11 @@ func _issue_move_target(destination: Vector3) -> void:
         unit.target = target_position
         unit.has_target = true
         units[i] = unit
+
+
+func _make_material(color: Color, roughness_value: float = 0.9) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = clampf(roughness_value, 0.0, 1.0)
+    material.metallic = 0.0
+    return material
