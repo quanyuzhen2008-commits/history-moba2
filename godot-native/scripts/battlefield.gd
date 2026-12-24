@@ -354,10 +354,10 @@ func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3,
 func _build_trench_details() -> void:
     var sandbag_material := _make_material(Color(0.42, 0.39, 0.29), 1.0)
     var timber_material := _make_material(Color(0.25, 0.20, 0.14), 1.0)
-    for route in _trench_routes():
+    for route in trench_routes_cache:
         for point in route:
-            var x := point.x
-            var z := point.y
+            var x: float = point.x
+            var z: float = point.y
             var y := _terrain_height(x, z) + 0.55
             for side in [-1.0, 1.0]:
                 _add_box_mesh(self, Vector3(2.1, 0.75, 1.0), Vector3(x, y, z + side * 4.8), sandbag_material)
