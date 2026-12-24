@@ -142,10 +142,10 @@ func _terrain_height(x: float, z: float) -> float:
     for crater in crater_data:
         var distance := Vector2(x - crater.x, z - crater.z).length()
         if distance < crater.r:
-            var t := distance / crater.r
+            var t: float = distance / float(crater.r)
             height = minf(height, -crater.depth * pow(1.0 - t * t, 1.35))
         elif distance < crater.r * 1.28:
-            var rim_t := (distance - crater.r) / (crater.r * 0.28)
+            var rim_t: float = (distance - float(crater.r)) / (float(crater.r) * 0.28)
             height = maxf(height, 0.16 * sin(PI * rim_t))
     var trench_distance := _distance_to_trench(x, z)
     if trench_distance < 4.2:
@@ -218,6 +218,10 @@ func _create_terrain_chunk(cx: int, cz: int) -> void:
     mesh_instance.mesh = surface.commit()
     mesh_instance.material_override = terrain_material
     add_child(mesh_instance)
+
+func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> void:
+    surface.set_uv(uv)
+    surface.add_vertex(point)
 
 func _load_model(file_name: String, position: Vector3, scale_value: Vector3) -> Node3D:
     var path := "res://assets/models/" + file_name
@@ -310,7 +314,7 @@ func _unhandled_input(event: InputEvent) -> void:
         camera_dragging = event.pressed
         last_pointer = event.position
     elif event is InputEventScreenDrag and camera_dragging:
-        var drag_delta := event.position - last_pointer
+        var drag_delta: Vector2 = event.position - last_pointer
         last_pointer = event.position
         camera_yaw -= drag_delta.x * 0.004
         camera_pitch = clampf(camera_pitch + drag_delta.y * 0.003, 0.22, 1.25)
