@@ -108,9 +108,9 @@ func _seed_battlefield() -> void:
 func _setup_materials() -> void:
     terrain_material = StandardMaterial3D.new()
     terrain_material.albedo_color = Color(0.43, 0.45, 0.36)
-    var dirt := load("res://assets/textures/dirt_diff_2k.jpg") as Texture2D
-    var normal := load("res://assets/textures/dirt_nor_dx_2k.jpg") as Texture2D
-    var rough := load("res://assets/textures/dirt_rough_2k.jpg") as Texture2D
+    var dirt := load("res://assets/textures/dirt_diff_4k.jpg") as Texture2D
+    var normal := load("res://assets/textures/dirt_nor_dx_4k.jpg") as Texture2D
+    var rough := load("res://assets/textures/dirt_rough_4k.jpg") as Texture2D
     if dirt:
         terrain_material.albedo_texture = dirt
         terrain_material.uv1_scale = Vector3(22, 22, 1)
@@ -124,9 +124,9 @@ func _setup_materials() -> void:
     terrain_material.vertex_color_use_as_albedo = true
     stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
     road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
-    var asphalt := load("res://assets/textures/asphalt_01_diff_2k.jpg") as Texture2D
-    var asphalt_normal := load("res://assets/textures/asphalt_01_nor_dx_2k.jpg") as Texture2D
-    var asphalt_rough := load("res://assets/textures/asphalt_01_rough_2k.jpg") as Texture2D
+    var asphalt := load("res://assets/textures/asphalt_01_diff_4k.jpg") as Texture2D
+    var asphalt_normal := load("res://assets/textures/asphalt_01_nor_dx_4k.jpg") as Texture2D
+    var asphalt_rough := load("res://assets/textures/asphalt_01_rough_4k.jpg") as Texture2D
     if asphalt:
         road_material.albedo_texture = asphalt
         road_material.uv1_scale = Vector3(30, 30, 1)
@@ -136,9 +136,9 @@ func _setup_materials() -> void:
         road_material.normal_scale = 1.15
     if asphalt_rough:
         road_material.roughness_texture = asphalt_rough
-    var concrete_diff := load("res://assets/textures/concrete_diff_2k.jpg") as Texture2D
-    var concrete_normal := load("res://assets/textures/concrete_nor_dx_2k.jpg") as Texture2D
-    var concrete_rough := load("res://assets/textures/concrete_rough_2k.jpg") as Texture2D
+    var concrete_diff := load("res://assets/textures/concrete_diff_4k.jpg") as Texture2D
+    var concrete_normal := load("res://assets/textures/concrete_nor_dx_4k.jpg") as Texture2D
+    var concrete_rough := load("res://assets/textures/concrete_rough_4k.jpg") as Texture2D
     for color in [Color(0.39, 0.34, 0.28), Color(0.43, 0.39, 0.32), Color(0.34, 0.32, 0.29), Color(0.48, 0.43, 0.35)]:
         var facade := _make_material(color, 0.96)
         if concrete_diff:
