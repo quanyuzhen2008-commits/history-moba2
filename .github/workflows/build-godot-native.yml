@@ -52,6 +52,16 @@ jobs:
           fi
           godot --version
 
+      - name: Build gltfpack converter for native-compatible GLB files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/zeux/meshoptimizer.git /tmp/meshoptimizer
+          cmake -S /tmp/meshoptimizer -B /tmp/meshoptimizer-build -DMESHOPT_BUILD_GLTFPACK=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/meshoptimizer-build --target gltfpack -j2
+          sudo install -m 0755 /tmp/meshoptimizer-build/gltfpack /usr/local/bin/gltfpack
+          gltfpack -h >/dev/null
+
       - name: Download the same battlefield models and PBR textures
         shell: bash
         run: |
@@ -77,9 +87,19 @@ jobs:
           download_pbr gravel
           download_pbr grass_path_3
           download_pbr rough_wood
+          # Godot's built-in glTF importer does not accept Meshopt compression or KHR mesh quantization.
+          # Decode those source models to ordinary GLB while retaining mesh names/materials.
           for f in godot-native/assets/models/*.glb; do
+            if strings "$f" | grep -Eq 'EXT_meshopt_compression|KHR_mesh_quantization'; then
+              gltfpack -i "$f" -o "$f.native.glb" -noq -kn -km -ke
+              mv "$f.native.glb" "$f"
+            fi
             test "$(head -c 4 "$f")" = glTF
             test "$(stat -c%s "$f")" -gt 50000
+            if strings "$f" | grep -Eq 'EXT_meshopt_compression|KHR_mesh_quantization'; then
+              echo "Unsupported compressed glTF extension remains in $f"
+              exit 1
+            fi
           done
           test "$(find godot-native/assets/textures -type f -name '*.jpg' | wc -l)" -eq 21
           test "$(du -sb godot-native/assets/textures | cut -f1)" -gt 10000000
