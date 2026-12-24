@@ -1334,6 +1334,30 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
                 for frame_side in [-1.0, 1.0]:
                     _add_box_mesh(root, Vector3(0.15, floor_height * 0.43, 0.12), Vector3(x + face * 0.18, opening_y, window_z + frame_side * 0.76), interior_trim)
                 _add_box_mesh(root, Vector3(0.12, 0.12, 1.5), Vector3(x + face * 0.18, opening_y + floor_height * 0.20, window_z), interior_trim)
+    # Entrance door, lintel, handle and exterior utility details make the facades read as lived-in buildings.
+    var door_material := _make_material(Color(0.19, 0.15, 0.11), 0.94)
+    var door_metal := _make_material(Color(0.09, 0.10, 0.095), 0.62)
+    _add_box_mesh(root, Vector3(1.42, 2.12, 0.10), Vector3(door_center_x, 1.06, depth * 0.5 + 0.20), door_material)
+    _add_box_mesh(root, Vector3(1.58, 0.16, 0.22), Vector3(door_center_x, 2.18, depth * 0.5 + 0.20), interior_trim)
+    _add_box_mesh(root, Vector3(0.045, 0.12, 0.035), Vector3(door_center_x + 0.48, 1.08, depth * 0.5 + 0.27), door_metal)
+    for balcony_floor in range(1, floors):
+        var balcony_y := float(balcony_floor) * floor_height + 0.62
+        for balcony_x in [-width * 0.27, width * 0.27]:
+            _add_box_mesh(root, Vector3(minf(3.2, width * 0.30), 0.12, 0.92), Vector3(balcony_x, balcony_y - 0.52, depth * 0.5 + 0.48), stone_material)
+            _add_box_mesh(root, Vector3(minf(3.0, width * 0.28), 0.62, 0.07), Vector3(balcony_x, balcony_y - 0.18, depth * 0.5 + 0.88), interior_trim)
+            for rail_post in range(4):
+                _add_box_mesh(root, Vector3(0.055, 0.58, 0.055), Vector3(balcony_x - 1.15 + float(rail_post) * 0.76, balcony_y - 0.18, depth * 0.5 + 0.88), door_metal)
+    for ac_side in [-1.0, 1.0]:
+        for ac_floor in range(floors):
+            var ac := _add_box_mesh(root, Vector3(0.78, 0.46, 0.42), Vector3(ac_side * (width * 0.5 + 0.30), float(ac_floor) * floor_height + 1.72, depth * 0.18), door_metal)
+            ac.rotation.z = ac_side * 0.04
+            for vent in range(3):
+                _add_box_mesh(root, Vector3(0.035, 0.28, 0.32), Vector3(ac_side * (width * 0.5 + 0.53), float(ac_floor) * floor_height + 1.72, depth * 0.18 - 0.12 + float(vent) * 0.12), interior_trim)
+    # Rooftop parapet and small service housings.
+    for roof_side in [-1.0, 1.0]:
+        _add_box_mesh(root, Vector3(width, 0.42, 0.20), Vector3(0, height + 0.34, roof_side * depth * 0.5), interior_trim)
+        _add_box_mesh(root, Vector3(0.20, 0.42, depth), Vector3(roof_side * width * 0.5, height + 0.34, 0), interior_trim)
+    _add_box_mesh(root, Vector3(1.4, 0.82, 1.1), Vector3(width * 0.22, height + 0.72, -depth * 0.18), stone_material)
     # Interior collision is split into walls and floors rather than one solid block.
     _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, -depth * 0.5))
     var door_center_x := -width * 0.24
