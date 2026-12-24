@@ -108,12 +108,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.config/godot"
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -validity 10000 -keyalg RSA -keysize 2048
+          fi
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           EOF
           set -o pipefail
           godot --headless --editor --path godot-native --import --quit 2>&1 | tee /tmp/godot-import.log
@@ -128,7 +134,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p godot-native/build
-          godot --headless --path godot-native --export-debug Android godot-native/build/ordinary-battle-native.apk
+          godot --headless --verbose --path godot-native --export-debug Android godot-native/build/ordinary-battle-native.apk 2>&1 | tee /tmp/godot-export.log
+          if grep -E 'Cannot export project|Export:.*(ERROR|Error)|Android SDK|keystore|JDK' /tmp/godot-export.log; then
+            echo 'Android export reported configuration errors.'
+            exit 1
+          fi
           test -s godot-native/build/ordinary-battle-native.apk
           APK_BYTES=$(stat -c%s godot-native/build/ordinary-battle-native.apk)
           echo "Native APK bytes: $APK_BYTES"
