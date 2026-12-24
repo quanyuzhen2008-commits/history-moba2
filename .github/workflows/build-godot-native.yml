@@ -1,0 +1,113 @@
+name: Build 普通战场 Godot Native APK
+
+on:
+  push:
+    branches: [godot-native-prototype]
+    paths:
+      - 'godot-native/**'
+      - '.github/workflows/build-godot-native.yml'
+      - 'frontline3d/ASSET_CREDITS.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout native migration branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Download Godot 4.4.1 editor and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_VERSION=4.4.1
+          mkdir -p /tmp/godot /tmp/godot-templates
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o /tmp/godot/editor.zip
+          unzip -q /tmp/godot/editor.zip -d /tmp/godot
+          sudo install -m 0755 "/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/godot/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          unzip -q /tmp/godot/templates.tpz -d /tmp/godot-templates
+          if [ -d /tmp/godot-templates/templates ]; then
+            cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          else
+            cp -a /tmp/godot-templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          fi
+          godot --version
+
+      - name: Download the same battlefield models and PBR textures
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p godot-native/assets/models godot-native/assets/textures
+          curl --fail --location --retry 3 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o godot-native/assets/models/infantry-soldier.glb
+          curl --fail --location --retry 3 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o godot-native/assets/models/main-battle-tank.glb
+          curl --fail --location --retry 3 'https://tevy.dev/models/tracked-infantry-fighting-vehicle/v1/lod0.glb' -o godot-native/assets/models/tracked-ifv.glb
+          curl --fail --location --retry 3 'https://tevy.dev/models/ruined-apartment-shell/v2/lod0.glb' -o godot-native/assets/models/ruined-apartment-shell.glb
+          curl --fail --location --retry 3 'https://tevy.dev/models/military-guard-tower/v1/lod0.glb' -o godot-native/assets/models/military-guard-tower.glb
+          curl --fail --location --retry 3 'https://tevy.dev/models/timber-sandbag-bunker/v1/lod0.glb' -o godot-native/assets/models/timber-sandbag-bunker.glb
+          download_pbr() {
+            asset="$1"
+            for map in diff nor_dx rough; do
+              curl --fail --location --retry 3 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$asset/${asset}_${map}_2k.jpg" -o "godot-native/assets/textures/${asset}_${map}_2k.jpg"
+              test -s "godot-native/assets/textures/${asset}_${map}_2k.jpg"
+            done
+          }
+          download_pbr dirt
+          download_pbr asphalt_01
+          download_pbr concrete
+          download_pbr rocks_ground_08
+          download_pbr gravel
+          download_pbr grass_path_3
+          download_pbr rough_wood
+          for f in godot-native/assets/models/*.glb; do
+            test "$(head -c 4 "$f")" = glTF
+            test "$(stat -c%s "$f")" -gt 50000
+          done
+          test "$(find godot-native/assets/textures -type f -name '*.jpg' | wc -l)" -eq 21
+          test "$(du -sb godot-native/assets/textures | cut -f1)" -gt 10000000
+
+      - name: Import project and validate native scene
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+          godot --headless --editor --path godot-native --import --quit
+          godot --headless --path godot-native --editor --quit
+
+      - name: Export Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p godot-native/build
+          godot --headless --path godot-native --export-debug Android godot-native/build/ordinary-battle-native.apk
+          test -s godot-native/build/ordinary-battle-native.apk
+          APK_BYTES=$(stat -c%s godot-native/build/ordinary-battle-native.apk)
+          echo "Native APK bytes: $APK_BYTES"
+          test "$APK_BYTES" -gt 500000
+
+      - name: Upload native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ordinary-battle-godot-native-apk
+          path: godot-native/build/ordinary-battle-native.apk
+          if-no-files-found: error
+          retention-days: 14
