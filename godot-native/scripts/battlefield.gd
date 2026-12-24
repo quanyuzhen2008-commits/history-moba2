@@ -11,6 +11,9 @@ const TEAM_UA := 1
 
 var camera: Camera3D
 var selected_unit: CharacterBody3D
+var mounted_vehicle: CharacterBody3D
+var mounted_soldier: CharacterBody3D
+var crew_camera := false
 var units: Array[Dictionary] = []
 var projectiles: Array[Dictionary] = []
 var impact_effects: Array[Dictionary] = []
@@ -222,6 +225,11 @@ func _setup_ui() -> void:
     mode_button.custom_minimum_size = Vector2(145, 60)
     mode_button.pressed.connect(_toggle_control_mode.bind(mode_button))
     controls.add_child(mode_button)
+    var crew_button := Button.new()
+    crew_button.text = "进入载具"
+    crew_button.custom_minimum_size = Vector2(110, 60)
+    crew_button.pressed.connect(_toggle_vehicle_crew.bind(crew_button))
+    controls.add_child(crew_button)
     var pause_button := Button.new()
     pause_button.text = "暂停"
     pause_button.custom_minimum_size = Vector2(90, 60)
@@ -299,6 +307,96 @@ func _spawn_garage_unit(kind: String) -> void:
     selected_unit = units[-1].actor
     _refresh_hud()
     _refresh_loadout_status()
+
+func _toggle_vehicle_crew(button: Button) -> void:
+    if is_instance_valid(mounted_vehicle) and is_instance_valid(mounted_soldier):
+        if selected_unit == mounted_vehicle:
+            selected_unit = mounted_soldier
+            crew_camera = true
+            button.text = "驾驶载具"
+            camera_mode = 1
+        elif selected_unit == mounted_soldier:
+            selected_unit = mounted_vehicle
+            crew_camera = false
+            button.text = "乘员视角"
+            camera_mode = 0
+        else:
+            var soldier_unit := _find_unit_record(mounted_soldier)
+            if not soldier_unit.is_empty():
+                _dismount_vehicle()
+                button.text = "进入载具"
+        _update_camera()
+        _refresh_hud()
+        return
+    if not is_instance_valid(selected_unit):
+        if ui_label:
+            ui_label.text = "先选择一名步兵，再靠近己方载具"
+        return
+    var selected_record := _find_unit_record(selected_unit)
+    if selected_record.is_empty() or String(selected_record.kind) != "INFANTRY":
+        if ui_label:
+            ui_label.text = "只有步兵可以进入载具"
+        return
+    var nearest_vehicle: CharacterBody3D
+    var nearest_distance := 18.0
+    for unit in units:
+        if not unit.alive or int(unit.team) != int(selected_record.team):
+            continue
+        if String(unit.kind) == "INFANTRY":
+            continue
+        var candidate: CharacterBody3D = unit.actor
+        var distance := selected_unit.global_position.distance_to(candidate.global_position)
+        if distance < nearest_distance:
+            nearest_distance = distance
+            nearest_vehicle = candidate
+    if not is_instance_valid(nearest_vehicle):
+        if ui_label:
+            ui_label.text = "附近没有己方载具（18米内）"
+        return
+    mounted_vehicle = nearest_vehicle
+    mounted_soldier = selected_unit
+    mounted_soldier.visible = false
+    for i in range(units.size()):
+        if units[i].actor == mounted_soldier:
+            var record: Dictionary = units[i]
+            record.mounted = true
+            units[i] = record
+            break
+    selected_unit = mounted_vehicle
+    direct_control = true
+    crew_camera = false
+    button.text = "乘员视角"
+    if ui_label:
+        ui_label.text = "已进入载具：方向键驾驶，按钮切换乘员视角"
+    _update_camera()
+    _refresh_hud()
+
+func _dismount_vehicle() -> void:
+    if not is_instance_valid(mounted_vehicle) or not is_instance_valid(mounted_soldier):
+        mounted_vehicle = null
+        mounted_soldier = null
+        crew_camera = false
+        return
+    mounted_soldier.visible = true
+    mounted_soldier.global_position = mounted_vehicle.global_position + Vector3(3.0, 0.0, 2.0)
+    for i in range(units.size()):
+        if units[i].actor == mounted_soldier:
+            var record: Dictionary = units[i]
+            record.mounted = false
+            units[i] = record
+            break
+    selected_unit = mounted_soldier
+    mounted_vehicle = null
+    mounted_soldier = null
+    crew_camera = false
+    direct_control = false
+    move_vector = Vector2.ZERO
+
+func _find_unit_record(actor: CharacterBody3D) -> Dictionary:
+    for unit in units:
+        if unit.actor == actor:
+            return unit
+    return {}
 
 func _cycle_camera_mode(button: Button) -> void:
     camera_mode = (camera_mode + 1) % 3
@@ -701,7 +799,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -760,6 +858,8 @@ func _update_camera() -> void:
     var target := Vector3.ZERO
     if is_instance_valid(selected_unit):
         target = selected_unit.global_position
+    if is_instance_valid(mounted_vehicle):
+        target = mounted_vehicle.global_position
     var active_distance := camera_distance
     var active_pitch := camera_pitch
     if camera_mode == 1:
@@ -781,11 +881,13 @@ func _physics_process(delta: float) -> void:
         if not unit.alive:
             continue
         var actor: CharacterBody3D = unit.actor
+        if bool(unit.get("mounted", false)):
+            continue
         var team: int = unit.team
         var kind: String = unit.kind
         var target: CharacterBody3D = _find_enemy_target(actor, team, 42.0, kind)
         var input_direction := Vector3.ZERO
-        if direct_control and actor == selected_unit and move_vector.length() > 0.05:
+        if direct_control and (actor == selected_unit or (is_instance_valid(mounted_vehicle) and actor == mounted_vehicle)) and move_vector.length() > 0.05:
             var raw := Vector3(move_vector.x, 0, move_vector.y)
             input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
             unit.has_target = false
