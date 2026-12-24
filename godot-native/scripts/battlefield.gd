@@ -27,6 +27,7 @@ var mission_phase := "部署阶段"
 var terrain_chunk_queue: Array[Vector2i] = []
 var terrain_chunks_built: Dictionary = {}
 var terrain_worker_load: Array[int] = []
+var terrain_worker_cursor := 0
 var terrain_stream_timer := 0.0
 var terrain_chunks_total := CHUNKS_PER_AXIS * CHUNKS_PER_AXIS
 var terrain_chunks_completed := 0
@@ -674,14 +675,15 @@ func _dispatch_terrain_workers() -> void:
     # on the main thread (Godot scene-tree safety); idle lanes steal queued jobs.
     var jobs_this_frame := mini(2, terrain_chunk_queue.size())
     for job_index in range(jobs_this_frame):
-        var worker_index := job_index % 10
+        var worker_index := terrain_worker_cursor % 10
+        terrain_worker_cursor += 1
         var chunk: Vector2i = terrain_chunk_queue.pop_front()
         _create_terrain_chunk(chunk.x, chunk.y)
         terrain_chunks_built[chunk] = true
         terrain_chunks_completed += 1
         terrain_worker_load[worker_index] += 1
     if ui_label:
-        ui_label.text = "地图区块 %d/%d · 10路协作调度 · 视野附近优先" % [terrain_chunks_completed, terrain_chunks_total]
+        ui_label.text = "任务：%s · 地图区块 %d/%d · 10路协作调度" % [mission_phase, terrain_chunks_completed, terrain_chunks_total]
 
 func _create_terrain_chunk(cx: int, cz: int) -> void:
     var surface := SurfaceTool.new()
@@ -999,14 +1001,25 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     damage_visual.position = Vector3(0, 2.4, 0)
     damage_visual.visible = false
     actor.add_child(damage_visual)
-    var smoke_mesh := MeshInstance3D.new()
-    var smoke_sphere := SphereMesh.new()
-    smoke_sphere.radius = 0.42 if kind == "TANK" else 0.28
-    smoke_sphere.height = smoke_sphere.radius * 2.0
-    smoke_mesh.mesh = smoke_sphere
-    smoke_mesh.position = Vector3(0, 0.7, 0)
-    smoke_mesh.material_override = _make_material(Color(0.12, 0.12, 0.11, 0.78), 1.0)
-    damage_visual.add_child(smoke_mesh)
+    var smoke_particles := GPUParticles3D.new()
+    var smoke_process := ParticleProcessMaterial.new()
+    smoke_process.direction = Vector3(0.0, 1.0, 0.0)
+    smoke_process.initial_velocity_min = 0.8
+    smoke_process.initial_velocity_max = 2.2
+    smoke_process.gravity = Vector3(0.0, 1.1, 0.0)
+    smoke_process.scale_min = 0.22
+    smoke_process.scale_max = 0.62
+    smoke_process.color = Color(0.16, 0.16, 0.15, 0.72)
+    smoke_particles.process_material = smoke_process
+    var smoke_particle_mesh := SphereMesh.new()
+    smoke_particle_mesh.radius = 0.22
+    smoke_particle_mesh.height = 0.44
+    smoke_particles.draw_pass_1 = smoke_particle_mesh
+    smoke_particles.amount = 14
+    smoke_particles.lifetime = 2.4
+    smoke_particles.emitting = false
+    smoke_particles.position = Vector3(0.0, 0.65, 0.0)
+    damage_visual.add_child(smoke_particles)
     var fire_light := OmniLight3D.new()
     fire_light.position = Vector3(0.45, 0.0, -0.35)
     fire_light.light_color = Color(1.0, 0.28, 0.07)
@@ -1035,7 +1048,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "fire_light": fire_light, "mounted": false, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -1209,7 +1222,7 @@ func _physics_process(delta: float) -> void:
             if cover_target != Vector3.ZERO and actor.global_position.distance_to(cover_target) > 2.0:
                 input_direction = (cover_target - actor.global_position).normalized()
                 input_direction.y = 0
-            elif squad_stance == 2 and kind == "INFANTRY" and distance < 24.0:
+            elif squad_stance == 2 and distance < (24.0 if kind == "INFANTRY" else 42.0):
                 input_direction = (actor.global_position - target.global_position).normalized()
                 input_direction.y = 0
             elif distance > engage_distance:
@@ -1272,6 +1285,9 @@ func _physics_process(delta: float) -> void:
             var fire_light: OmniLight3D = unit.get("fire_light") as OmniLight3D
             if is_instance_valid(damage_visual):
                 damage_visual.visible = health_ratio < 0.62
+            var smoke_particles: GPUParticles3D = unit.get("smoke_particles") as GPUParticles3D
+            if is_instance_valid(smoke_particles):
+                smoke_particles.emitting = health_ratio < 0.62
             if is_instance_valid(fire_light):
                 fire_light.light_energy = 0.0 if health_ratio >= 0.38 else 0.7 + 0.35 * sin(elapsed * 13.0)
             if health_ratio < 0.15:
