@@ -113,32 +113,44 @@ func _setup_materials() -> void:
     var rough := load("res://assets/textures/dirt_rough_2k.jpg") as Texture2D
     if dirt:
         terrain_material.albedo_texture = dirt
-        terrain_material.uv1_scale = Vector3(14, 14, 1)
+        terrain_material.uv1_scale = Vector3(22, 22, 1)
     if normal:
         terrain_material.normal_enabled = true
         terrain_material.normal_texture = normal
+        terrain_material.normal_scale = 1.35
     if rough:
         terrain_material.roughness_texture = rough
-    terrain_material.roughness = 0.96
+    terrain_material.roughness = 0.98
     terrain_material.vertex_color_use_as_albedo = true
     stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
     road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
     var asphalt := load("res://assets/textures/asphalt_01_diff_2k.jpg") as Texture2D
     var asphalt_normal := load("res://assets/textures/asphalt_01_nor_dx_2k.jpg") as Texture2D
+    var asphalt_rough := load("res://assets/textures/asphalt_01_rough_2k.jpg") as Texture2D
     if asphalt:
         road_material.albedo_texture = asphalt
-        road_material.uv1_scale = Vector3(24, 24, 1)
+        road_material.uv1_scale = Vector3(30, 30, 1)
     if asphalt_normal:
         road_material.normal_enabled = true
         road_material.normal_texture = asphalt_normal
+        road_material.normal_scale = 1.15
+    if asphalt_rough:
+        road_material.roughness_texture = asphalt_rough
+    var concrete_diff := load("res://assets/textures/concrete_diff_2k.jpg") as Texture2D
+    var concrete_normal := load("res://assets/textures/concrete_nor_dx_2k.jpg") as Texture2D
+    var concrete_rough := load("res://assets/textures/concrete_rough_2k.jpg") as Texture2D
     for color in [Color(0.39, 0.34, 0.28), Color(0.43, 0.39, 0.32), Color(0.34, 0.32, 0.29), Color(0.48, 0.43, 0.35)]:
-        building_materials.append(_make_material(color, 0.94))
-
-func _make_material(color: Color, roughness_value: float) -> StandardMaterial3D:
-    var material := StandardMaterial3D.new()
-    material.albedo_color = color
-    material.roughness = roughness_value
-    return material
+        var facade := _make_material(color, 0.96)
+        if concrete_diff:
+            facade.albedo_texture = concrete_diff
+            facade.uv1_scale = Vector3(3.2, 3.2, 1)
+        if concrete_normal:
+            facade.normal_enabled = true
+            facade.normal_texture = concrete_normal
+            facade.normal_scale = 1.2
+        if concrete_rough:
+            facade.roughness_texture = concrete_rough
+        building_materials.append(facade)
 
 func _setup_environment() -> void:
     var world := WorldEnvironment.new()
