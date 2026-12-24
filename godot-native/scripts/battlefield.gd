@@ -75,6 +75,7 @@ func _ready() -> void:
     await _build_terrain()
     _build_roads()
     _build_town()
+    _build_vegetation()
     _build_trench_details()
     _spawn_landmark_models()
     _spawn_units()
@@ -1352,6 +1353,95 @@ func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3,
     mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
     parent.add_child(mesh_instance)
     return mesh_instance
+
+func _build_vegetation() -> void:
+    var pine_bark := _make_material(Color(0.22, 0.17, 0.12), 0.96)
+    var pine_needles := _make_material(Color(0.12, 0.20, 0.15), 0.94)
+    var pine_needles_light := _make_material(Color(0.19, 0.27, 0.18), 0.96)
+    var dead_bark := _make_material(Color(0.12, 0.115, 0.10), 1.0)
+    var dead_branch := _make_material(Color(0.19, 0.17, 0.14), 1.0)
+    # Tree belts are kept away from the central road, trench lanes and main deployment yard.
+    var placed := 0
+    var attempts := 0
+    while placed < 52 and attempts < 260:
+        attempts += 1
+        var x := rng.randf_range(-330.0, 330.0)
+        var z := rng.randf_range(-330.0, 330.0)
+        if absf(z) < 38.0 or (absf(x) < 62.0 and absf(z) < 92.0) or _distance_to_trench(x, z) < 9.0:
+            continue
+        var ground_y := _terrain_height(x, z)
+        var trunk := MeshInstance3D.new()
+        var trunk_mesh := CylinderMesh.new()
+        trunk_mesh.top_radius = 0.18
+        trunk_mesh.bottom_radius = 0.34
+        trunk_mesh.height = rng.randf_range(4.0, 5.8)
+        trunk.mesh = trunk_mesh
+        trunk.material_override = pine_bark
+        trunk.position = Vector3(x, ground_y + trunk_mesh.height * 0.5, z)
+        trunk.rotation.z = rng.randf_range(-0.06, 0.06)
+        add_child(trunk)
+        for crown_index in range(3):
+            var crown := MeshInstance3D.new()
+            var crown_mesh := CylinderMesh.new()
+            crown_mesh.top_radius = 0.0
+            crown_mesh.bottom_radius = 1.65 - float(crown_index) * 0.28
+            crown_mesh.height = 3.2
+            crown.mesh = crown_mesh
+            crown.material_override = pine_needles if crown_index % 2 == 0 else pine_needles_light
+            crown.position = Vector3(x, ground_y + 3.0 + float(crown_index) * 1.35, z)
+            crown.rotation.y = rng.randf_range(0.0, TAU)
+            add_child(crown)
+        placed += 1
+    # Scattered blasted trunks and snapped branches create a damaged tree line.
+    for dead_index in range(24):
+        var x := rng.randf_range(-320.0, 320.0)
+        var z := rng.randf_range(-320.0, 320.0)
+        if absf(z) < 32.0 or _distance_to_trench(x, z) < 7.0:
+            continue
+        var ground_y := _terrain_height(x, z)
+        var trunk_height := rng.randf_range(2.8, 5.2)
+        var trunk := MeshInstance3D.new()
+        var trunk_mesh := CylinderMesh.new()
+        trunk_mesh.top_radius = 0.08
+        trunk_mesh.bottom_radius = 0.28
+        trunk_mesh.height = trunk_height
+        trunk.mesh = trunk_mesh
+        trunk.material_override = dead_bark
+        trunk.position = Vector3(x, ground_y + trunk_height * 0.5, z)
+        trunk.rotation.z = rng.randf_range(-0.24, 0.24)
+        trunk.rotation.x = rng.randf_range(-0.18, 0.18)
+        add_child(trunk)
+        for branch_index in range(4):
+            var branch := MeshInstance3D.new()
+            var branch_mesh := CylinderMesh.new()
+            branch_mesh.top_radius = 0.025
+            branch_mesh.bottom_radius = 0.095
+            branch_mesh.height = rng.randf_range(1.0, 2.1)
+            branch.mesh = branch_mesh
+            branch.material_override = dead_branch
+            branch.position = Vector3(x + rng.randf_range(-0.45, 0.45), ground_y + trunk_height * rng.randf_range(0.48, 0.88), z + rng.randf_range(-0.45, 0.45))
+            branch.rotation.z = rng.randf_range(-1.1, 1.1)
+            branch.rotation.x = rng.randf_range(-0.9, 0.9)
+            add_child(branch)
+    # Low vegetation patches break up empty ground without carpeting roads and trenches.
+    var grass_material := _make_material(Color(0.28, 0.31, 0.19), 1.0)
+    for patch_index in range(95):
+        var x := rng.randf_range(-340.0, 340.0)
+        var z := rng.randf_range(-340.0, 340.0)
+        if absf(z) < 24.0 or _distance_to_trench(x, z) < 5.0:
+            continue
+        for blade_index in range(3):
+            var blade := MeshInstance3D.new()
+            var blade_mesh := CylinderMesh.new()
+            blade_mesh.top_radius = 0.015
+            blade_mesh.bottom_radius = 0.07
+            blade_mesh.height = rng.randf_range(0.35, 0.72)
+            blade.mesh = blade_mesh
+            blade.material_override = grass_material
+            blade.position = Vector3(x + rng.randf_range(-0.45, 0.45), _terrain_height(x, z) + blade_mesh.height * 0.5, z + rng.randf_range(-0.45, 0.45))
+            blade.rotation.z = rng.randf_range(-0.35, 0.35)
+            add_child(blade)
+
 
 func _build_trench_details() -> void:
     var sandbag_material := _make_material(Color(0.42, 0.39, 0.29), 1.0)
