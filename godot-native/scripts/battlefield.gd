@@ -1315,6 +1315,10 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     root.position = position_value
     root.rotation.y = rotation_y
     add_child(root)
+    var building_hp := 220.0 * (1.0 - damage * 0.55)
+    root.set_meta("building_hp", maxf(55.0, building_hp))
+    root.set_meta("building_max_hp", maxf(55.0, building_hp))
+    root.set_meta("building_dimensions", dimensions)
     var material: StandardMaterial3D = building_materials[rng.randi_range(0, building_materials.size() - 1)]
     var width := dimensions.x
     var height := dimensions.y
@@ -1414,6 +1418,44 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
         var cover_point := position_value + Vector3(cos(rotation_y) * cover_offset.x - sin(rotation_y) * cover_offset.z, 0, sin(rotation_y) * cover_offset.x + cos(rotation_y) * cover_offset.z)
         cover_point.y = _terrain_height(cover_point.x, cover_point.z)
         cover_positions.append(cover_point)
+
+
+func _damage_building(building: StaticBody3D, damage_value: float, blast_radius: float) -> void:
+    if not is_instance_valid(building) or not building.has_meta("building_hp"):
+        return
+    if bool(building.get_meta("destroyed", false)):
+        return
+    var hp := float(building.get_meta("building_hp")) - damage_value * (1.0 + maxf(0.0, blast_radius - 1.0) * 0.24)
+    building.set_meta("building_hp", hp)
+    if hp > 0.0:
+        # A visible impact mark gives feedback before the structure collapses.
+        var chip := MeshInstance3D.new()
+        var chip_mesh := BoxMesh.new()
+        chip_mesh.size = Vector3(0.28, 0.18, 0.12)
+        chip.mesh = chip_mesh
+        chip.material_override = _make_material(Color(0.19, 0.18, 0.16), 1.0)
+        chip.position = building.to_local(building.global_position + Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(0.8, 3.0), 0.0))
+        building.add_child(chip)
+        return
+    building.set_meta("destroyed", true)
+    var debris_origin := building.global_position
+    var rubble_material := _make_material(Color(0.30, 0.29, 0.26), 1.0)
+    var dark_rubble := _make_material(Color(0.15, 0.15, 0.14), 1.0)
+    var dimensions: Vector3 = building.get_meta("building_dimensions", Vector3(12, 7, 10))
+    building.visible = false
+    for child in building.get_children():
+        if child is CollisionShape3D:
+            (child as CollisionShape3D).set_deferred("disabled", true)
+    for rubble_index in range(22):
+        var rubble := MeshInstance3D.new()
+        var rubble_mesh := BoxMesh.new()
+        rubble_mesh.size = Vector3(rng.randf_range(0.5, 2.2), rng.randf_range(0.25, 1.0), rng.randf_range(0.5, 1.8))
+        rubble.mesh = rubble_mesh
+        rubble.material_override = dark_rubble if rubble_index % 4 == 0 else rubble_material
+        rubble.position = Vector3(debris_origin.x + rng.randf_range(-dimensions.x * 0.52, dimensions.x * 0.52), _terrain_height(debris_origin.x, debris_origin.z) + rubble_mesh.size.y * 0.5, debris_origin.z + rng.randf_range(-dimensions.z * 0.52, dimensions.z * 0.52))
+        rubble.rotation = Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(0.0, TAU), rng.randf_range(-0.25, 0.25))
+        add_child(rubble)
+    _spawn_impact_effect(debris_origin + Vector3(0, 2.0, 0), maxf(2.0, blast_radius))
 
 
 func _add_building_collision_box(root: StaticBody3D, size_value: Vector3, position_value: Vector3) -> void:
@@ -2435,6 +2477,9 @@ func _update_projectiles(delta: float) -> void:
         obstacle_query.collision_mask = 1
         var obstacle_hit := get_world_3d().direct_space_state.intersect_ray(obstacle_query)
         if not obstacle_hit.is_empty():
+            var obstacle := obstacle_hit.get("collider") as StaticBody3D
+            if is_instance_valid(obstacle) and obstacle.has_meta("building_hp"):
+                _damage_building(obstacle, float(shot.damage), float(shot.radius))
             _spawn_impact_effect(obstacle_hit.position, float(shot.radius))
             impact = true
         for unit in units:
