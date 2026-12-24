@@ -963,6 +963,17 @@ func _physics_process(delta: float) -> void:
     _update_camera()
     _refresh_hud()
 
+func _has_line_of_sight(actor: CharacterBody3D, target: CharacterBody3D) -> bool:
+    if not is_instance_valid(actor) or not is_instance_valid(target):
+        return false
+    var from := actor.global_position + Vector3(0, 1.1, 0)
+    var to := target.global_position + Vector3(0, 1.0, 0)
+    var query := PhysicsRayQueryParameters3D.create(from, to)
+    query.collision_mask = 1 # Static world geometry only; unit bodies are on layer 2.
+    query.exclude = [actor.get_rid(), target.get_rid()]
+    return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
 func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, source_kind: String = "") -> CharacterBody3D:
     var best: CharacterBody3D
     var best_score := max_distance * 1.5
@@ -971,7 +982,7 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
             continue
         var other: CharacterBody3D = unit.actor
         var distance := actor.global_position.distance_to(other.global_position)
-        if distance > max_distance:
+        if distance > max_distance or not _has_line_of_sight(actor, other):
             continue
         var target_kind := String(unit.kind)
         var role_weight := 1.0
@@ -1083,7 +1094,16 @@ func _update_projectiles(delta: float) -> void:
         var segment_length_sq := maxf(travel_segment.length_squared(), 0.0001)
         shot.ttl = float(shot.ttl) - delta
         var impact := false
+        # Buildings and other static battlefield geometry stop projectiles.
+        var obstacle_query := PhysicsRayQueryParameters3D.create(previous_position, current_position)
+        obstacle_query.collision_mask = 1
+        var obstacle_hit := get_world_3d().direct_space_state.intersect_ray(obstacle_query)
+        if not obstacle_hit.is_empty():
+            _spawn_impact_effect(obstacle_hit.position, float(shot.radius))
+            impact = true
         for unit in units:
+            if impact:
+                break
             if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == int(shot.team):
                 continue
             var actor: CharacterBody3D = unit.actor
