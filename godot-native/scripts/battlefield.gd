@@ -1924,6 +1924,8 @@ func _update_camera() -> void:
         var unit_model: Node3D = unit.get("model")
         if is_instance_valid(unit_model):
             unit_model.visible = true
+    if first_person_reticle:
+        first_person_reticle.visible = false
     var target := Vector3.ZERO
     if is_instance_valid(selected_unit):
         target = selected_unit.global_position
@@ -1937,6 +1939,8 @@ func _update_camera() -> void:
             var model_node: Node3D = selected_record.get("model")
             if is_instance_valid(model_node):
                 model_node.visible = false
+            if first_person_reticle:
+                first_person_reticle.visible = true
             camera.global_position = selected_unit.global_position + Vector3(0.0, 1.58, 0.0)
             var look_direction := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch))
             camera.look_at(camera.global_position + look_direction * 100.0, Vector3.UP)
