@@ -853,7 +853,7 @@ func _select_next_unit() -> void:
             break
     for offset in range(1, units.size() + 1):
         var candidate: Dictionary = units[(current_index + offset) % units.size()]
-        if candidate.alive:
+        if candidate.alive and not bool(candidate.get("mounted", false)):
             selected_unit = candidate.actor
             _refresh_hud()
             return
@@ -961,7 +961,7 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
     var best: CharacterBody3D
     var best_score := max_distance * 1.5
     for unit in units:
-        if not unit.alive or int(unit.team) == team:
+        if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == team:
             continue
         var other: CharacterBody3D = unit.actor
         var distance := actor.global_position.distance_to(other.global_position)
@@ -1074,7 +1074,7 @@ func _update_projectiles(delta: float) -> void:
         shot.ttl = float(shot.ttl) - delta
         var impact := false
         for unit in units:
-            if not unit.alive or int(unit.team) == int(shot.team):
+            if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == int(shot.team):
                 continue
             var actor: CharacterBody3D = unit.actor
             var blast_center := node.global_position
@@ -1082,7 +1082,7 @@ func _update_projectiles(delta: float) -> void:
                 _spawn_impact_effect(blast_center, float(shot.radius))
                 for victim_index in range(units.size()):
                     var victim: Dictionary = units[victim_index]
-                    if not victim.alive or int(victim.team) == int(shot.team):
+                    if not victim.alive or bool(victim.get("mounted", false)) or int(victim.team) == int(shot.team):
                         continue
                     var victim_actor: CharacterBody3D = victim.actor
                     var distance := blast_center.distance_to(victim_actor.global_position + Vector3(0, 1.0, 0))
