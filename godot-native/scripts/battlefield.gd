@@ -1091,7 +1091,7 @@ func _add_building_facades(root: Node3D, width: float, height: float, depth: flo
         var opening_y := bottom + floor_height * 0.57
         var segment := (width - float(window_count) * opening_width) / float(window_count + 1)
         for face in [-1.0, 1.0]:
-            var z := face * (depth * 0.5 + 0.035)
+            var z: float = face * (depth * 0.5 + 0.035)
             var cursor := -width * 0.5
             for window_index in range(window_count):
                 _add_box_mesh(root, Vector3(segment, floor_height, 0.24), Vector3(cursor + segment * 0.5, mid, z), wall)
