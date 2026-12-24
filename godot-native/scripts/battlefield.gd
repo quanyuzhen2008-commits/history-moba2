@@ -82,7 +82,7 @@ func _ready() -> void:
     ui_label.text = "普通战场 0.101 · 部署阶段：配置部队后开始任务"
 
 func _seed_battlefield() -> void:
-    for i in range(115):
+    for i in range(150):
         var x := rng.randf_range(-330.0, 330.0)
         var z := rng.randf_range(-330.0, 330.0)
         if absf(z) < 22.0 and absf(x) < 125.0:
@@ -240,6 +240,12 @@ func _setup_ui() -> void:
     _add_panel_button(rifle_row_three, "RPK-16", _set_weapon_profile.bind("RPK-16"))
     _add_panel_button(rifle_row_three, "M110", _set_weapon_profile.bind("M110"))
     _add_panel_button(rifle_row_three, "VSS", _set_weapon_profile.bind("VSS"))
+    var rifle_row_four := HBoxContainer.new()
+    weapon_row_ui.add_child(rifle_row_four)
+    _add_panel_button(rifle_row_four, "G36", _set_weapon_profile.bind("G36"))
+    _add_panel_button(rifle_row_four, "AUG", _set_weapon_profile.bind("AUG"))
+    _add_panel_button(rifle_row_four, "MP5", _set_weapon_profile.bind("MP5"))
+    _add_panel_button(rifle_row_four, "MG3", _set_weapon_profile.bind("MG3"))
     var attachment_row_one := HBoxContainer.new()
     weapon_row_ui.add_child(attachment_row_one)
     _add_panel_button(attachment_row_one, "红点/全息", _toggle_attachment.bind("optic_1x"))
@@ -492,6 +498,22 @@ func _set_weapon_profile(profile: String) -> void:
                 damage = 24.0
                 magazine = 20
                 reload_time = 2.5
+            "G36":
+                damage = 17.0
+                magazine = 30
+                reload_time = 2.1
+            "AUG":
+                damage = 17.5
+                magazine = 30
+                reload_time = 2.2
+            "MP5":
+                damage = 14.0
+                magazine = 30
+                reload_time = 1.8
+            "MG3":
+                damage = 21.0
+                magazine = 100
+                reload_time = 4.4
         unit.weapon_name = profile
         unit.base_weapon_damage = damage
         unit.weapon_damage = damage
@@ -864,7 +886,7 @@ func _toggle_control_mode(button: Button) -> void:
 func _toggle_pause() -> void:
     paused = not paused
     if ui_label:
-        ui_label.text = "演示已暂停" if paused else "普通战场 0.10 · 战场运行中"
+        ui_label.text = "演示已暂停" if paused else "普通战场 0.101 · 战场运行中"
 
 func _terrain_height(x: float, z: float) -> float:
     var height := 0.22 * sin(x * 0.018) * cos(z * 0.021)
@@ -2011,6 +2033,49 @@ func _spawn_impact_effect(position_value: Vector3, radius: float) -> void:
     flash.material_override = material
     flash.global_position = position_value
     add_child(flash)
+    # A short-lived debris burst and a rising soot plume give impacts volume and scale.
+    var debris := GPUParticles3D.new()
+    debris.name = "ImpactDebris"
+    debris.amount = 22 if radius > 1.5 else 10
+    debris.lifetime = 0.72
+    debris.one_shot = true
+    debris.explosiveness = 0.96
+    var debris_process := ParticleProcessMaterial.new()
+    debris_process.direction = Vector3(0.0, 1.0, 0.0)
+    debris_process.spread = 68.0
+    debris_process.initial_velocity_min = 2.0
+    debris_process.initial_velocity_max = 7.0 if radius > 1.5 else 4.0
+    debris_process.gravity = Vector3(0.0, -9.8, 0.0)
+    debris_process.scale_min = 0.08
+    debris_process.scale_max = 0.28
+    debris.process_material = debris_process
+    var debris_mesh := BoxMesh.new()
+    debris_mesh.size = Vector3(0.16, 0.12, 0.16)
+    debris.draw_pass_1 = debris_mesh
+    flash.add_child(debris)
+    debris.emitting = true
+    var soot := GPUParticles3D.new()
+    soot.name = "ImpactSoot"
+    soot.amount = 12
+    soot.lifetime = 1.25
+    soot.one_shot = true
+    soot.explosiveness = 0.82
+    var soot_process := ParticleProcessMaterial.new()
+    soot_process.direction = Vector3(0.0, 1.0, 0.0)
+    soot_process.spread = 24.0
+    soot_process.initial_velocity_min = 0.6
+    soot_process.initial_velocity_max = 1.8
+    soot_process.gravity = Vector3(0.0, -0.45, 0.0)
+    soot_process.scale_min = 0.18
+    soot_process.scale_max = 0.58
+    soot_process.color = Color(0.12, 0.115, 0.10, 0.62)
+    soot.process_material = soot_process
+    var soot_mesh := SphereMesh.new()
+    soot_mesh.radius = 0.28
+    soot_mesh.height = 0.56
+    soot.draw_pass_1 = soot_mesh
+    flash.add_child(soot)
+    soot.emitting = true
     impact_effects.append({"node": flash, "age": 0.0, "duration": 0.34, "radius": clampf(radius, 0.6, 4.0)})
 
 func _update_impact_effects(delta: float) -> void:
