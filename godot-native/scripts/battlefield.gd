@@ -487,7 +487,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     actor.position = spawn_position
     actor.position.y = _terrain_height(spawn_position.x, spawn_position.z)
     actor.collision_layer = 2
-    actor.collision_mask = 2
+    actor.collision_mask = 3
     add_child(actor)
     var collision := CollisionShape3D.new()
     if kind == "INFANTRY":
@@ -556,7 +556,12 @@ func _refresh_hud() -> void:
         if unit.alive:
             alive_count += 1
     if unit_label:
-        unit_label.text = "存活单位：%d / %d   |   当前：%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无"]
+        var selected_hp := ""
+        for unit in units:
+            if unit.actor == selected_unit and unit.alive:
+                selected_hp = "   |   HP %.0f/%.0f" % [float(unit.hp), float(unit.max_hp)]
+                break
+        unit_label.text = "存活单位：%d / %d   |   当前：%s%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无", selected_hp]
 
 func _update_camera() -> void:
     if camera == null:
