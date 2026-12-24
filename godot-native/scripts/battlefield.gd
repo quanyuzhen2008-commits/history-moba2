@@ -45,7 +45,7 @@ var touch_moved := false
 var last_pointer := Vector2.ZERO
 var camera_yaw := 0.72
 var camera_pitch := 0.78
-var camera_distance := 250.0
+var camera_distance := 155.0
 var paused := false
 var direct_control := false
 var squad_command := false
@@ -117,6 +117,14 @@ func _setup_materials() -> void:
     terrain_material.vertex_color_use_as_albedo = true
     stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
     road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
+    var asphalt := load("res://assets/textures/asphalt_01_diff_2k.jpg") as Texture2D
+    var asphalt_normal := load("res://assets/textures/asphalt_01_nor_dx_2k.jpg") as Texture2D
+    if asphalt:
+        road_material.albedo_texture = asphalt
+        road_material.uv1_scale = Vector3(24, 24, 1)
+    if asphalt_normal:
+        road_material.normal_enabled = true
+        road_material.normal_texture = asphalt_normal
     for color in [Color(0.39, 0.34, 0.28), Color(0.43, 0.39, 0.32), Color(0.34, 0.32, 0.29), Color(0.48, 0.43, 0.35)]:
         building_materials.append(_make_material(color, 0.94))
 
