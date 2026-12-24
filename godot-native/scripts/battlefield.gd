@@ -1408,8 +1408,8 @@ func _build_vegetation() -> void:
         dead_trunk.mesh = dead_trunk_mesh
         dead_trunk.material_override = dead_bark
         dead_trunk.position = Vector3(dead_x, dead_ground_y + dead_trunk_height * 0.5, dead_z)
-        dead_trunk.rotation.dead_z = rng.randf_range(-0.24, 0.24)
-        dead_trunk.rotation.dead_x = rng.randf_range(-0.18, 0.18)
+        dead_trunk.rotation.z = rng.randf_range(-0.24, 0.24)
+        dead_trunk.rotation.x = rng.randf_range(-0.18, 0.18)
         add_child(dead_trunk)
         for branch_index in range(4):
             var branch := MeshInstance3D.new()
@@ -1420,8 +1420,8 @@ func _build_vegetation() -> void:
             branch.mesh = branch_mesh
             branch.material_override = dead_branch
             branch.position = Vector3(dead_x + rng.randf_range(-0.45, 0.45), dead_ground_y + dead_trunk_height * rng.randf_range(0.48, 0.88), dead_z + rng.randf_range(-0.45, 0.45))
-            branch.rotation.dead_z = rng.randf_range(-1.1, 1.1)
-            branch.rotation.dead_x = rng.randf_range(-0.9, 0.9)
+            branch.rotation.z = rng.randf_range(-1.1, 1.1)
+            branch.rotation.x = rng.randf_range(-0.9, 0.9)
             add_child(branch)
     # Low vegetation patches break up empty ground without carpeting roads and trenches.
     var grass_material := _make_material(Color(0.28, 0.31, 0.19), 1.0)
@@ -1439,7 +1439,7 @@ func _build_vegetation() -> void:
             blade.mesh = blade_mesh
             blade.material_override = grass_material
             blade.position = Vector3(patch_x + rng.randf_range(-0.45, 0.45), _terrain_height(patch_x, patch_z) + blade_mesh.height * 0.5, patch_z + rng.randf_range(-0.45, 0.45))
-            blade.rotation.patch_z = rng.randf_range(-0.35, 0.35)
+            blade.rotation.z = rng.randf_range(-0.35, 0.35)
             add_child(blade)
 
 
