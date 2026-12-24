@@ -470,6 +470,82 @@ func _refresh_loadout_status() -> void:
             return
 
 
+func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) -> void:
+    if not is_instance_valid(actor):
+        return
+    var old_visual := actor.get_node_or_null("WeaponAttachmentVisual")
+    if old_visual:
+        old_visual.queue_free()
+    var visual := Node3D.new()
+    visual.name = "WeaponAttachmentVisual"
+    # A compact procedural rifle sits in the soldier's hands; attachment pieces
+    # are separate meshes so the loadout changes are visible in the battlefield.
+    visual.position = Vector3(0.34, 1.12, -0.28)
+    visual.rotation.x = -0.08
+    actor.add_child(visual)
+    var metal := _make_material(Color(0.075, 0.085, 0.082), 0.66)
+    var polymer := _make_material(Color(0.16, 0.17, 0.15), 0.9)
+    var rail := _make_material(Color(0.045, 0.05, 0.048), 0.72)
+    var wood := _make_material(Color(0.24, 0.20, 0.14), 0.94)
+    var weapon_length := 0.98
+    if profile in ["PKM", "M249", "MG3"]:
+        weapon_length = 1.18
+    elif profile in ["SVD", "M110", "SCAR-L"]:
+        weapon_length = 1.12
+    elif profile == "MP5":
+        weapon_length = 0.72
+    var stock_length := 0.25 if profile != "MP5" else 0.12
+    _add_box_mesh(visual, Vector3(0.12, 0.13, stock_length), Vector3(0, 0, 0.30), polymer)
+    _add_box_mesh(visual, Vector3(0.14, 0.16, 0.34), Vector3(0, 0, 0.02), metal)
+    _add_box_mesh(visual, Vector3(0.11, 0.12, weapon_length * 0.42), Vector3(0, 0.01, -0.32), polymer)
+    var barrel := MeshInstance3D.new()
+    var barrel_mesh := CylinderMesh.new()
+    barrel_mesh.top_radius = 0.025
+    barrel_mesh.bottom_radius = 0.032
+    barrel_mesh.height = weapon_length * 0.48
+    barrel.mesh = barrel_mesh
+    barrel.rotation.x = PI * 0.5
+    barrel.position = Vector3(0, 0.02, -0.70)
+    barrel.material_override = metal
+    visual.add_child(barrel)
+    _add_box_mesh(visual, Vector3(0.18, 0.035, weapon_length * 0.62), Vector3(0, 0.105, -0.39), rail)
+    var magazine_length := 0.24 if profile in ["PKM", "M249", "MG3"] else 0.30 if profile in ["SVD", "M110"] else 0.23
+    _add_box_mesh(visual, Vector3(0.095, magazine_length, 0.13), Vector3(0, -0.17, -0.12), wood if profile in ["AK-74M"] else polymer)
+    _add_box_mesh(visual, Vector3(0.10, 0.13, 0.12), Vector3(0, -0.12, 0.20), polymer)
+    if attachments.has("optic_1x"):
+        _add_box_mesh(visual, Vector3(0.16, 0.10, 0.22), Vector3(0, 0.20, -0.34), metal)
+        _add_box_mesh(visual, Vector3(0.12, 0.12, 0.10), Vector3(0, 0.23, -0.34), _make_material(Color(0.12, 0.24, 0.20), 0.25))
+    elif attachments.has("optic_4x"):
+        _add_box_mesh(visual, Vector3(0.14, 0.13, 0.34), Vector3(0, 0.22, -0.35), metal)
+        for lens_z in [-0.49, -0.21]:
+            var lens := _add_box_mesh(visual, Vector3(0.13, 0.13, 0.035), Vector3(0, 0.22, lens_z), _make_material(Color(0.12, 0.22, 0.28), 0.2))
+            lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    if attachments.has("suppressor"):
+        var suppressor := MeshInstance3D.new()
+        var suppressor_mesh := CylinderMesh.new()
+        suppressor_mesh.top_radius = 0.055
+        suppressor_mesh.bottom_radius = 0.055
+        suppressor_mesh.height = 0.28
+        suppressor.mesh = suppressor_mesh
+        suppressor.rotation.x = PI * 0.5
+        suppressor.position = Vector3(0, 0.02, -1.02)
+        suppressor.material_override = metal
+        visual.add_child(suppressor)
+    elif attachments.has("compensator"):
+        _add_box_mesh(visual, Vector3(0.09, 0.09, 0.12), Vector3(0, 0.02, -0.98), metal)
+    if attachments.has("vertical_grip"):
+        _add_box_mesh(visual, Vector3(0.085, 0.20, 0.09), Vector3(0, -0.12, -0.48), polymer)
+    if attachments.has("extended_mag"):
+        _add_box_mesh(visual, Vector3(0.12, 0.38, 0.15), Vector3(0, -0.23, -0.12), polymer)
+    if attachments.has("laser"):
+        _add_box_mesh(visual, Vector3(0.09, 0.08, 0.18), Vector3(0.105, -0.045, -0.53), metal)
+        _add_box_mesh(visual, Vector3(0.045, 0.045, 0.035), Vector3(0.105, -0.045, -0.63), _make_material(Color(0.82, 0.08, 0.06), 0.35))
+    if attachments.has("bipod"):
+        for side in [-1.0, 1.0]:
+            var leg := _add_box_mesh(visual, Vector3(0.035, 0.28, 0.04), Vector3(side * 0.07, -0.14, -0.78), metal)
+            leg.rotation.x = -0.24
+
+
 func _set_weapon_profile(profile: String) -> void:
     if not is_instance_valid(selected_unit):
         return
@@ -554,6 +630,7 @@ func _set_weapon_profile(profile: String) -> void:
         unit.weapon_spread = float(unit.base_weapon_spread)
         unit.attachments = []
         units[i] = unit
+        _refresh_weapon_visual(selected_unit, profile, [])
         _refresh_loadout_status()
         _refresh_hud()
         return
@@ -606,6 +683,7 @@ func _toggle_attachment(attachment: String) -> void:
         unit.ammo_in_mag = mini(int(unit.ammo_in_mag), int(unit.magazine_size))
         unit.attachments = attachments
         units[i] = unit
+        _refresh_weapon_visual(selected_unit, String(unit.get("weapon_name", "AK-12")), attachments)
         _refresh_loadout_status()
         _refresh_hud()
         return
@@ -1681,6 +1759,8 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
     units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
+    if kind == "INFANTRY":
+        _refresh_weapon_visual(actor, "AK-12", [])
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
