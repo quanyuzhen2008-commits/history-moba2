@@ -783,7 +783,7 @@ func _physics_process(delta: float) -> void:
         var actor: CharacterBody3D = unit.actor
         var team: int = unit.team
         var kind: String = unit.kind
-        var target: CharacterBody3D = _find_enemy_target(actor, team, 42.0)
+        var target: CharacterBody3D = _find_enemy_target(actor, team, 42.0, kind)
         var input_direction := Vector3.ZERO
         if direct_control and actor == selected_unit and move_vector.length() > 0.05:
             var raw := Vector3(move_vector.x, 0, move_vector.y)
@@ -830,16 +830,25 @@ func _physics_process(delta: float) -> void:
     _update_camera()
     _refresh_hud()
 
-func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float) -> CharacterBody3D:
+func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, source_kind: String = "") -> CharacterBody3D:
     var best: CharacterBody3D
-    var best_distance := max_distance
+    var best_score := max_distance * 1.5
     for unit in units:
         if not unit.alive or int(unit.team) == team:
             continue
         var other: CharacterBody3D = unit.actor
         var distance := actor.global_position.distance_to(other.global_position)
-        if distance < best_distance:
-            best_distance = distance
+        if distance > max_distance:
+            continue
+        var target_kind := String(unit.kind)
+        var role_weight := 1.0
+        if source_kind == "TANK" or source_kind == "IFV":
+            role_weight = 0.78 if target_kind == "TANK" or target_kind == "IFV" or target_kind == "APC" else 1.18
+        elif source_kind == "INFANTRY":
+            role_weight = 0.82 if target_kind == "INFANTRY" else 1.12
+        var score := distance * role_weight
+        if score < best_score:
+            best_score = score
             best = other
     return best
 
@@ -886,7 +895,7 @@ func _fire_selected() -> void:
         return
     for unit in units:
         if unit.actor == selected_unit and unit.alive:
-            var target := _find_enemy_target(selected_unit, int(unit.team), 90.0)
+            var target := _find_enemy_target(selected_unit, int(unit.team), 90.0, String(unit.kind))
             if target:
                 _launch_projectile(unit, target)
                 fire_cooldown = 0.5 if unit.kind == "INFANTRY" else 1.0
