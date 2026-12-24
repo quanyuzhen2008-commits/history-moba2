@@ -95,6 +95,7 @@ func _setup_camera() -> void:
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
+    layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(layer)
     var panel := PanelContainer.new()
     panel.position = Vector2(14, 14)
