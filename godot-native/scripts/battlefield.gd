@@ -61,6 +61,7 @@ var garage_controls_ui: VBoxContainer
 var minimap_panel: PanelContainer
 var minimap_canvas: Control
 var minimap_markers: Array[ColorRect] = []
+var first_person_reticle: Label
 var fire_cooldown := 0.0
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
@@ -211,6 +212,16 @@ func _setup_ui() -> void:
     stance_button.text = "战术：推进"
     stance_button.pressed.connect(_cycle_squad_stance.bind(stance_button))
     utility_row.add_child(stance_button)
+    first_person_reticle = Label.new()
+    first_person_reticle.text = "＋"
+    first_person_reticle.add_theme_font_size_override("font_size", 30)
+    first_person_reticle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    first_person_reticle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    first_person_reticle.set_anchors_preset(Control.PRESET_CENTER)
+    first_person_reticle.position = Vector2(-18, -22)
+    first_person_reticle.size = Vector2(36, 44)
+    first_person_reticle.visible = false
+    layer.add_child(first_person_reticle)
     minimap_panel = PanelContainer.new()
     minimap_panel.anchor_left = 1.0
     minimap_panel.anchor_right = 1.0
@@ -1014,6 +1025,8 @@ func _toggle_first_person() -> void:
             ui_label.text = "第一人称视角需要选择步兵"
         return
     first_person_camera = not first_person_camera
+    if first_person_reticle:
+        first_person_reticle.visible = first_person_camera
     crew_camera = false
     camera_mode = 0
     camera_pitch = 0.0 if first_person_camera else 0.78
