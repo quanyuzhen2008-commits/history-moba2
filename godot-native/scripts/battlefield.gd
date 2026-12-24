@@ -3,7 +3,7 @@ extends Node3D
 const MAP_SIZE := 720.0
 const CHUNK_SIZE := 90.0
 const CHUNKS_PER_AXIS := 8
-const CELLS_PER_CHUNK := 16
+const CELLS_PER_CHUNK := 24
 
 var camera: Camera3D
 var soldier: Node3D
@@ -35,7 +35,7 @@ func _ready() -> void:
 func _seed_battlefield() -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = 20261224
-    for i in range(42):
+    for i in range(115):
         var x := rng.randf_range(-330.0, 330.0)
         var z := rng.randf_range(-330.0, 330.0)
         if abs(z) < 22.0 and abs(x) < 125.0:
@@ -155,25 +155,21 @@ func _terrain_height(x: float, z: float) -> float:
     return height
 
 func _distance_to_trench(x: float, z: float) -> float:
-    var points := [
-        Vector2(-260, -70), Vector2(-245, -70), Vector2(-245, -52),
-        Vector2(-210, -52), Vector2(-210, -34), Vector2(-178, -34),
-        Vector2(-178, -12), Vector2(-145, -12), Vector2(-145, 8),
-        Vector2(-110, 8), Vector2(-110, 28), Vector2(-72, 28),
-        Vector2(-72, 48), Vector2(-36, 48), Vector2(-36, 68),
-        Vector2(4, 68), Vector2(4, 88), Vector2(42, 88),
-        Vector2(42, 108), Vector2(78, 108), Vector2(78, 126),
-        Vector2(116, 126)
+    var routes := [
+        [Vector2(-260, -70), Vector2(-245, -70), Vector2(-245, -52), Vector2(-210, -52), Vector2(-210, -34), Vector2(-178, -34), Vector2(-178, -12), Vector2(-145, -12), Vector2(-145, 8), Vector2(-110, 8), Vector2(-110, 28), Vector2(-72, 28), Vector2(-72, 48), Vector2(-36, 48), Vector2(-36, 68), Vector2(4, 68), Vector2(4, 88), Vector2(42, 88), Vector2(42, 108), Vector2(78, 108), Vector2(78, 126), Vector2(116, 126)],
+        [Vector2(150, -180), Vector2(150, -160), Vector2(176, -160), Vector2(176, -140), Vector2(205, -140), Vector2(205, -118), Vector2(236, -118), Vector2(236, -96), Vector2(265, -96), Vector2(265, -74), Vector2(292, -74)],
+        [Vector2(-300, 150), Vector2(-280, 150), Vector2(-280, 170), Vector2(-250, 170), Vector2(-250, 190), Vector2(-220, 190), Vector2(-220, 210), Vector2(-190, 210), Vector2(-190, 230)]
     ]
     var p := Vector2(x, z)
     var best := 99999.0
-    for i in range(points.size() - 1):
-        var a: Vector2 = points[i]
-        var b: Vector2 = points[i + 1]
-        var segment := b - a
-        var length_sq := segment.length_squared()
-        var t := clampf((p - a).dot(segment) / length_sq, 0.0, 1.0)
-        best = minf(best, p.distance_to(a + segment * t))
+    for points in routes:
+        for i in range(points.size() - 1):
+            var a: Vector2 = points[i]
+            var b: Vector2 = points[i + 1]
+            var segment := b - a
+            var length_sq := segment.length_squared()
+            var t := clampf((p - a).dot(segment) / length_sq, 0.0, 1.0)
+            best = minf(best, p.distance_to(a + segment * t))
     return best
 
 func _build_terrain() -> void:
