@@ -221,6 +221,11 @@ func _setup_ui() -> void:
     attack_button.custom_minimum_size = Vector2(100, 60)
     attack_button.pressed.connect(_fire_selected)
     controls.add_child(attack_button)
+    var reload_button := Button.new()
+    reload_button.text = "装填"
+    reload_button.custom_minimum_size = Vector2(90, 60)
+    reload_button.pressed.connect(_reload_selected)
+    controls.add_child(reload_button)
     var next_button := Button.new()
     next_button.text = "切换单位"
     next_button.custom_minimum_size = Vector2(110, 60)
@@ -871,12 +876,13 @@ func _refresh_hud() -> void:
         if unit.alive:
             alive_count += 1
     if unit_label:
-        var selected_hp := ""
+        var selected_status := ""
         for unit in units:
             if unit.actor == selected_unit and unit.alive:
-                selected_hp = "   |   HP %.0f/%.0f" % [float(unit.hp), float(unit.max_hp)]
+                var reload_text := " · 装填中 %.1fs" % float(unit.get("reload_timer", 0.0)) if float(unit.get("reload_timer", 0.0)) > 0.0 else ""
+                selected_status = "   |   HP %.0f/%.0f   |   弹药 %d/%d（备弹%d）%s" % [float(unit.hp), float(unit.max_hp), int(unit.get("ammo_in_mag", 0)), int(unit.get("magazine_size", 0)), int(unit.get("reserve_ammo", 0)), reload_text]
                 break
-        unit_label.text = "存活单位：%d / %d   |   当前：%s%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无", selected_hp]
+        unit_label.text = "存活单位：%d / %d   |   当前：%s%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无", selected_status]
 
 func _update_camera() -> void:
     if camera == null:
@@ -1080,6 +1086,16 @@ func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     projectile_damage = float(source.get("weapon_damage", projectile_damage))
     impact_radius = float(source.get("weapon_radius", impact_radius))
     projectiles.append({"node": projectile, "direction": direction, "speed": projectile_speed, "damage": projectile_damage, "penetration": float(source.get("armor_penetration", 12.0)), "ammo": ammo_name, "team": source.team, "ttl": 2.0, "radius": impact_radius})
+
+func _reload_selected() -> void:
+    if paused or not is_instance_valid(selected_unit):
+        return
+    for i in range(units.size()):
+        if units[i].actor == selected_unit and units[i].alive:
+            _begin_reload(i)
+            _refresh_hud()
+            return
+
 
 func _fire_selected() -> void:
     if paused or fire_cooldown > 0.0 or not is_instance_valid(selected_unit):
