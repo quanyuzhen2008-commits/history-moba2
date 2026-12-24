@@ -1,6 +1,6 @@
 extends Node3D
 
-# 普通战场 Godot 原生移植 0.10
+# 普通战场 Godot 原生移植 0.101
 # 地图、单位控制、载具、移动、AI 与交战由本场景统一管理。
 const MAP_SIZE := 720.0
 const CHUNK_SIZE := 90.0
@@ -79,7 +79,7 @@ func _ready() -> void:
     _update_camera()
     _refresh_hud()
     mission_panel.visible = true
-    ui_label.text = "普通战场 0.10 · 部署阶段：配置部队后开始任务"
+    ui_label.text = "普通战场 0.101 · 部署阶段：配置部队后开始任务"
 
 func _seed_battlefield() -> void:
     for i in range(115):
@@ -857,7 +857,7 @@ func _build_terrain() -> void:
                 _create_terrain_chunk(x, z)
                 terrain_chunks_built[chunk] = true
                 terrain_chunks_completed += 1
-    ui_label.text = "普通战场 · 初始视野地形已就绪，远处区块按需生成"
+    ui_label.text = "普通战场 0.101 · 初始视野地形已就绪，远处区块按需生成"
     await get_tree().process_frame
 
 
@@ -967,34 +967,75 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
         var size := detail_rng.randf_range(0.25, 0.85)
         var rock := _add_box_mesh(self, Vector3(size, size * 0.45, size * 0.72), Vector3(rx, _terrain_height(rx, rz) + size * 0.18, rz), rock_material)
         rock.rotation.y = detail_rng.randf_range(0.0, TAU)
+    # Low scrub clusters and broken earth clods fill the empty spaces between grass tufts.
+    for i in range(12):
+        var sx := origin_x + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+        var sz := origin_z + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+        if (absf(sz) < 14.0 and absf(sx) < 330.0) or _distance_to_trench(sx, sz) < 6.5:
+            continue
+        var scrub_material := dry_material if detail_rng.randf() > 0.5 else grass_material
+        for branch in range(4):
+            var twig_size := detail_rng.randf_range(0.35, 0.8)
+            var twig := _add_box_mesh(self, Vector3(0.07, twig_size, 0.08), Vector3(sx + detail_rng.randf_range(-0.35, 0.35), _terrain_height(sx, sz) + twig_size * 0.45, sz + detail_rng.randf_range(-0.35, 0.35)), scrub_material)
+            twig.rotation.z = detail_rng.randf_range(-0.55, 0.55)
+    # Faint parallel wheel ruts on selected off-road patches.
+    if detail_rng.randf() > 0.42:
+        var rut_x := origin_x + detail_rng.randf_range(12.0, CHUNK_SIZE - 12.0)
+        var rut_z := origin_z + detail_rng.randf_range(12.0, CHUNK_SIZE - 12.0)
+        if _distance_to_trench(rut_x, rut_z) > 10.0:
+            var rut_material := _make_material(Color(0.24, 0.22, 0.17), 1.0)
+            for side in [-1.0, 1.0]:
+                var rut := _add_box_mesh(self, Vector3(0.42, 0.035, 13.0), Vector3(rut_x + side * 1.15, _terrain_height(rut_x, rut_z) + 0.025, rut_z), rut_material)
+                rut.rotation.y = detail_rng.randf_range(-0.45, 0.45)
 
 func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
     var start_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
+    var scorched_material := _make_material(Color(0.16, 0.145, 0.12), 1.0)
+    var rim_material := _make_material(Color(0.31, 0.25, 0.18), 1.0)
+    var debris_material := _make_material(Color(0.25, 0.23, 0.19), 1.0)
     for crater in crater_data:
         var px := float(crater.x)
         var pz := float(crater.z)
         if px < start_x or px >= start_x + CHUNK_SIZE or pz < start_z or pz >= start_z + CHUNK_SIZE:
             continue
         var radius := float(crater.r)
+        # Dark soil follows the actual concave heightfield instead of floating as a flat disc.
+        var bowl_surface := SurfaceTool.new()
+        bowl_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+        var center := Vector3(px, _terrain_height(px, pz) + 0.045, pz)
+        for segment in range(24):
+            var a0 := TAU * float(segment) / 24.0
+            var a1 := TAU * float(segment + 1) / 24.0
+            var r0 := radius * (0.42 + 0.035 * sin(float(segment) * 2.7))
+            var r1 := radius * (0.42 + 0.035 * sin(float(segment + 1) * 2.7))
+            var p0 := Vector3(px + cos(a0) * r0, _terrain_height(px + cos(a0) * r0, pz + sin(a0) * r0) + 0.05, pz + sin(a0) * r0)
+            var p1 := Vector3(px + cos(a1) * r1, _terrain_height(px + cos(a1) * r1, pz + sin(a1) * r1) + 0.05, pz + sin(a1) * r1)
+            bowl_surface.add_vertex(center)
+            bowl_surface.add_vertex(p0)
+            bowl_surface.add_vertex(p1)
+        bowl_surface.generate_normals()
         var bowl := MeshInstance3D.new()
-        var bowl_mesh := CylinderMesh.new()
-        bowl_mesh.top_radius = radius * 0.72
-        bowl_mesh.bottom_radius = radius * 0.72
-        bowl_mesh.height = 0.045
-        bowl.mesh = bowl_mesh
-        bowl.material_override = _make_material(Color(0.19, 0.18, 0.15), 1.0)
-        bowl.position = Vector3(px, _terrain_height(px, pz) + 0.035, pz)
+        bowl.mesh = bowl_surface.commit()
+        bowl.material_override = scorched_material
         add_child(bowl)
-        var rim := MeshInstance3D.new()
-        var rim_mesh := TorusMesh.new()
-        rim_mesh.inner_radius = 0.78
-        rim_mesh.outer_radius = 1.0
-        rim.mesh = rim_mesh
-        rim.material_override = _make_material(Color(0.34, 0.27, 0.19), 1.0)
-        rim.scale = Vector3(radius, 0.22, radius)
-        rim.position = Vector3(px, _terrain_height(px + radius, pz) + 0.12, pz)
-        add_child(rim)
+        # Broken, uneven earth lip and scattered impact debris make the crater readable from above.
+        for segment in range(12):
+            var angle := TAU * float(segment) / 12.0
+            var lip_radius := radius * (0.92 + rng.randf_range(-0.08, 0.12))
+            var lip_size := rng.randf_range(0.8, 1.8)
+            var lip_x := px + cos(angle) * lip_radius
+            var lip_z := pz + sin(angle) * lip_radius
+            var lip := _add_box_mesh(self, Vector3(lip_size, rng.randf_range(0.25, 0.65), lip_size * 0.72), Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z), rim_material)
+            lip.rotation.y = angle + rng.randf_range(-0.5, 0.5)
+        for debris_index in range(7):
+            var debris_angle := rng.randf_range(0.0, TAU)
+            var debris_distance := rng.randf_range(radius * 0.55, radius * 1.42)
+            var debris_x := px + cos(debris_angle) * debris_distance
+            var debris_z := pz + sin(debris_angle) * debris_distance
+            var debris_size := rng.randf_range(0.25, 0.9)
+            var debris := _add_box_mesh(self, Vector3(debris_size, debris_size * 0.35, debris_size * 0.8), Vector3(debris_x, _terrain_height(debris_x, debris_z) + 0.12, debris_z), debris_material)
+            debris.rotation.y = debris_angle
 
 func _build_roads() -> void:
     _add_box_mesh(self, Vector3(720, 0.16, 18), Vector3(0, 0.08, 0), road_material)
@@ -1118,8 +1159,17 @@ func _add_building_facades(root: Node3D, width: float, height: float, depth: flo
     _add_box_mesh(root, Vector3(1.30, 2.12, 0.10), Vector3(-width * 0.24, 1.08, depth * 0.5 + 0.28), concrete)
     for side in [-1.0, 1.0]:
         _add_box_mesh(root, Vector3(0.16, height, 0.16), Vector3(side * (width * 0.5 - 0.45), height * 0.5, depth * 0.5 + 0.18), trim)
-    # Roof access hatch and raised parapet details.
+    # Roof access hatch, raised parapets, utility equipment and rainwater pipes.
     _add_box_mesh(root, Vector3(2.0, 0.12, 2.0), Vector3(width * 0.22, height + 0.42, -depth * 0.18), trim)
+    for edge in [-1.0, 1.0]:
+        _add_box_mesh(root, Vector3(width, 0.48, 0.22), Vector3(0, height + 0.28, edge * depth * 0.5), concrete)
+        _add_box_mesh(root, Vector3(0.22, 0.48, depth), Vector3(edge * width * 0.5, height + 0.28, 0), concrete)
+    for equipment_index in range(2 if width > 14.0 else 1):
+        var equipment_x := -width * 0.24 + float(equipment_index) * 2.0
+        _add_box_mesh(root, Vector3(1.15, 0.72, 0.82), Vector3(equipment_x, height + 0.55, -depth * 0.12), trim)
+        _add_box_mesh(root, Vector3(0.9, 0.12, 0.68), Vector3(equipment_x, height + 0.96, -depth * 0.12), dark_metal if false else trim)
+    for side in [-1.0, 1.0]:
+        _add_box_mesh(root, Vector3(0.12, height, 0.12), Vector3(side * (width * 0.5 - 0.18), height * 0.5, -depth * 0.5 - 0.18), trim)
 
 func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3, material: Material) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
