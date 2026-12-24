@@ -129,6 +129,16 @@ jobs:
             exit 1
           fi
 
+      - name: Package complete native project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p godot-native/build
+          zip -qr godot-native/build/ordinary-battle-project.zip godot-native -x 'godot-native/.godot/*' 'godot-native/build/*'
+          PROJECT_BYTES=$(stat -c%s godot-native/build/ordinary-battle-project.zip)
+          echo "Project ZIP bytes: $PROJECT_BYTES"
+          echo "Project ZIP KB: $((PROJECT_BYTES / 1024))"
+
       - name: Export Android APK
         shell: bash
         run: |
@@ -148,6 +158,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ordinary-battle-godot-native-apk
-          path: godot-native/build/ordinary-battle-native.apk
+          path: |
+            godot-native/build/ordinary-battle-native.apk
+            godot-native/build/ordinary-battle-project.zip
           if-no-files-found: error
           retention-days: 14
