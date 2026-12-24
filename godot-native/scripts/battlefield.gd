@@ -63,6 +63,8 @@ var minimap_canvas: Control
 var minimap_markers: Array[ColorRect] = []
 var first_person_reticle: Label
 var fire_cooldown := 0.0
+var hud_refresh_timer := 0.0
+var ai_scan_interval := 0.35
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
 
@@ -2200,10 +2202,17 @@ func _physics_process(delta: float) -> void:
         var player_controls_actor := direct_control and (actor == selected_unit or (is_instance_valid(mounted_vehicle) and actor == mounted_vehicle))
         var target: CharacterBody3D
         if not player_controls_actor:
-            target = _find_enemy_target(actor, team, 42.0, kind)
+            var scan_timer := float(unit.get("ai_scan_timer", 0.0)) - delta
+            var cached_target := unit.get("cached_target") as CharacterBody3D
+            if scan_timer <= 0.0 or not is_instance_valid(cached_target):
+                cached_target = _find_enemy_target(actor, team, 42.0, kind)
+                scan_timer = ai_scan_interval
+                unit.cached_target = cached_target
+            unit.ai_scan_timer = scan_timer
+            target = cached_target
             if squad_command and is_instance_valid(squad_focus_target) and actor != selected_unit:
-                var focus_distance := actor.global_position.distance_to(squad_focus_target.global_position)
-                if focus_distance < 58.0 and _has_line_of_sight(actor, squad_focus_target):
+                var focus_distance_sq := actor.global_position.distance_squared_to(squad_focus_target.global_position)
+                if focus_distance_sq < 58.0 * 58.0 and _has_line_of_sight(actor, squad_focus_target):
                     target = squad_focus_target
         var input_direction := Vector3.ZERO
         if direct_control and (actor == selected_unit or (is_instance_valid(mounted_vehicle) and actor == mounted_vehicle)) and move_vector.length() > 0.05:
@@ -2311,7 +2320,10 @@ func _physics_process(delta: float) -> void:
         actor.position.z = clampf(actor.position.z, -350, 350)
     _update_projectiles(delta)
     _update_camera()
-    _refresh_hud()
+    hud_refresh_timer -= delta
+    if hud_refresh_timer <= 0.0:
+        hud_refresh_timer = 0.12
+        _refresh_hud()
 
 func _find_squad_focus_target() -> CharacterBody3D:
     if not is_instance_valid(selected_unit):
@@ -2422,9 +2434,10 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
         if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == team:
             continue
         var other: CharacterBody3D = unit.actor
-        var distance := actor.global_position.distance_to(other.global_position)
-        if distance > max_distance or not _has_line_of_sight(actor, other):
+        var distance_sq := actor.global_position.distance_squared_to(other.global_position)
+        if distance_sq > max_distance * max_distance:
             continue
+        var distance := sqrt(distance_sq)
         var target_kind := String(unit.kind)
         var role_weight := 1.0
         if source_kind == "TANK" or source_kind == "IFV":
@@ -2432,7 +2445,7 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
         elif source_kind == "INFANTRY":
             role_weight = 0.82 if target_kind == "INFANTRY" else 1.12
         var score := distance * role_weight
-        if score < best_score:
+        if score < best_score and _has_line_of_sight(actor, other):
             best_score = score
             best = other
     return best
