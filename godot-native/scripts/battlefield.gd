@@ -1929,11 +1929,11 @@ func _update_camera() -> void:
             camera.look_at(camera.global_position + look_direction * 100.0, Vector3.UP)
             return
     if is_instance_valid(selected_unit):
-        var selected_record := _find_unit_record(selected_unit)
-        if not selected_record.is_empty():
-            var model_node: Node3D = selected_record.get("model")
-            if is_instance_valid(model_node):
-                model_node.visible = true
+        var active_record := _find_unit_record(selected_unit)
+        if not active_record.is_empty():
+            var active_model: Node3D = active_record.get("model")
+            if is_instance_valid(active_model):
+                active_model.visible = true
     if crew_camera:
         active_distance = 10.5
         active_pitch = 0.16
