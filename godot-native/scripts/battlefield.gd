@@ -264,14 +264,17 @@ func _set_loadout(ammo_type: String) -> void:
             "ap":
                 unit.weapon_damage = 48.0 if kind == "INFANTRY" else base_damage * 1.65
                 unit.weapon_radius = 0.65 if kind == "TANK" else 0.9
+                unit.armor_penetration = 68.0 if kind == "INFANTRY" else 92.0 if kind == "TANK" else 72.0
                 unit.ammo = "反装甲火箭" if kind == "INFANTRY" else "穿甲弹"
             "he":
                 unit.weapon_damage = base_damage * 0.82
                 unit.weapon_radius = 3.8 if kind == "TANK" else 2.2
+                unit.armor_penetration = 2.0
                 unit.ammo = "高爆弹"
             _:
                 unit.weapon_damage = base_damage
                 unit.weapon_radius = 1.2 if kind == "TANK" else 0.9
+                unit.armor_penetration = 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0
                 unit.ammo = "标准弹"
         units[i] = unit
         _refresh_loadout_status()
@@ -698,7 +701,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "ammo": "标准弹", "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -849,7 +852,13 @@ func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     sphere.radius = 0.10 if source.kind == "INFANTRY" else 0.25
     sphere.height = sphere.radius * 2.0
     projectile.mesh = sphere
-    projectile.material_override = _make_material(Color(1.0, 0.62, 0.24), 0.35)
+    var ammo_name := String(source.get("ammo", "标准弹"))
+    var projectile_color := Color(1.0, 0.62, 0.24)
+    if ammo_name == "穿甲弹" or ammo_name == "反装甲火箭":
+        projectile_color = Color(1.0, 0.88, 0.48)
+    elif ammo_name == "高爆弹":
+        projectile_color = Color(1.0, 0.30, 0.12)
+    projectile.material_override = _make_material(projectile_color, 0.35)
     projectile.position = origin
     add_child(projectile)
     var projectile_speed := 95.0
@@ -870,7 +879,7 @@ func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
             impact_radius = 1.2
     projectile_damage = float(source.get("weapon_damage", projectile_damage))
     impact_radius = float(source.get("weapon_radius", impact_radius))
-    projectiles.append({"node": projectile, "direction": direction, "speed": projectile_speed, "damage": projectile_damage, "team": source.team, "ttl": 2.0, "radius": impact_radius})
+    projectiles.append({"node": projectile, "direction": direction, "speed": projectile_speed, "damage": projectile_damage, "penetration": float(source.get("armor_penetration", 12.0)), "ammo": ammo_name, "team": source.team, "ttl": 2.0, "radius": impact_radius})
 
 func _fire_selected() -> void:
     if paused or fire_cooldown > 0.0 or not is_instance_valid(selected_unit):
@@ -944,7 +953,8 @@ func _update_projectiles(delta: float) -> void:
                     if distance > float(shot.radius):
                         continue
                     var falloff := 1.0 - 0.55 * clampf(distance / maxf(float(shot.radius), 0.1), 0.0, 1.0)
-                    var armor_reduction := clampf(float(victim.get("armor", 0.0)) * 0.08, 0.0, 8.0)
+                    var remaining_armor := maxf(0.0, float(victim.get("armor", 0.0)) - float(shot.get("penetration", 0.0)))
+                    var armor_reduction := clampf(remaining_armor * 0.12, 0.0, 20.0)
                     var final_damage := maxf(1.0, float(shot.damage) * falloff - armor_reduction)
                     victim.hp = maxf(0.0, float(victim.hp) - final_damage)
                     if float(victim.hp) <= 0.0:
