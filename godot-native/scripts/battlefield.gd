@@ -837,12 +837,29 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
             elif not animation_player.get_animation_list().is_empty():
                 idle_animation = animation_player.get_animation_list()[0]
                 animation_player.play(idle_animation)
+    var health_bar := Node3D.new()
+    health_bar.name = "HealthBar"
+    health_bar.position = Vector3(0, 2.65 if kind == "INFANTRY" else 3.15, 0)
+    actor.add_child(health_bar)
+    var health_back := MeshInstance3D.new()
+    var health_back_mesh := BoxMesh.new()
+    health_back_mesh.size = Vector3(1.35 if kind == "INFANTRY" else 2.4, 0.12, 0.08)
+    health_back.mesh = health_back_mesh
+    health_back.material_override = _make_material(Color(0.12, 0.10, 0.09), 0.9)
+    health_bar.add_child(health_back)
+    var health_fill := MeshInstance3D.new()
+    var health_fill_mesh := BoxMesh.new()
+    health_fill_mesh.size = health_back_mesh.size
+    health_fill.mesh = health_fill_mesh
+    health_fill.position.z = -0.055
+    health_fill.material_override = _make_material(Color(0.22, 0.78, 0.32) if team == TEAM_RU else Color(0.28, 0.62, 0.96), 0.7)
+    health_bar.add_child(health_fill)
     var max_hp := 100.0 if kind == "INFANTRY" else 520.0 if kind == "TANK" else 360.0 if kind == "IFV" else 300.0
     var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "mounted": false, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -1000,12 +1017,28 @@ func _physics_process(delta: float) -> void:
             input_direction = _apply_unit_avoidance(actor, input_direction, kind)
         var moving := input_direction.length() > 0.01
         if moving:
-            actor.velocity.x = input_direction.x * float(unit.speed)
-            actor.velocity.z = input_direction.z * float(unit.speed)
+            if kind == "INFANTRY":
+                actor.rotation.y = lerp_angle(actor.rotation.y, atan2(input_direction.x, input_direction.z), minf(1.0, delta * 7.0))
+                actor.velocity.x = input_direction.x * float(unit.speed)
+                actor.velocity.z = input_direction.z * float(unit.speed)
+            else:
+                var desired_yaw := atan2(input_direction.x, input_direction.z)
+                var turn_rate := 1.15 if kind == "TANK" else 1.65
+                actor.rotation.y = rotate_toward(actor.rotation.y, desired_yaw, turn_rate * delta)
+                var vehicle_forward := Vector3(sin(actor.rotation.y), 0.0, cos(actor.rotation.y))
+                var alignment := maxf(0.22, cos(angle_difference(actor.rotation.y, desired_yaw)))
+                var target_velocity := vehicle_forward * float(unit.speed) * alignment
+                actor.velocity.x = move_toward(actor.velocity.x, target_velocity.x, float(unit.speed) * delta * 1.8)
+                actor.velocity.z = move_toward(actor.velocity.z, target_velocity.z, float(unit.speed) * delta * 1.8)
             actor.move_and_slide()
-            actor.rotation.y = atan2(input_direction.x, input_direction.z)
+            if kind != "INFANTRY" and actor.get_slide_collision_count() > 0:
+                actor.velocity.x *= 0.35
+                actor.velocity.z *= 0.35
         else:
-            actor.velocity = Vector3.ZERO
+            actor.velocity.x = move_toward(actor.velocity.x, 0.0, float(unit.speed) * delta * 2.5)
+            actor.velocity.z = move_toward(actor.velocity.z, 0.0, float(unit.speed) * delta * 2.5)
+            if actor.velocity.length() < 0.08:
+                actor.velocity = Vector3.ZERO
         var animation_player: AnimationPlayer = unit.animation_player
         if animation_player:
             var next_animation := "walk" if moving and not String(unit.walk_animation).is_empty() else "idle"
@@ -1014,6 +1047,14 @@ func _physics_process(delta: float) -> void:
                 if not animation_name.is_empty():
                     animation_player.play(animation_name, 0.2)
                 unit.animation_state = next_animation
+        var health_fill: MeshInstance3D = unit.get("health_fill") as MeshInstance3D
+        if is_instance_valid(health_fill):
+            var health_ratio := clampf(float(unit.hp) / maxf(1.0, float(unit.max_hp)), 0.0, 1.0)
+            health_fill.scale.x = maxf(0.015, health_ratio)
+            health_fill.position.x = -float(unit.get("health_bar_width", 1.35)) * (1.0 - health_ratio) * 0.5
+            var health_material := health_fill.material_override as StandardMaterial3D
+            if health_material:
+                health_material.albedo_color = Color(0.24, 0.78, 0.32) if health_ratio > 0.65 else Color(0.95, 0.68, 0.18) if health_ratio > 0.3 else Color(0.92, 0.20, 0.16)
         var ground_y := _terrain_height(actor.position.x, actor.position.z)
         actor.position.y = lerpf(actor.position.y, ground_y, minf(1.0, delta * 8.0))
         actor.position.x = clampf(actor.position.x, -350, 350)
