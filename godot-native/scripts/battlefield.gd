@@ -113,6 +113,7 @@ func _setup_materials() -> void:
     if rough:
         terrain_material.roughness_texture = rough
     terrain_material.roughness = 0.96
+    terrain_material.vertex_color_use_as_albedo = true
     stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
     road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
     for color in [Color(0.39, 0.34, 0.28), Color(0.43, 0.39, 0.32), Color(0.34, 0.32, 0.29), Color(0.48, 0.43, 0.35)]:
@@ -713,10 +714,71 @@ func _create_terrain_chunk(cx: int, cz: int) -> void:
     mesh_instance.material_override = terrain_material
     mesh_instance.name = "TerrainChunk_%d_%d" % [cx, cz]
     add_child(mesh_instance)
+    _add_chunk_ground_detail(cx, cz)
+    _add_chunk_crater_visuals(cx, cz)
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> void:
+    var variation := 0.5 + 0.18 * sin(point.x * 0.071) * cos(point.z * 0.063) + 0.10 * sin(point.x * 0.19 + point.z * 0.13)
+    var tint := Color(0.39, 0.43, 0.31).lerp(Color(0.56, 0.49, 0.34), clampf(variation, 0.0, 1.0))
+    surface.set_color(tint)
     surface.set_uv(uv)
     surface.add_vertex(point)
+
+func _add_chunk_ground_detail(cx: int, cz: int) -> void:
+    var detail_rng := RandomNumberGenerator.new()
+    detail_rng.seed = int(cx * 92821 + cz * 68917 + 20261225)
+    var origin_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
+    var origin_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
+    var grass_material := _make_material(Color(0.28, 0.34, 0.22), 1.0)
+    var dry_material := _make_material(Color(0.48, 0.43, 0.29), 1.0)
+    var rock_material := _make_material(Color(0.34, 0.33, 0.29), 1.0)
+    for i in range(22):
+        var px := origin_x + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+        var pz := origin_z + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+        if (absf(pz) < 13.0 and absf(px) < 330.0) or _distance_to_trench(px, pz) < 7.0:
+            continue
+        var tuft := Node3D.new()
+        tuft.position = Vector3(px, _terrain_height(px, pz) + 0.18, pz)
+        add_child(tuft)
+        var blade_material: Material = dry_material if detail_rng.randf() > 0.55 else grass_material
+        for blade in range(3):
+            var stalk := _add_box_mesh(tuft, Vector3(0.10, detail_rng.randf_range(0.25, 0.62), 0.07), Vector3.ZERO, blade_material)
+            stalk.rotation.z = detail_rng.randf_range(-0.42, 0.42)
+            stalk.rotation.y = float(blade) * TAU / 3.0
+    for i in range(7):
+        var rx := origin_x + detail_rng.randf_range(5.0, CHUNK_SIZE - 5.0)
+        var rz := origin_z + detail_rng.randf_range(5.0, CHUNK_SIZE - 5.0)
+        var size := detail_rng.randf_range(0.25, 0.85)
+        var rock := _add_box_mesh(self, Vector3(size, size * 0.45, size * 0.72), Vector3(rx, _terrain_height(rx, rz) + size * 0.18, rz), rock_material)
+        rock.rotation.y = detail_rng.randf_range(0.0, TAU)
+
+func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
+    var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
+    var start_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
+    for crater in crater_data:
+        var px := float(crater.x)
+        var pz := float(crater.z)
+        if px < start_x or px >= start_x + CHUNK_SIZE or pz < start_z or pz >= start_z + CHUNK_SIZE:
+            continue
+        var radius := float(crater.r)
+        var bowl := MeshInstance3D.new()
+        var bowl_mesh := CylinderMesh.new()
+        bowl_mesh.top_radius = radius * 0.72
+        bowl_mesh.bottom_radius = radius * 0.72
+        bowl_mesh.height = 0.045
+        bowl.mesh = bowl_mesh
+        bowl.material_override = _make_material(Color(0.19, 0.18, 0.15), 1.0)
+        bowl.position = Vector3(px, _terrain_height(px, pz) + 0.035, pz)
+        add_child(bowl)
+        var rim := MeshInstance3D.new()
+        var rim_mesh := TorusMesh.new()
+        rim_mesh.inner_radius = 0.78
+        rim_mesh.outer_radius = 1.0
+        rim.mesh = rim_mesh
+        rim.material_override = _make_material(Color(0.34, 0.27, 0.19), 1.0)
+        rim.scale = Vector3(radius, 0.22, radius)
+        rim.position = Vector3(px, _terrain_height(px + radius, pz) + 0.12, pz)
+        add_child(rim)
 
 func _build_roads() -> void:
     _add_box_mesh(self, Vector3(720, 0.16, 18), Vector3(0, 0.08, 0), road_material)
