@@ -14,6 +14,7 @@ var selected_unit: CharacterBody3D
 var mounted_vehicle: CharacterBody3D
 var mounted_soldier: CharacterBody3D
 var crew_camera := false
+var first_person_camera := false
 var units: Array[Dictionary] = []
 var projectiles: Array[Dictionary] = []
 var impact_effects: Array[Dictionary] = []
@@ -377,6 +378,11 @@ func _setup_ui() -> void:
     mode_button.custom_minimum_size = Vector2(145, 60)
     mode_button.pressed.connect(_toggle_control_mode.bind(mode_button))
     controls.add_child(mode_button)
+    var first_person_button := Button.new()
+    first_person_button.text = "第一人称"
+    first_person_button.custom_minimum_size = Vector2(105, 60)
+    first_person_button.pressed.connect(_toggle_first_person)
+    controls.add_child(first_person_button)
     var crew_button := Button.new()
     crew_button.text = "进入载具"
     crew_button.custom_minimum_size = Vector2(110, 60)
@@ -997,6 +1003,22 @@ func _toggle_control_mode(button: Button) -> void:
     move_vector = Vector2.ZERO
     if ui_label:
         ui_label.text = "直接控制所选单位" if direct_control else "指挥模式：单位按命令与AI行动"
+
+
+func _toggle_first_person() -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    var record := _find_unit_record(selected_unit)
+    if record.is_empty() or String(record.kind) != "INFANTRY":
+        if ui_label:
+            ui_label.text = "第一人称视角需要选择步兵"
+        return
+    first_person_camera = not first_person_camera
+    crew_camera = false
+    camera_mode = 0
+    if ui_label:
+        ui_label.text = "第一人称步兵视角" if first_person_camera else "第三人称战术视角"
+    _update_camera()
 
 
 func _toggle_pause() -> void:
@@ -1891,6 +1913,22 @@ func _update_camera() -> void:
         target = mounted_vehicle.global_position
     var active_distance := camera_distance
     var active_pitch := camera_pitch
+    if first_person_camera and is_instance_valid(selected_unit):
+        var selected_record := _find_unit_record(selected_unit)
+        if not selected_record.is_empty() and String(selected_record.kind) == "INFANTRY":
+            var model_node: Node3D = selected_record.get("model")
+            if is_instance_valid(model_node):
+                model_node.visible = false
+            camera.global_position = selected_unit.global_position + Vector3(0.0, 1.58, 0.0)
+            var look_direction := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch))
+            camera.look_at(camera.global_position + look_direction * 100.0, Vector3.UP)
+            return
+    if is_instance_valid(selected_unit):
+        var selected_record := _find_unit_record(selected_unit)
+        if not selected_record.is_empty():
+            var model_node: Node3D = selected_record.get("model")
+            if is_instance_valid(model_node):
+                model_node.visible = true
     if crew_camera:
         active_distance = 10.5
         active_pitch = 0.16
