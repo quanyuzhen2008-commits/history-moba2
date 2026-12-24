@@ -1334,6 +1334,8 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
                 for frame_side in [-1.0, 1.0]:
                     _add_box_mesh(root, Vector3(0.15, floor_height * 0.43, 0.12), Vector3(x + face * 0.18, opening_y, window_z + frame_side * 0.76), interior_trim)
                 _add_box_mesh(root, Vector3(0.12, 0.12, 1.5), Vector3(x + face * 0.18, opening_y + floor_height * 0.20, window_z), interior_trim)
+    var door_center_x := -width * 0.24
+    var door_half_width := 0.82
     # Entrance door, lintel, handle and exterior utility details make the facades read as lived-in buildings.
     var door_material := _make_material(Color(0.19, 0.15, 0.11), 0.94)
     var door_metal := _make_material(Color(0.09, 0.10, 0.095), 0.62)
@@ -1360,8 +1362,6 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     _add_box_mesh(root, Vector3(1.4, 0.82, 1.1), Vector3(width * 0.22, height + 0.72, -depth * 0.18), stone_material)
     # Interior collision is split into walls and floors rather than one solid block.
     _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, -depth * 0.5))
-    var door_center_x := -width * 0.24
-    var door_half_width := 0.82
     var left_wall_width := maxf(0.25, door_center_x + width * 0.5 - door_half_width)
     var right_wall_width := maxf(0.25, width * 0.5 - door_center_x - door_half_width)
     _add_building_collision_box(root, Vector3(left_wall_width, 0.28, 0.34), Vector3(-width * 0.5 + left_wall_width * 0.5, 0.14, depth * 0.5))
