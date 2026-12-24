@@ -262,9 +262,9 @@ func _set_loadout(ammo_type: String) -> void:
         var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
         match ammo_type:
             "ap":
-                unit.weapon_damage = base_damage * (1.65 if kind != "INFANTRY" else 0.8)
+                unit.weapon_damage = 48.0 if kind == "INFANTRY" else base_damage * 1.65
                 unit.weapon_radius = 0.65 if kind == "TANK" else 0.9
-                unit.ammo = "穿甲弹"
+                unit.ammo = "反装甲火箭" if kind == "INFANTRY" else "穿甲弹"
             "he":
                 unit.weapon_damage = base_damage * 0.82
                 unit.weapon_radius = 3.8 if kind == "TANK" else 2.2
@@ -932,15 +932,26 @@ func _update_projectiles(delta: float) -> void:
             if not unit.alive or int(unit.team) == int(shot.team):
                 continue
             var actor: CharacterBody3D = unit.actor
-            if node.global_position.distance_to(actor.global_position + Vector3(0, 1.0, 0)) < float(shot.radius):
-                var armor_reduction := clampf(float(unit.get("armor", 0.0)) * 0.08, 0.0, 8.0)
-                var final_damage := maxf(1.0, float(shot.damage) - armor_reduction)
-                unit.hp = maxf(0.0, float(unit.hp) - final_damage)
-                _spawn_impact_effect(node.global_position, float(shot.radius))
+            var blast_center := node.global_position
+            if blast_center.distance_to(actor.global_position + Vector3(0, 1.0, 0)) < maxf(0.8, float(shot.radius)):
+                _spawn_impact_effect(blast_center, float(shot.radius))
+                for victim_index in range(units.size()):
+                    var victim: Dictionary = units[victim_index]
+                    if not victim.alive or int(victim.team) == int(shot.team):
+                        continue
+                    var victim_actor: CharacterBody3D = victim.actor
+                    var distance := blast_center.distance_to(victim_actor.global_position + Vector3(0, 1.0, 0))
+                    if distance > float(shot.radius):
+                        continue
+                    var falloff := 1.0 - 0.55 * clampf(distance / maxf(float(shot.radius), 0.1), 0.0, 1.0)
+                    var armor_reduction := clampf(float(victim.get("armor", 0.0)) * 0.08, 0.0, 8.0)
+                    var final_damage := maxf(1.0, float(shot.damage) * falloff - armor_reduction)
+                    victim.hp = maxf(0.0, float(victim.hp) - final_damage)
+                    if float(victim.hp) <= 0.0:
+                        victim.alive = false
+                        victim_actor.queue_free()
+                    units[victim_index] = victim
                 impact = true
-                if float(unit.hp) <= 0.0:
-                    unit.alive = false
-                    actor.queue_free()
                 break
         if impact or float(shot.ttl) <= 0.0:
             node.queue_free()
