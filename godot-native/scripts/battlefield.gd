@@ -172,9 +172,26 @@ func _add_move_button(parent: HBoxContainer, caption: String, direction: Vector2
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(86, 60)
-    button.button_down.connect(func(): move_vector = direction)
+    button.button_down.connect(_handle_move_button.bind(direction))
     button.button_up.connect(func(): move_vector = Vector2.ZERO)
     parent.add_child(button)
+
+func _handle_move_button(direction: Vector2) -> void:
+    if direct_control:
+        move_vector = direction
+        return
+    if not is_instance_valid(selected_unit):
+        return
+    var forward := Vector3(sin(camera_yaw), 0.0, cos(camera_yaw))
+    var right := Vector3(forward.z, 0.0, -forward.x)
+    var world_direction := (right * direction.x - forward * direction.y).normalized()
+    var destination := selected_unit.global_position + world_direction * 28.0
+    destination.y = _terrain_height(destination.x, destination.z)
+    for unit in units:
+        if unit.actor == selected_unit and unit.alive:
+            unit.target = destination
+            unit.has_target = true
+            break
 
 func _toggle_control_mode(button: Button) -> void:
     direct_control = not direct_control
