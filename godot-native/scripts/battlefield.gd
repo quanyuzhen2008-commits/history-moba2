@@ -824,7 +824,8 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "mounted": false, "alive": true})
+    var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -900,9 +901,39 @@ func _update_camera() -> void:
     camera.position = target + Vector3(sin(camera_yaw) * horizontal, active_distance * sin(active_pitch), cos(camera_yaw) * horizontal)
     camera.look_at(target + Vector3(0, 1.5, 0), Vector3.UP)
 
+func _begin_reload(unit_index: int) -> void:
+    if unit_index < 0 or unit_index >= units.size():
+        return
+    var record: Dictionary = units[unit_index]
+    if int(record.get("reserve_ammo", 0)) <= 0 or int(record.get("ammo_in_mag", 0)) >= int(record.get("magazine_size", 1)):
+        return
+    if float(record.get("reload_timer", 0.0)) > 0.0:
+        return
+    record.reload_timer = 3.2 if String(record.kind) == "TANK" else 2.4
+    units[unit_index] = record
+
+
+func _update_reload_timers(delta: float) -> void:
+    for i in range(units.size()):
+        var record: Dictionary = units[i]
+        var timer := float(record.get("reload_timer", 0.0))
+        if timer <= 0.0:
+            continue
+        timer = maxf(0.0, timer - delta)
+        record.reload_timer = timer
+        if timer <= 0.0:
+            var magazine_size := int(record.get("magazine_size", 1))
+            var missing := magazine_size - int(record.get("ammo_in_mag", 0))
+            var loaded := mini(missing, int(record.get("reserve_ammo", 0)))
+            record.ammo_in_mag = int(record.get("ammo_in_mag", 0)) + loaded
+            record.reserve_ammo = int(record.get("reserve_ammo", 0)) - loaded
+        units[i] = record
+
+
 func _physics_process(delta: float) -> void:
     if paused:
         return
+    _update_reload_timers(delta)
     elapsed += delta
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
     for unit in units:
@@ -998,6 +1029,22 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
 
 func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     var actor: CharacterBody3D = source.actor
+    var source_index := -1
+    for unit_index in range(units.size()):
+        if units[unit_index].actor == actor:
+            source_index = unit_index
+            break
+    if source_index < 0:
+        return
+    var source_record: Dictionary = units[source_index]
+    if float(source_record.get("reload_timer", 0.0)) > 0.0:
+        return
+    if int(source_record.get("ammo_in_mag", 0)) <= 0:
+        _begin_reload(source_index)
+        return
+    source_record.ammo_in_mag = int(source_record.ammo_in_mag) - 1
+    units[source_index] = source_record
+    source = source_record
     var origin := actor.global_position + Vector3(0, 1.25 if source.kind == "INFANTRY" else 2.0, 0)
     var direction := (target.global_position + Vector3(0, 1.0, 0) - origin).normalized()
     var projectile := MeshInstance3D.new()
