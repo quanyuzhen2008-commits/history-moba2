@@ -1208,6 +1208,9 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     var height := dimensions.y
     var depth := dimensions.z
     var floors := maxi(1, int(round(height / 3.1)))
+    var floor_height: float = height / float(floors)
+    var interior_glass := _make_material(Color(0.045, 0.085, 0.09), 0.22)
+    var interior_trim := _make_material(Color(0.24, 0.23, 0.20), 0.94)
     # Ground floor is partially open; upper floors have window bays and damaged sections.
     _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(-width * 0.5, height * 0.5, -depth * 0.5), material)
     _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(width * 0.5, height * 0.5, -depth * 0.5), material)
@@ -1234,27 +1237,27 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     _add_building_facades(root, width, height, depth, floors, material)
     # Interior floor plates and a visible stair run make multi-storey shells readable.
     for floor_index in range(1, floors):
-        var floor_y := float(floor_index) * floor_height
+        var floor_y: float = float(floor_index) * floor_height
         _add_box_mesh(root, Vector3(width - 0.8, 0.18, depth - 0.8), Vector3(0, floor_y, 0), stone_material)
         if floor_index < floors:
             var stair_material := _make_material(Color(0.34, 0.32, 0.28), 0.98)
             for step_index in range(9):
-                var step_z := depth * 0.28 - float(step_index) * minf(0.62, depth * 0.055)
-                var step_y := floor_y - floor_height + 0.24 + float(step_index) * 0.29
+                var step_z: float = depth * 0.28 - float(step_index) * minf(0.62, depth * 0.055)
+                var step_y: float = floor_y - floor_height + 0.24 + float(step_index) * 0.29
                 _add_box_mesh(root, Vector3(1.25, 0.22, 0.72), Vector3(width * 0.28, step_y, step_z), stair_material)
     # Side elevations receive window bays too; corner columns remain visible.
     for face in [-1.0, 1.0]:
-        var x := face * (width * 0.5 + 0.035)
+        var x: float = face * (width * 0.5 + 0.035)
         for floor_index in range(floors):
-            var floor_bottom := float(floor_index) * floor_height
-            var opening_y := floor_bottom + floor_height * 0.57
+            var floor_bottom: float = float(floor_index) * floor_height
+            var opening_y: float = floor_bottom + floor_height * 0.57
             for window_index in range(2):
-                var window_z := -depth * 0.22 + float(window_index) * depth * 0.44
-                var side_pane := _add_box_mesh(root, Vector3(0.06, floor_height * 0.38, minf(1.45, depth * 0.22)), Vector3(x + face * 0.10, opening_y, window_z), glass)
+                var window_z: float = -depth * 0.22 + float(window_index) * depth * 0.44
+                var side_pane := _add_box_mesh(root, Vector3(0.06, floor_height * 0.38, minf(1.45, depth * 0.22)), Vector3(x + face * 0.10, opening_y, window_z), interior_glass)
                 side_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
                 for frame_side in [-1.0, 1.0]:
-                    _add_box_mesh(root, Vector3(0.15, floor_height * 0.43, 0.12), Vector3(x + face * 0.18, opening_y, window_z + frame_side * 0.76), trim)
-                _add_box_mesh(root, Vector3(0.12, 0.12, 1.5), Vector3(x + face * 0.18, opening_y + floor_height * 0.20, window_z), trim)
+                    _add_box_mesh(root, Vector3(0.15, floor_height * 0.43, 0.12), Vector3(x + face * 0.18, opening_y, window_z + frame_side * 0.76), interior_trim)
+                _add_box_mesh(root, Vector3(0.12, 0.12, 1.5), Vector3(x + face * 0.18, opening_y + floor_height * 0.20, window_z), interior_trim)
     # Interior collision is split into walls and floors rather than one solid block.
     _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, -depth * 0.5))
     var door_center_x := -width * 0.24
