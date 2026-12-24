@@ -1167,7 +1167,7 @@ func _add_building_facades(root: Node3D, width: float, height: float, depth: flo
     for equipment_index in range(2 if width > 14.0 else 1):
         var equipment_x := -width * 0.24 + float(equipment_index) * 2.0
         _add_box_mesh(root, Vector3(1.15, 0.72, 0.82), Vector3(equipment_x, height + 0.55, -depth * 0.12), trim)
-        _add_box_mesh(root, Vector3(0.9, 0.12, 0.68), Vector3(equipment_x, height + 0.96, -depth * 0.12), dark_metal if false else trim)
+        _add_box_mesh(root, Vector3(0.9, 0.12, 0.68), Vector3(equipment_x, height + 0.96, -depth * 0.12), trim)
     for side in [-1.0, 1.0]:
         _add_box_mesh(root, Vector3(0.12, height, 0.12), Vector3(side * (width * 0.5 - 0.18), height * 0.5, -depth * 0.5 - 0.18), trim)
 
