@@ -200,6 +200,9 @@ func _setup_ui() -> void:
     garage_controls_ui.add_child(garage_row_two)
     _add_panel_button(garage_row_two, "步战车", _spawn_garage_unit.bind("IFV"))
     _add_panel_button(garage_row_two, "装甲运输车", _spawn_garage_unit.bind("APC"))
+    var garage_row_three := HBoxContainer.new()
+    garage_controls_ui.add_child(garage_row_three)
+    _add_panel_button(garage_row_three, "维修/补给所选单位", _repair_selected_unit)
     var close_button := Button.new()
     close_button.text = "关闭"
     close_button.pressed.connect(func(): loadout_panel.visible = false)
@@ -992,6 +995,8 @@ func _physics_process(delta: float) -> void:
                 input_direction = to_goal.normalized()
             else:
                 unit.has_target = false
+        if input_direction.length() > 0.01:
+            input_direction = _apply_unit_avoidance(actor, input_direction, kind)
         var moving := input_direction.length() > 0.01
         if moving:
             actor.velocity.x = input_direction.x * float(unit.speed)
@@ -1015,6 +1020,44 @@ func _physics_process(delta: float) -> void:
     _update_projectiles(delta)
     _update_camera()
     _refresh_hud()
+
+func _apply_unit_avoidance(actor: CharacterBody3D, desired_direction: Vector3, kind: String) -> Vector3:
+    var separation := Vector3.ZERO
+    var minimum_distance := 7.0 if kind != "INFANTRY" else 2.8
+    for other_record in units:
+        if not other_record.alive or bool(other_record.get("mounted", false)) or other_record.actor == actor:
+            continue
+        var other: CharacterBody3D = other_record.actor
+        var offset := actor.global_position - other.global_position
+        offset.y = 0.0
+        var distance := offset.length()
+        if distance > 0.01 and distance < minimum_distance:
+            var strength := (minimum_distance - distance) / minimum_distance
+            separation += offset.normalized() * strength
+    if separation.length() < 0.01:
+        return desired_direction.normalized()
+    return (desired_direction.normalized() + separation.normalized() * 0.85).normalized()
+
+
+func _repair_selected_unit() -> void:
+    if not is_instance_valid(selected_unit):
+        if loadout_status:
+            loadout_status.text = "先选择需要维修/补给的单位"
+        return
+    for i in range(units.size()):
+        var record: Dictionary = units[i]
+        if record.actor != selected_unit or not record.alive:
+            continue
+        record.hp = record.max_hp
+        record.ammo_in_mag = record.magazine_size
+        record.reserve_ammo = int(record.magazine_size) * 5
+        record.reload_timer = 0.0
+        units[i] = record
+        if loadout_status:
+            loadout_status.text = "维修与补给完成：%s" % selected_unit.name
+        _refresh_hud()
+        return
+
 
 func _find_cover_position(actor: CharacterBody3D, threat: CharacterBody3D) -> Vector3:
     var best_position := Vector3.ZERO
