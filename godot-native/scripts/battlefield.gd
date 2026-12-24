@@ -1016,6 +1016,7 @@ func _toggle_first_person() -> void:
     first_person_camera = not first_person_camera
     crew_camera = false
     camera_mode = 0
+    camera_pitch = 0.0 if first_person_camera else 0.78
     if ui_label:
         ui_label.text = "第一人称步兵视角" if first_person_camera else "第三人称战术视角"
     _update_camera()
@@ -1906,6 +1907,10 @@ func _refresh_minimap() -> void:
 func _update_camera() -> void:
     if camera == null:
         return
+    for unit in units:
+        var unit_model: Node3D = unit.get("model")
+        if is_instance_valid(unit_model):
+            unit_model.visible = true
     var target := Vector3.ZERO
     if is_instance_valid(selected_unit):
         target = selected_unit.global_position
