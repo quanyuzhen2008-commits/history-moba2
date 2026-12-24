@@ -37,6 +37,8 @@ var camera_distance := 250.0
 var paused := false
 var direct_control := false
 var squad_command := false
+var squad_stance := 0 # 0 advance, 1 hold, 2 fallback
+var battle_result := ""
 var camera_mode := 0
 var loadout_panel: PanelContainer
 var loadout_status: Label
@@ -172,6 +174,10 @@ func _setup_ui() -> void:
     camera_button.text = "镜头：战术"
     camera_button.pressed.connect(_cycle_camera_mode.bind(camera_button))
     utility_row.add_child(camera_button)
+    var stance_button := Button.new()
+    stance_button.text = "战术：推进"
+    stance_button.pressed.connect(_cycle_squad_stance.bind(stance_button))
+    utility_row.add_child(stance_button)
     loadout_panel = PanelContainer.new()
     loadout_panel.position = Vector2(14, 112)
     loadout_panel.custom_minimum_size = Vector2(330, 250)
@@ -457,6 +463,14 @@ func _toggle_squad_command(button: Button) -> void:
     button.text = "小队命令：开" if squad_command else "小队命令：关"
     if ui_label:
         ui_label.text = "小队编队移动：已开启" if squad_command else "单兵移动命令"
+
+func _cycle_squad_stance(button: Button) -> void:
+    squad_stance = (squad_stance + 1) % 3
+    var stance_names := ["战术：推进", "战术：坚守", "战术：撤退"]
+    button.text = stance_names[squad_stance]
+    if ui_label:
+        ui_label.text = "小队战术已切换：" + ["推进", "坚守", "撤退"][squad_stance]
+
 
 func _toggle_control_mode(button: Button) -> void:
     direct_control = not direct_control
@@ -901,9 +915,22 @@ func _select_next_unit() -> void:
 
 func _refresh_hud() -> void:
     var alive_count := 0
+    var ru_alive := 0
+    var ua_alive := 0
     for unit in units:
         if unit.alive:
             alive_count += 1
+            if int(unit.team) == TEAM_RU:
+                ru_alive += 1
+            else:
+                ua_alive += 1
+    if battle_result.is_empty() and units.size() > 0:
+        if ru_alive == 0:
+            battle_result = "乌军获胜"
+        elif ua_alive == 0:
+            battle_result = "俄军获胜"
+    if ui_label:
+        ui_label.text = "任务：消灭敌方部队  |  俄军 %d : %d 乌军  |  %s" % [ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中"]
     if unit_label:
         var selected_status := ""
         for unit in units:
@@ -998,9 +1025,13 @@ func _physics_process(delta: float) -> void:
             if cover_target != Vector3.ZERO and actor.global_position.distance_to(cover_target) > 2.0:
                 input_direction = (cover_target - actor.global_position).normalized()
                 input_direction.y = 0
-            elif distance > (18.0 if kind == "TANK" else 13.0):
-                input_direction = (target.global_position - actor.global_position).normalized()
+            elif squad_stance == 2 and kind == "INFANTRY" and distance < 24.0:
+                input_direction = (actor.global_position - target.global_position).normalized()
                 input_direction.y = 0
+            elif distance > (26.0 if kind == "INFANTRY" else 42.0) if squad_stance == 1 else distance > (18.0 if kind == "TANK" else 13.0):
+                if squad_stance != 1:
+                    input_direction = (target.global_position - actor.global_position).normalized()
+                    input_direction.y = 0
             else:
                 unit.cooldown = float(unit.cooldown) - delta
                 if unit.cooldown <= 0.0:
