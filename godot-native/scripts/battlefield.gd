@@ -548,6 +548,7 @@ func _set_weapon_profile(profile: String) -> void:
         unit.weapon_name = profile
         unit.base_weapon_damage = damage
         unit.weapon_damage = damage
+        unit.weapon_range = 90.0
         unit.base_magazine_size = magazine
         unit.magazine_size = magazine
         unit.ammo_in_mag = magazine
