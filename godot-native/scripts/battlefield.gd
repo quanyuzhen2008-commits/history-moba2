@@ -313,18 +313,14 @@ func _toggle_vehicle_crew(button: Button) -> void:
         if selected_unit == mounted_vehicle:
             selected_unit = mounted_soldier
             crew_camera = true
-            button.text = "驾驶载具"
+            button.text = "下车"
             camera_mode = 1
         elif selected_unit == mounted_soldier:
-            selected_unit = mounted_vehicle
-            crew_camera = false
-            button.text = "乘员视角"
-            camera_mode = 0
+            _dismount_vehicle()
+            button.text = "进入载具"
         else:
-            var soldier_unit := _find_unit_record(mounted_soldier)
-            if not soldier_unit.is_empty():
-                _dismount_vehicle()
-                button.text = "进入载具"
+            _dismount_vehicle()
+            button.text = "进入载具"
         _update_camera()
         _refresh_hud()
         return
