@@ -508,9 +508,27 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
         fallback.mesh = CapsuleMesh.new() if kind == "INFANTRY" else BoxMesh.new()
         fallback.position.y = 1.0
         actor.add_child(fallback)
+    var animation_player: AnimationPlayer
+    var idle_animation := ""
+    var walk_animation := ""
+    if model:
+        var animation_nodes := model.find_children("*", "AnimationPlayer", true, false)
+        if not animation_nodes.is_empty():
+            animation_player = animation_nodes[0] as AnimationPlayer
+            for animation_name in animation_player.get_animation_list():
+                var lower_name := animation_name.to_lower()
+                if walk_animation.is_empty() and (lower_name.contains("walk") or lower_name.contains("run")):
+                    walk_animation = animation_name
+                if idle_animation.is_empty() and (lower_name.contains("idle") or lower_name.contains("stand")):
+                    idle_animation = animation_name
+            if not idle_animation.is_empty():
+                animation_player.play(idle_animation)
+            elif not animation_player.get_animation_list().is_empty():
+                idle_animation = animation_player.get_animation_list()[0]
+                animation_player.play(idle_animation)
     var max_hp := 100.0 if kind == "INFANTRY" else 520.0 if kind == "TANK" else 360.0 if kind == "IFV" else 300.0
     var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "animation_state": "idle", "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -607,13 +625,22 @@ func _physics_process(delta: float) -> void:
                 input_direction = to_goal.normalized()
             else:
                 unit.has_target = false
-        if input_direction.length() > 0.01:
+        var moving := input_direction.length() > 0.01
+        if moving:
             actor.velocity.x = input_direction.x * float(unit.speed)
             actor.velocity.z = input_direction.z * float(unit.speed)
             actor.move_and_slide()
             actor.rotation.y = atan2(input_direction.x, input_direction.z)
         else:
             actor.velocity = Vector3.ZERO
+        var animation_player: AnimationPlayer = unit.animation_player
+        if animation_player:
+            var next_animation := "walk" if moving and not String(unit.walk_animation).is_empty() else "idle"
+            if next_animation != String(unit.animation_state):
+                var animation_name := String(unit.walk_animation) if next_animation == "walk" else String(unit.idle_animation)
+                if not animation_name.is_empty():
+                    animation_player.play(animation_name, 0.2)
+                unit.animation_state = next_animation
         var ground_y := _terrain_height(actor.position.x, actor.position.z)
         actor.position.y = lerpf(actor.position.y, ground_y, minf(1.0, delta * 8.0))
         actor.position.x = clampf(actor.position.x, -350, 350)
