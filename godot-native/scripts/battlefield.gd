@@ -19,6 +19,7 @@ var projectiles: Array[Dictionary] = []
 var impact_effects: Array[Dictionary] = []
 var crater_data: Array[Dictionary] = []
 var crater_spatial_index: Dictionary = {}
+var cover_positions: Array[Vector3] = []
 var trench_routes_cache: Array = []
 var terrain_material: StandardMaterial3D
 var stone_material: StandardMaterial3D
@@ -631,6 +632,13 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     collision.shape = shape
     collision.position.y = height * 0.5
     root.add_child(collision)
+    # Infantry cover points are placed outside each building footprint.
+    var cover_offset_x := width * 0.5 + 2.8
+    var cover_offset_z := depth * 0.5 + 2.8
+    for cover_offset in [Vector3(cover_offset_x, 0, 0), Vector3(-cover_offset_x, 0, 0), Vector3(0, 0, cover_offset_z), Vector3(0, 0, -cover_offset_z)]:
+        var cover_point := position_value + Vector3(cos(rotation_y) * cover_offset.x - sin(rotation_y) * cover_offset.z, 0, sin(rotation_y) * cover_offset.x + cos(rotation_y) * cover_offset.z)
+        cover_point.y = _terrain_height(cover_point.x, cover_point.z)
+        cover_positions.append(cover_point)
 
 func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3, material: Material) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
@@ -880,7 +888,9 @@ func _refresh_hud() -> void:
         for unit in units:
             if unit.actor == selected_unit and unit.alive:
                 var reload_text := " · 装填中 %.1fs" % float(unit.get("reload_timer", 0.0)) if float(unit.get("reload_timer", 0.0)) > 0.0 else ""
-                selected_status = "   |   HP %.0f/%.0f   |   弹药 %d/%d（备弹%d）%s" % [float(unit.hp), float(unit.max_hp), int(unit.get("ammo_in_mag", 0)), int(unit.get("magazine_size", 0)), int(unit.get("reserve_ammo", 0)), reload_text]
+                var health_ratio := float(unit.hp) / maxf(1.0, float(unit.max_hp))
+                var condition_text := " · 重伤" if health_ratio < 0.3 else " · 受损" if health_ratio < 0.7 else " · 状态良好"
+                selected_status = "   |   HP %.0f/%.0f%s   |   弹药 %d/%d（备弹%d）%s" % [float(unit.hp), float(unit.max_hp), condition_text, int(unit.get("ammo_in_mag", 0)), int(unit.get("magazine_size", 0)), int(unit.get("reserve_ammo", 0)), reload_text]
                 break
         unit_label.text = "存活单位：%d / %d   |   当前：%s%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无", selected_status]
 
@@ -961,7 +971,13 @@ func _physics_process(delta: float) -> void:
             unit.has_target = false
         elif target:
             var distance := actor.global_position.distance_to(target.global_position)
-            if distance > (18.0 if kind == "TANK" else 13.0):
+            var cover_target := Vector3.ZERO
+            if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.72:
+                cover_target = _find_cover_position(actor, target)
+            if cover_target != Vector3.ZERO and actor.global_position.distance_to(cover_target) > 2.0:
+                input_direction = (cover_target - actor.global_position).normalized()
+                input_direction.y = 0
+            elif distance > (18.0 if kind == "TANK" else 13.0):
                 input_direction = (target.global_position - actor.global_position).normalized()
                 input_direction.y = 0
             else:
@@ -999,6 +1015,23 @@ func _physics_process(delta: float) -> void:
     _update_projectiles(delta)
     _update_camera()
     _refresh_hud()
+
+func _find_cover_position(actor: CharacterBody3D, threat: CharacterBody3D) -> Vector3:
+    var best_position := Vector3.ZERO
+    var best_distance := 38.0
+    var threat_point := threat.global_position + Vector3(0, 1.1, 0)
+    for candidate in cover_positions:
+        var distance := actor.global_position.distance_to(candidate)
+        if distance < 2.0 or distance >= best_distance:
+            continue
+        var cover_point := candidate + Vector3(0, 1.1, 0)
+        var query := PhysicsRayQueryParameters3D.create(threat_point, cover_point)
+        query.collision_mask = 1
+        if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+            best_distance = distance
+            best_position = candidate
+    return best_position
+
 
 func _has_line_of_sight(actor: CharacterBody3D, target: CharacterBody3D) -> bool:
     if not is_instance_valid(actor) or not is_instance_valid(target):
