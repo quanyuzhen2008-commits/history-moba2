@@ -222,6 +222,7 @@ func _setup_ui() -> void:
     minimap_panel.offset_bottom = 174.0
     layer.add_child(minimap_panel)
     minimap_canvas = Control.new()
+    minimap_canvas.custom_minimum_size = Vector2(150, 150)
     minimap_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     minimap_canvas.clip_contents = true
     minimap_panel.add_child(minimap_canvas)
@@ -1744,6 +1745,7 @@ func _process(delta: float) -> void:
         terrain_stream_timer = 0.0
         _queue_visible_terrain_chunks()
     _dispatch_terrain_workers()
+    _refresh_minimap()
 
 
 func _physics_process(delta: float) -> void:
@@ -2143,7 +2145,7 @@ func _spawn_impact_effect(position_value: Vector3, radius: float) -> void:
     soot.draw_pass_1 = soot_mesh
     flash.add_child(soot)
     soot.emitting = true
-    impact_effects.append({"node": flash, "age": 0.0, "duration": 0.34, "radius": clampf(radius, 0.6, 4.0)})
+    impact_effects.append({"node": flash, "age": 0.0, "duration": 1.30, "radius": clampf(radius, 0.6, 4.0)})
 
 func _update_impact_effects(delta: float) -> void:
     for i in range(impact_effects.size() - 1, -1, -1):
