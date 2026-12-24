@@ -1360,7 +1360,7 @@ func _build_vegetation() -> void:
     # Tree belts are kept away from the central road, trench lanes and main deployment yard.
     var placed := 0
     var attempts := 0
-    while placed < 52 and attempts < 260:
+    while placed < 36 and attempts < 200:
         attempts += 1
         var x := rng.randf_range(-330.0, 330.0)
         var z := rng.randf_range(-330.0, 330.0)
@@ -1390,7 +1390,7 @@ func _build_vegetation() -> void:
             add_child(crown)
         placed += 1
     # Scattered blasted trunks and snapped branches create a damaged tree line.
-    for dead_index in range(24):
+    for dead_index in range(14):
         var dead_x := rng.randf_range(-320.0, 320.0)
         var dead_z := rng.randf_range(-320.0, 320.0)
         if absf(dead_z) < 32.0 or _distance_to_trench(dead_x, dead_z) < 7.0:
@@ -1422,12 +1422,12 @@ func _build_vegetation() -> void:
             add_child(branch)
     # Low vegetation patches break up empty ground without carpeting roads and trenches.
     var grass_material := _make_material(Color(0.28, 0.31, 0.19), 1.0)
-    for patch_index in range(95):
+    for patch_index in range(60):
         var patch_x := rng.randf_range(-340.0, 340.0)
         var patch_z := rng.randf_range(-340.0, 340.0)
         if absf(patch_z) < 24.0 or _distance_to_trench(patch_x, patch_z) < 5.0:
             continue
-        for blade_index in range(3):
+        for blade_index in range(2):
             var blade := MeshInstance3D.new()
             var blade_mesh := CylinderMesh.new()
             blade_mesh.top_radius = 0.015
