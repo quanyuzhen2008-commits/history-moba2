@@ -365,6 +365,7 @@ func _toggle_vehicle_crew(button: Button) -> void:
     selected_unit = mounted_vehicle
     direct_control = true
     crew_camera = false
+    camera_mode = 1
     button.text = "乘员视角"
     if ui_label:
         ui_label.text = "已进入载具：方向键驾驶，按钮切换乘员视角"
@@ -862,7 +863,10 @@ func _update_camera() -> void:
         target = mounted_vehicle.global_position
     var active_distance := camera_distance
     var active_pitch := camera_pitch
-    if camera_mode == 1:
+    if crew_camera:
+        active_distance = 18.0
+        active_pitch = 0.20
+    elif camera_mode == 1:
         active_distance = 72.0
         active_pitch = 0.38
     elif camera_mode == 2:
