@@ -28,6 +28,7 @@ var ui_label: Label
 var unit_label: Label
 var move_vector := Vector2.ZERO
 var camera_dragging := false
+var touch_moved := false
 var last_pointer := Vector2.ZERO
 var camera_yaw := 0.72
 var camera_pitch := 0.78
@@ -1103,10 +1104,19 @@ func _update_projectiles(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
-        camera_dragging = event.pressed
-        last_pointer = event.position
+        if event.pressed:
+            camera_dragging = true
+            touch_moved = false
+            last_pointer = event.position
+        else:
+            camera_dragging = false
+            if not touch_moved:
+                if not _select_unit_at_screen_position(event.position):
+                    _issue_move_order(event.position)
     elif event is InputEventScreenDrag and camera_dragging:
         var drag_delta: Vector2 = event.position - last_pointer
+        if drag_delta.length() > 2.0:
+            touch_moved = true
         last_pointer = event.position
         camera_yaw -= drag_delta.x * 0.004
         camera_pitch = clampf(camera_pitch + drag_delta.y * 0.003, 0.22, 1.25)
@@ -1116,12 +1126,34 @@ func _unhandled_input(event: InputEvent) -> void:
         elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             camera_distance = minf(420.0, camera_distance + 18.0)
         elif event.button_index == MOUSE_BUTTON_LEFT:
-            _issue_move_order(event.position)
+            if not _select_unit_at_screen_position(event.position):
+                _issue_move_order(event.position)
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         camera_yaw -= event.relative.x * 0.004
         camera_pitch = clampf(camera_pitch + event.relative.y * 0.003, 0.22, 1.25)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         _toggle_pause()
+
+func _select_unit_at_screen_position(screen_position: Vector2) -> bool:
+    if camera == null:
+        return false
+    var ray_origin := camera.project_ray_origin(screen_position)
+    var ray_end := ray_origin + camera.project_ray_normal(screen_position) * 600.0
+    var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end)
+    query.collision_mask = 2
+    var hit := get_world_3d().direct_space_state.intersect_ray(query)
+    if hit.is_empty():
+        return false
+    var collider := hit.get("collider") as CharacterBody3D
+    if collider == null:
+        return false
+    for unit in units:
+        if unit.alive and unit.actor == collider:
+            selected_unit = collider
+            _refresh_hud()
+            _refresh_loadout_status()
+            return true
+    return false
 
 func _issue_move_order(screen_position: Vector2) -> void:
     if not is_instance_valid(selected_unit):
