@@ -1400,6 +1400,20 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
         _add_box_mesh(root, Vector3(width, 0.42, 0.20), Vector3(0, height + 0.34, roof_side * depth * 0.5), interior_trim)
         _add_box_mesh(root, Vector3(0.20, 0.42, depth), Vector3(roof_side * width * 0.5, height + 0.34, 0), interior_trim)
     _add_box_mesh(root, Vector3(1.4, 0.82, 1.1), Vector3(width * 0.22, height + 0.72, -depth * 0.18), stone_material)
+    # Interior partitions create two usable rooms per floor, with a clear doorway beside the stairwell.
+    var room_wall_material := _make_material(Color(0.39, 0.37, 0.33), 0.98)
+    var room_door_x: float = width * 0.28
+    var room_gap_width: float = 1.72
+    var room_segment_left: float = maxf(0.25, room_door_x + width * 0.5 - room_gap_width * 0.5)
+    var room_segment_right: float = maxf(0.25, width * 0.5 - room_door_x - room_gap_width * 0.5)
+    var room_wall_height: float = minf(2.55, floor_height - 0.35)
+    for room_floor in range(floors):
+        var room_floor_y: float = float(room_floor) * floor_height + room_wall_height * 0.5 + 0.22
+        _add_box_mesh(root, Vector3(room_segment_left, room_wall_height, 0.18), Vector3(-width * 0.5 + room_segment_left * 0.5, room_floor_y, 0), room_wall_material)
+        _add_box_mesh(root, Vector3(room_segment_right, room_wall_height, 0.18), Vector3(room_door_x + room_gap_width * 0.5 + room_segment_right * 0.5, room_floor_y, 0), room_wall_material)
+        _add_box_mesh(root, Vector3(room_gap_width + 0.18, 0.22, 0.22), Vector3(room_door_x, room_floor_y + room_wall_height * 0.5 - 0.11, 0), interior_trim)
+        _add_building_collision_box(root, Vector3(room_segment_left, room_wall_height, 0.18), Vector3(-width * 0.5 + room_segment_left * 0.5, room_floor_y, 0))
+        _add_building_collision_box(root, Vector3(room_segment_right, room_wall_height, 0.18), Vector3(room_door_x + room_gap_width * 0.5 + room_segment_right * 0.5, room_floor_y, 0))
     # Interior collision is split into walls and floors rather than one solid block.
     _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, -depth * 0.5))
     var left_wall_width := maxf(0.25, door_center_x + width * 0.5 - door_half_width)
