@@ -124,7 +124,7 @@ function refreshVisibleTerrainChunks(){
   const key=cx+','+cz;if(terrainDoneKeys.has(key)||terrainQueuedKeys.has(key))continue;
   const c0=cx*TERRAIN_CHUNK_CELLS,c1=Math.min(c0+TERRAIN_CHUNK_CELLS,TERRAIN_CELLS);
   const r0=cz*TERRAIN_CHUNK_CELLS,r1=Math.min(r0+TERRAIN_CHUNK_CELLS,TERRAIN_CELLS);
-  const x0=tp.getX(r0*257+c0),x1=tp.getX(r0*257+c1),z0=tp.getZ(r0*257+c0),z1=tp.getZ(r1*257+c0);
+  const x0=tp.getX(r0*193+c0),x1=tp.getX(r0*193+c1),z0=tp.getZ(r0*193+c0),z1=tp.getZ(r1*193+c0);
   const minX=Math.min(x0,x1),maxX=Math.max(x0,x1),minZ=Math.min(z0,z1),maxZ=Math.max(z0,z1);
   const box=new THREE.Box3(new THREE.Vector3(minX,-4,minZ),new THREE.Vector3(maxX,7,maxZ));
   const center=box.getCenter(new THREE.Vector3());
@@ -286,13 +286,13 @@ self.onmessage=e=>{const m=e.data;if(m.type==='init'){craters=m.craters;segments
 `;
 let terrainWorkerId=0;
 function finishTerrainChunk(task,ys){
- let n=0;for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){const i=row*257+col;terrainPos[i*3+1]=ys[n++];}
+ let n=0;for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){const i=row*193+col;terrainPos[i*3+1]=ys[n++];}
  terrainDoneKeys.add(task.key);terrainCompleted+=(task.c1-task.c0+1)*(task.r1-task.r0+1);tp.needsUpdate=true;terrainNormalsDirty=true;
  if(!terrainReady&&terrainInitialTarget>0&&[...terrainInitialKeys].every(k=>terrainDoneKeys.has(k))){terrainReady=true;window.__frontlineBootStage='initial-visible-terrain-ready';}
  updateBackgroundProgress();requestAnimationFrame(runMapWorkStealingFrame);
 }
 function dispatchTerrainChunk(task){
- const xs=[],zs=[];for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){const i=row*257+col;xs.push(terrainPos[i*3]);zs.push(terrainPos[i*3+2]);}
+ const xs=[],zs=[];for(let row=task.r0;row<=task.r1;row++)for(let col=task.c0;col<=task.c1;col++){const i=row*193+col;xs.push(terrainPos[i*3]);zs.push(terrainPos[i*3+2]);}
  const worker=terrainWorkerPool.find(w=>!w.busy);
  if(!worker){terrainWorkerQueue.push(task);return}
  worker.busy=true;worker.task=task;terrainWorkerPending++;
