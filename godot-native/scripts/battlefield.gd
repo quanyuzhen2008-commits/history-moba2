@@ -55,6 +55,7 @@ var camera_mode := 0
 var loadout_panel: PanelContainer
 var loadout_status: Label
 var ammo_row_ui: HBoxContainer
+var weapon_row_ui: VBoxContainer
 var garage_controls_ui: VBoxContainer
 var fire_cooldown := 0.0
 var elapsed := 0.0
@@ -212,6 +213,28 @@ func _setup_ui() -> void:
     _add_panel_button(ammo_row_ui, "标准弹", _set_loadout.bind("standard"))
     _add_panel_button(ammo_row_ui, "穿甲弹", _set_loadout.bind("ap"))
     _add_panel_button(ammo_row_ui, "高爆弹", _set_loadout.bind("he"))
+    weapon_row_ui = VBoxContainer.new()
+    loadout_column.add_child(weapon_row_ui)
+    var rifle_row_one := HBoxContainer.new()
+    weapon_row_ui.add_child(rifle_row_one)
+    _add_panel_button(rifle_row_one, "AK-12", _set_weapon_profile.bind("AK-12"))
+    _add_panel_button(rifle_row_one, "AK-74M", _set_weapon_profile.bind("AK-74M"))
+    _add_panel_button(rifle_row_one, "M4A1", _set_weapon_profile.bind("M4A1"))
+    var rifle_row_two := HBoxContainer.new()
+    weapon_row_ui.add_child(rifle_row_two)
+    _add_panel_button(rifle_row_two, "HK416", _set_weapon_profile.bind("HK416"))
+    _add_panel_button(rifle_row_two, "SCAR-L", _set_weapon_profile.bind("SCAR-L"))
+    _add_panel_button(rifle_row_two, "PKM", _set_weapon_profile.bind("PKM"))
+    _add_panel_button(rifle_row_two, "SVD", _set_weapon_profile.bind("SVD"))
+    var attachment_row_one := HBoxContainer.new()
+    weapon_row_ui.add_child(attachment_row_one)
+    _add_panel_button(attachment_row_one, "红点/全息", _toggle_attachment.bind("optic_1x"))
+    _add_panel_button(attachment_row_one, "4倍镜", _toggle_attachment.bind("optic_4x"))
+    _add_panel_button(attachment_row_one, "消音器", _toggle_attachment.bind("suppressor"))
+    var attachment_row_two := HBoxContainer.new()
+    weapon_row_ui.add_child(attachment_row_two)
+    _add_panel_button(attachment_row_two, "垂直握把", _toggle_attachment.bind("vertical_grip"))
+    _add_panel_button(attachment_row_two, "扩容弹匣", _toggle_attachment.bind("extended_mag"))
     garage_controls_ui = VBoxContainer.new()
     loadout_column.add_child(garage_controls_ui)
     var garage_title := Label.new()
@@ -364,6 +387,7 @@ func _show_loadout_panel() -> void:
     if loadout_panel:
         loadout_panel.visible = true
         ammo_row_ui.visible = true
+        weapon_row_ui.visible = true
         garage_controls_ui.visible = false
         _refresh_loadout_status()
 
@@ -371,6 +395,7 @@ func _show_garage_panel() -> void:
     if loadout_panel:
         loadout_panel.visible = true
         ammo_row_ui.visible = false
+        weapon_row_ui.visible = false
         garage_controls_ui.visible = true
         _refresh_loadout_status()
 
@@ -382,8 +407,98 @@ func _refresh_loadout_status() -> void:
         return
     for unit in units:
         if unit.actor == selected_unit:
-            loadout_status.text = "%s | %s | 伤害 %.0f | 护甲 %.0f" % [selected_unit.name, String(unit.ammo), float(unit.weapon_damage), float(unit.armor)]
+            var attachments: Array = unit.get("attachments", [])
+            loadout_status.text = "%s | %s | 配件 %s | 伤害 %.0f | 护甲 %.0f" % [selected_unit.name, String(unit.get("weapon_name", "制式步枪")), ",".join(attachments), float(unit.weapon_damage), float(unit.armor)]
             return
+
+
+func _set_weapon_profile(profile: String) -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    for i in range(units.size()):
+        var unit: Dictionary = units[i]
+        if unit.actor != selected_unit or String(unit.kind) != "INFANTRY":
+            continue
+        var damage := 16.0
+        var magazine := 30
+        var reload_time := 2.2
+        match profile:
+            "AK-12":
+                damage = 17.0
+                magazine = 30
+                reload_time = 2.1
+            "AK-74M":
+                damage = 16.0
+                magazine = 30
+                reload_time = 2.2
+            "M4A1":
+                damage = 16.5
+                magazine = 30
+                reload_time = 2.0
+            "HK416":
+                damage = 17.0
+                magazine = 30
+                reload_time = 2.0
+            "SCAR-L":
+                damage = 18.0
+                magazine = 30
+                reload_time = 2.3
+            "PKM":
+                damage = 20.0
+                magazine = 100
+                reload_time = 4.2
+            "SVD":
+                damage = 27.0
+                magazine = 10
+                reload_time = 2.8
+        unit.weapon_name = profile
+        unit.base_weapon_damage = damage
+        unit.weapon_damage = damage
+        unit.magazine_size = magazine
+        unit.ammo_in_mag = magazine
+        unit.reserve_ammo = magazine * 4
+        unit.base_reload_duration = reload_time
+        unit.attachments = []
+        units[i] = unit
+        _refresh_loadout_status()
+        _refresh_hud()
+        return
+    if loadout_status:
+        loadout_status.text = "枪械配置仅适用于步兵单位"
+
+func _toggle_attachment(attachment: String) -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    for i in range(units.size()):
+        var unit: Dictionary = units[i]
+        if unit.actor != selected_unit or String(unit.kind) != "INFANTRY":
+            continue
+        var attachments: Array = unit.get("attachments", [])
+        if attachments.has(attachment):
+            attachments.erase(attachment)
+        else:
+            if attachment.begins_with("optic_"):
+                attachments.erase("optic_1x")
+                attachments.erase("optic_4x")
+            attachments.append(attachment)
+        unit.attachments = attachments
+        var base_damage := float(unit.get("base_weapon_damage", 16.0))
+        unit.weapon_damage = base_damage
+        unit.weapon_range = 90.0
+        unit.magazine_size = 30 if String(unit.get("weapon_name", "AK-12")) != "PKM" else 100
+        if attachments.has("optic_4x"):
+            unit.weapon_range = 125.0
+        if attachments.has("suppressor"):
+            unit.weapon_damage *= 0.94
+        if attachments.has("extended_mag"):
+            unit.magazine_size = int(float(unit.magazine_size) * 1.5)
+        unit.ammo_in_mag = mini(int(unit.ammo_in_mag), int(unit.magazine_size))
+        units[i] = unit
+        _refresh_loadout_status()
+        _refresh_hud()
+        return
+    if loadout_status:
+        loadout_status.text = "配件配置仅适用于步兵单位"
 
 func _set_loadout(ammo_type: String) -> void:
     if not is_instance_valid(selected_unit):
@@ -1156,7 +1271,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
