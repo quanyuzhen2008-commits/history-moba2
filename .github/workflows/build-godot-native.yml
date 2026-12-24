@@ -77,8 +77,8 @@ jobs:
           download_pbr() {
             asset="$1"
             for map in diff nor_dx rough; do
-              curl --fail --location --retry 3 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$asset/${asset}_${map}_2k.jpg" -o "godot-native/assets/textures/${asset}_${map}_2k.jpg"
-              test -s "godot-native/assets/textures/${asset}_${map}_2k.jpg"
+              curl --fail --location --retry 3 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/$asset/${asset}_${map}_4k.jpg" -o "godot-native/assets/textures/${asset}_${map}_4k.jpg"
+              test -s "godot-native/assets/textures/${asset}_${map}_4k.jpg"
             done
           }
           download_pbr dirt
