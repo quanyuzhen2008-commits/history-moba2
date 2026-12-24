@@ -639,8 +639,6 @@ func _build_terrain() -> void:
                 _create_terrain_chunk(x, z)
                 terrain_chunks_built[chunk] = true
                 terrain_chunks_completed += 1
-            else:
-                terrain_chunk_queue.append(chunk)
     ui_label.text = "普通战场 · 初始视野地形已就绪，远处区块按需生成"
     await get_tree().process_frame
 
