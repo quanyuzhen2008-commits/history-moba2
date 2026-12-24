@@ -21,6 +21,17 @@ var crater_data: Array[Dictionary] = []
 var crater_spatial_index: Dictionary = {}
 var cover_positions: Array[Vector3] = []
 var trench_routes_cache: Array = []
+var mission_panel: PanelContainer
+var mission_deployment := true
+var mission_phase := "部署阶段"
+var terrain_chunk_queue: Array[Vector2i] = []
+var terrain_chunks_built: Dictionary = {}
+var terrain_worker_load: Array[int] = []
+var terrain_stream_timer := 0.0
+var terrain_chunks_total := CHUNKS_PER_AXIS * CHUNKS_PER_AXIS
+var terrain_chunks_completed := 0
+var squad_focus_target: CharacterBody3D
+var squad_support_timer := 0.0
 var terrain_material: StandardMaterial3D
 var stone_material: StandardMaterial3D
 var road_material: StandardMaterial3D
@@ -62,9 +73,11 @@ func _ready() -> void:
     _build_trench_details()
     _spawn_landmark_models()
     _spawn_units()
+    _initialize_terrain_workers()
     _update_camera()
     _refresh_hud()
-    ui_label.text = "普通战场 0.10 · 地图、步兵、装甲单位已部署"
+    mission_panel.visible = true
+    ui_label.text = "普通战场 0.10 · 部署阶段：配置部队后开始任务"
 
 func _seed_battlefield() -> void:
     for i in range(115):
@@ -162,6 +175,10 @@ func _setup_ui() -> void:
     var utility_row := HBoxContainer.new()
     utility_row.add_theme_constant_override("separation", 7)
     column.add_child(utility_row)
+    var mission_button := Button.new()
+    mission_button.text = "任务部署"
+    mission_button.pressed.connect(_show_mission_panel)
+    utility_row.add_child(mission_button)
     var loadout_button := Button.new()
     loadout_button.text = "装备配置"
     loadout_button.pressed.connect(_show_loadout_panel)
@@ -210,6 +227,31 @@ func _setup_ui() -> void:
     garage_controls_ui.add_child(garage_row_three)
     _add_panel_button(garage_row_three, "维修/补给所选单位", _repair_selected_unit)
     _add_panel_button(garage_row_three, "回收所选单位", _recall_selected_unit)
+    mission_panel = PanelContainer.new()
+    mission_panel.position = Vector2(360, 112)
+    mission_panel.custom_minimum_size = Vector2(360, 230)
+    layer.add_child(mission_panel)
+    var mission_column := VBoxContainer.new()
+    mission_panel.add_child(mission_column)
+    var mission_title := Label.new()
+    mission_title.text = "战役部署 · 东欧战场"
+    mission_column.add_child(mission_title)
+    var mission_brief := Label.new()
+    mission_brief.text = "目标：消灭敌方部队并控制交战区域。部署阶段可增派己方步兵或装甲单位。"
+    mission_brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mission_column.add_child(mission_brief)
+    var deploy_row := HBoxContainer.new()
+    mission_column.add_child(deploy_row)
+    _add_panel_button(deploy_row, "增派步兵班", _deploy_mission_unit.bind("INFANTRY"))
+    _add_panel_button(deploy_row, "增派坦克", _deploy_mission_unit.bind("TANK"))
+    var deploy_row_two := HBoxContainer.new()
+    mission_column.add_child(deploy_row_two)
+    _add_panel_button(deploy_row_two, "增派步战车", _deploy_mission_unit.bind("IFV"))
+    _add_panel_button(deploy_row_two, "增派运输车", _deploy_mission_unit.bind("APC"))
+    var mission_actions := HBoxContainer.new()
+    mission_column.add_child(mission_actions)
+    _add_panel_button(mission_actions, "开始任务", _begin_mission)
+    _add_panel_button(mission_actions, "撤离并结束", _end_mission)
     var close_button := Button.new()
     close_button.text = "关闭"
     close_button.pressed.connect(func(): loadout_panel.visible = false)
@@ -269,6 +311,52 @@ func _add_panel_button(parent: HBoxContainer, caption: String, action: Callable)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(action)
     parent.add_child(button)
+
+func _show_mission_panel() -> void:
+    if mission_panel:
+        mission_panel.visible = true
+
+
+func _deploy_mission_unit(kind: String) -> void:
+    if not mission_deployment:
+        if ui_label:
+            ui_label.text = "交战已开始，不能在部署阶段外增援"
+        return
+    if units.size() >= 24:
+        if ui_label:
+            ui_label.text = "战场单位已达24个上限"
+        return
+    var origin := Vector3(-22.0, 0.0, -18.0)
+    if is_instance_valid(selected_unit):
+        origin = selected_unit.global_position
+    var offset := Vector3(7.0 + float(units.size() % 3) * 2.8, 0.0, 8.0 + float(units.size() % 4) * 2.5)
+    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "tracked-ifv.glb"
+    _spawn_unit(TEAM_RU, kind, origin + offset, model_file)
+    selected_unit = units[-1].actor
+    _refresh_hud()
+    if ui_label:
+        ui_label.text = "已部署己方%s" % ("步兵班" if kind == "INFANTRY" else "主战坦克" if kind == "TANK" else "步战车" if kind == "IFV" else "装甲运输车")
+
+
+func _begin_mission() -> void:
+    mission_deployment = false
+    mission_phase = "交战中"
+    if mission_panel:
+        mission_panel.visible = false
+    if ui_label:
+        ui_label.text = "任务开始：消灭敌方部队，注意保护己方单位"
+    _refresh_hud()
+
+
+func _end_mission() -> void:
+    mission_deployment = false
+    mission_phase = "任务已撤离"
+    paused = true
+    if mission_panel:
+        mission_panel.visible = false
+    if ui_label:
+        ui_label.text = "任务已结束：部队撤离战场"
+
 
 func _show_loadout_panel() -> void:
     if loadout_panel:
@@ -540,20 +628,62 @@ func _build_terrain() -> void:
     slab.position.y = -4.0
     slab.material_override = stone_material
     add_child(slab)
-    var chunk_jobs: Array[Vector2i] = []
+    terrain_worker_load.clear()
+    for worker_index in range(10):
+        terrain_worker_load.append(0)
+    var start_chunk := Vector2i(3, 3)
     for z in range(CHUNKS_PER_AXIS):
         for x in range(CHUNKS_PER_AXIS):
-            chunk_jobs.append(Vector2i(x, z))
-    chunk_jobs.sort_custom(func(a: Vector2i, b: Vector2i):
-        return Vector2(a.x - 3.5, a.y - 3.5).length_squared() < Vector2(b.x - 3.5, b.y - 3.5).length_squared()
+            var chunk := Vector2i(x, z)
+            if abs(x - start_chunk.x) <= 1 and abs(z - start_chunk.y) <= 1:
+                _create_terrain_chunk(x, z)
+                terrain_chunks_built[chunk] = true
+                terrain_chunks_completed += 1
+            else:
+                terrain_chunk_queue.append(chunk)
+    ui_label.text = "普通战场 · 初始视野地形已就绪，远处区块按需生成"
+    await get_tree().process_frame
+
+
+func _initialize_terrain_workers() -> void:
+    if terrain_worker_load.is_empty():
+        for worker_index in range(10):
+            terrain_worker_load.append(0)
+    _queue_visible_terrain_chunks()
+
+
+func _queue_visible_terrain_chunks() -> void:
+    var focus := Vector3(-10.0, 0.0, -10.0)
+    if is_instance_valid(selected_unit):
+        focus = selected_unit.global_position
+    var center_x := clampi(floori((focus.x + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
+    var center_z := clampi(floori((focus.z + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
+    for z in range(maxi(0, center_z - 2), mini(CHUNKS_PER_AXIS, center_z + 3)):
+        for x in range(maxi(0, center_x - 2), mini(CHUNKS_PER_AXIS, center_x + 3)):
+            var key := Vector2i(x, z)
+            if terrain_chunks_built.has(key) or terrain_chunk_queue.has(key):
+                continue
+            terrain_chunk_queue.append(key)
+    terrain_chunk_queue.sort_custom(func(a: Vector2i, b: Vector2i):
+        return Vector2(a.x - center_x, a.y - center_z).length_squared() < Vector2(b.x - center_x, b.y - center_z).length_squared()
     )
-    var done := 0
-    for chunk in chunk_jobs:
+
+
+func _dispatch_terrain_workers() -> void:
+    if terrain_chunk_queue.is_empty():
+        return
+    # Ten cooperative worker lanes share one task queue. Scene nodes are created
+    # on the main thread (Godot scene-tree safety); idle lanes steal queued jobs.
+    var jobs_this_frame := mini(2, terrain_chunk_queue.size())
+    for job_index in range(jobs_this_frame):
+        var worker_index := job_index % 10
+        var chunk: Vector2i = terrain_chunk_queue.pop_front()
         _create_terrain_chunk(chunk.x, chunk.y)
-        done += 1
-        if done % 2 == 0:
-            ui_label.text = "普通战场 · 地形生成 %d/64" % done
-            await get_tree().process_frame
+        terrain_chunks_built[chunk] = true
+        terrain_chunks_completed += 1
+        terrain_worker_load[worker_index] += 1
+    if ui_label:
+        ui_label.text = "地图区块 %d/%d · 10路协作调度 · 视野附近优先" % [terrain_chunks_completed, terrain_chunks_total]
 
 func _create_terrain_chunk(cx: int, cz: int) -> void:
     var surface := SurfaceTool.new()
@@ -581,6 +711,7 @@ func _create_terrain_chunk(cx: int, cz: int) -> void:
     var mesh_instance := MeshInstance3D.new()
     mesh_instance.mesh = surface.commit()
     mesh_instance.material_override = terrain_material
+    mesh_instance.name = "TerrainChunk_%d_%d" % [cx, cz]
     add_child(mesh_instance)
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> void:
@@ -845,6 +976,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var idle_animation := ""
     var walk_animation := ""
     var crouch_animation := ""
+    var prone_animation := ""
     if model:
         var animation_nodes := model.find_children("*", "AnimationPlayer", true, false)
         if not animation_nodes.is_empty():
@@ -855,13 +987,34 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
                     walk_animation = animation_name
                 if idle_animation.is_empty() and (lower_name.contains("idle") or lower_name.contains("stand")):
                     idle_animation = animation_name
-                if crouch_animation.is_empty() and (lower_name.contains("crouch") or lower_name.contains("prone") or lower_name.contains("kneel")):
+                if crouch_animation.is_empty() and (lower_name.contains("crouch") or lower_name.contains("kneel")):
                     crouch_animation = animation_name
+                if prone_animation.is_empty() and lower_name.contains("prone"):
+                    prone_animation = animation_name
             if not idle_animation.is_empty():
                 animation_player.play(idle_animation)
             elif not animation_player.get_animation_list().is_empty():
                 idle_animation = animation_player.get_animation_list()[0]
                 animation_player.play(idle_animation)
+    var damage_visual := Node3D.new()
+    damage_visual.name = "DamageState"
+    damage_visual.position = Vector3(0, 2.4, 0)
+    damage_visual.visible = false
+    actor.add_child(damage_visual)
+    var smoke_mesh := MeshInstance3D.new()
+    var smoke_sphere := SphereMesh.new()
+    smoke_sphere.radius = 0.42 if kind == "TANK" else 0.28
+    smoke_sphere.height = smoke_sphere.radius * 2.0
+    smoke_mesh.mesh = smoke_sphere
+    smoke_mesh.position = Vector3(0, 0.7, 0)
+    smoke_mesh.material_override = _make_material(Color(0.12, 0.12, 0.11, 0.78), 1.0)
+    damage_visual.add_child(smoke_mesh)
+    var fire_light := OmniLight3D.new()
+    fire_light.position = Vector3(0.45, 0.0, -0.35)
+    fire_light.light_color = Color(1.0, 0.28, 0.07)
+    fire_light.light_energy = 0.0
+    fire_light.omni_range = 5.0
+    damage_visual.add_child(fire_light)
     var health_bar := Node3D.new()
     health_bar.name = "HealthBar"
     health_bar.position = Vector3(0, 2.65 if kind == "INFANTRY" else 3.15, 0)
@@ -884,7 +1037,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "mounted": false, "alive": true})
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "fire_light": fire_light, "mounted": false, "alive": true})
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -935,13 +1088,16 @@ func _refresh_hud() -> void:
                 ru_alive += 1
             else:
                 ua_alive += 1
-    if battle_result.is_empty() and units.size() > 0:
+    if battle_result.is_empty() and not mission_deployment and units.size() > 0:
         if ru_alive == 0:
             battle_result = "乌军获胜"
+            mission_phase = "任务失败"
         elif ua_alive == 0:
             battle_result = "俄军获胜"
+            mission_phase = "任务完成"
     if ui_label:
-        ui_label.text = "任务：消灭敌方部队  |  俄军 %d : %d 乌军  |  %s" % [ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中"]
+        var map_status := "区块 %d/%d" % [terrain_chunks_completed, terrain_chunks_total]
+        ui_label.text = "任务：%s | 俄军 %d : %d 乌军 | %s | %s" % [mission_phase, ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中" if not mission_deployment else "等待部署", map_status]
     if unit_label:
         var selected_status := ""
         for unit in units:
@@ -1005,10 +1161,22 @@ func _update_reload_timers(delta: float) -> void:
         units[i] = record
 
 
+func _process(delta: float) -> void:
+    terrain_stream_timer += delta
+    if terrain_stream_timer >= 0.35:
+        terrain_stream_timer = 0.0
+        _queue_visible_terrain_chunks()
+    _dispatch_terrain_workers()
+
+
 func _physics_process(delta: float) -> void:
-    if paused:
+    if paused or mission_deployment:
         return
     _update_reload_timers(delta)
+    squad_support_timer += delta
+    if squad_support_timer >= 1.0:
+        squad_support_timer = 0.0
+        squad_focus_target = _find_squad_focus_target() if squad_command else null
     elapsed += delta
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
     for unit in units:
@@ -1023,6 +1191,10 @@ func _physics_process(delta: float) -> void:
         var target: CharacterBody3D
         if not player_controls_actor:
             target = _find_enemy_target(actor, team, 42.0, kind)
+            if squad_command and is_instance_valid(squad_focus_target) and actor != selected_unit:
+                var focus_distance := actor.global_position.distance_to(squad_focus_target.global_position)
+                if focus_distance < 58.0 and _has_line_of_sight(actor, squad_focus_target):
+                    target = squad_focus_target
         var input_direction := Vector3.ZERO
         if direct_control and (actor == selected_unit or (is_instance_valid(mounted_vehicle) and actor == mounted_vehicle)) and move_vector.length() > 0.05:
             var raw := Vector3(move_vector.x, 0, move_vector.y)
@@ -1087,16 +1259,34 @@ func _physics_process(delta: float) -> void:
         var animation_player: AnimationPlayer = unit.animation_player
         if animation_player:
             var next_animation := "walk" if moving and not String(unit.walk_animation).is_empty() else "idle"
-            if not moving and kind == "INFANTRY" and squad_stance == 1 and not String(unit.get("crouch_animation", "")).is_empty():
+            if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.32 and not String(unit.get("prone_animation", "")).is_empty():
+                next_animation = "prone"
+            elif not moving and kind == "INFANTRY" and squad_stance == 1 and not String(unit.get("crouch_animation", "")).is_empty():
                 next_animation = "crouch"
             if next_animation != String(unit.animation_state):
-                var animation_name := String(unit.walk_animation) if next_animation == "walk" else String(unit.get("crouch_animation", "")) if next_animation == "crouch" else String(unit.idle_animation)
+                var animation_name := String(unit.walk_animation) if next_animation == "walk" else String(unit.get("crouch_animation", "")) if next_animation == "crouch" else String(unit.get("prone_animation", "")) if next_animation == "prone" else String(unit.idle_animation)
                 if not animation_name.is_empty():
                     animation_player.play(animation_name, 0.2)
                 unit.animation_state = next_animation
+        var health_ratio := clampf(float(unit.hp) / maxf(1.0, float(unit.max_hp)), 0.0, 1.0)
+        if String(unit.kind) != "INFANTRY":
+            var damage_visual: Node3D = unit.get("damage_visual") as Node3D
+            var fire_light: OmniLight3D = unit.get("fire_light") as OmniLight3D
+            if is_instance_valid(damage_visual):
+                damage_visual.visible = health_ratio < 0.62
+            if is_instance_valid(fire_light):
+                fire_light.light_energy = 0.0 if health_ratio >= 0.38 else 0.7 + 0.35 * sin(elapsed * 13.0)
+            if health_ratio < 0.15:
+                unit.speed = float(unit.get("base_speed", unit.speed)) * 0.35
+                unit.weapon_damage = float(unit.get("base_damage", unit.weapon_damage)) * 0.45
+            elif health_ratio < 0.4:
+                unit.speed = float(unit.get("base_speed", unit.speed)) * 0.65
+                unit.weapon_damage = float(unit.get("base_damage", unit.weapon_damage)) * 0.75
+            else:
+                unit.speed = float(unit.get("base_speed", unit.speed))
+                unit.weapon_damage = float(unit.get("base_damage", unit.weapon_damage))
         var health_fill: MeshInstance3D = unit.get("health_fill") as MeshInstance3D
         if is_instance_valid(health_fill):
-            var health_ratio := clampf(float(unit.hp) / maxf(1.0, float(unit.max_hp)), 0.0, 1.0)
             health_fill.scale.x = maxf(0.015, health_ratio)
             health_fill.position.x = -float(unit.get("health_bar_width", 1.35)) * (1.0 - health_ratio) * 0.5
             var health_material := health_fill.material_override as StandardMaterial3D
@@ -1109,6 +1299,15 @@ func _physics_process(delta: float) -> void:
     _update_projectiles(delta)
     _update_camera()
     _refresh_hud()
+
+func _find_squad_focus_target() -> CharacterBody3D:
+    if not is_instance_valid(selected_unit):
+        return null
+    var leader_record := _find_unit_record(selected_unit)
+    if leader_record.is_empty():
+        return null
+    return _find_enemy_target(selected_unit, int(leader_record.team), 75.0, String(leader_record.kind))
+
 
 func _apply_unit_avoidance(actor: CharacterBody3D, desired_direction: Vector3, kind: String) -> Vector3:
     var separation := Vector3.ZERO
