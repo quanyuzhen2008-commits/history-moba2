@@ -1555,14 +1555,25 @@ func _add_building_facades(root: Node3D, width: float, height: float, depth: flo
                     _add_box_mesh(root, Vector3(0.12, opening_height, 0.16), Vector3(cursor + opening_width * 0.5 + frame_side * opening_width * 0.47, opening_y, z + face * 0.18), trim)
                 _add_box_mesh(root, Vector3(opening_width, 0.12, 0.16), Vector3(cursor + opening_width * 0.5, opening_y + opening_height * 0.48, z + face * 0.18), trim)
                 _add_box_mesh(root, Vector3(opening_width, 0.12, 0.16), Vector3(cursor + opening_width * 0.5, opening_y - opening_height * 0.48, z + face * 0.18), trim)
+                # Window mullions, recessed shadow reveal and projecting concrete drip edge.
+                _add_box_mesh(root, Vector3(0.075, opening_height * 0.82, 0.09), Vector3(cursor + opening_width * 0.5, opening_y, z + face * 0.23), trim)
+                _add_box_mesh(root, Vector3(opening_width + 0.30, 0.10, 0.28), Vector3(cursor + opening_width * 0.5, opening_y + opening_height * 0.56, z + face * 0.10), concrete)
+                if rng.randf() > 0.68:
+                    var shutter := _add_box_mesh(root, Vector3(opening_width * 0.86, 0.10, 0.12), Vector3(cursor + opening_width * 0.5, opening_y - opening_height * 0.40, z + face * 0.24), trim)
+                    shutter.rotation.z = rng.randf_range(-0.06, 0.06)
                 cursor += opening_width
             var final_width := width * 0.5 - cursor
             if final_width > 0.1:
                 _add_box_mesh(root, Vector3(final_width, floor_height, 0.24), Vector3(cursor + final_width * 0.5, mid, z), wall)
         # External concrete sill and balcony lip on selected upper-floor bays.
         if floor_index > 0 and floor_index % 2 == 1:
-            _add_box_mesh(root, Vector3(width * 0.72, 0.16, 1.15), Vector3(0, bottom + 0.45, depth * 0.5 + 0.62), concrete)
-            _add_box_mesh(root, Vector3(width * 0.72, 0.65, 0.10), Vector3(0, bottom + 0.78, depth * 0.5 + 1.12), trim)
+            var balcony_z := depth * 0.5 + 0.62
+            _add_box_mesh(root, Vector3(width * 0.72, 0.16, 1.15), Vector3(0, bottom + 0.45, balcony_z), concrete)
+            _add_box_mesh(root, Vector3(width * 0.72, 0.12, 0.10), Vector3(0, bottom + 1.02, balcony_z + 0.52), trim)
+            _add_box_mesh(root, Vector3(width * 0.72, 0.12, 0.10), Vector3(0, bottom + 0.52, balcony_z + 0.52), trim)
+            for rail_index in range(7):
+                var rail_x := -width * 0.36 + float(rail_index) * (width * 0.12)
+                _add_box_mesh(root, Vector3(0.075, 0.52, 0.075), Vector3(rail_x, bottom + 0.78, balcony_z + 0.52), trim)
     # Main entrance, door leaf, lintel and drain pipes.
     _add_box_mesh(root, Vector3(1.55, 2.35, 0.16), Vector3(-width * 0.24, 1.18, depth * 0.5 + 0.20), trim)
     _add_box_mesh(root, Vector3(1.30, 2.12, 0.10), Vector3(-width * 0.24, 1.08, depth * 0.5 + 0.28), concrete)
@@ -1579,6 +1590,17 @@ func _add_building_facades(root: Node3D, width: float, height: float, depth: flo
         _add_box_mesh(root, Vector3(0.9, 0.12, 0.68), Vector3(equipment_x, height + 0.96, -depth * 0.12), trim)
     for side in [-1.0, 1.0]:
         _add_box_mesh(root, Vector3(0.12, height, 0.12), Vector3(side * (width * 0.5 - 0.18), height * 0.5, -depth * 0.5 - 0.18), trim)
+        _add_box_mesh(root, Vector3(0.10, height, 0.10), Vector3(side * (width * 0.5 - 0.30), height * 0.5, depth * 0.5 + 0.23), trim)
+    # Exterior AC condenser units with grille slats, brackets and cable conduits.
+    for ac_floor in range(floors):
+        if ac_floor % 2 == 0:
+            var ac_y := float(ac_floor) * floor_height + 1.35
+            var ac_x := width * 0.30
+            _add_box_mesh(root, Vector3(0.95, 0.62, 0.42), Vector3(ac_x, ac_y, depth * 0.5 + 0.38), concrete)
+            _add_box_mesh(root, Vector3(0.72, 0.42, 0.06), Vector3(ac_x, ac_y, depth * 0.5 + 0.62), trim)
+            for grille_line in range(5):
+                _add_box_mesh(root, Vector3(0.58, 0.035, 0.035), Vector3(ac_x, ac_y - 0.16 + float(grille_line) * 0.08, depth * 0.5 + 0.67), concrete)
+            _add_box_mesh(root, Vector3(1.10, 0.08, 0.58), Vector3(ac_x, ac_y - 0.38, depth * 0.5 + 0.38), trim)
 
 func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3, material: Material) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
