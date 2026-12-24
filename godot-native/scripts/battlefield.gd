@@ -1394,23 +1394,23 @@ func _build_vegetation() -> void:
         placed += 1
     # Scattered blasted trunks and snapped branches create a damaged tree line.
     for dead_index in range(24):
-        var x := rng.randf_range(-320.0, 320.0)
-        var z := rng.randf_range(-320.0, 320.0)
-        if absf(z) < 32.0 or _distance_to_trench(x, z) < 7.0:
+        var dead_x := rng.randf_range(-320.0, 320.0)
+        var dead_z := rng.randf_range(-320.0, 320.0)
+        if absf(dead_z) < 32.0 or _distance_to_trench(dead_x, dead_z) < 7.0:
             continue
-        var ground_y := _terrain_height(x, z)
-        var trunk_height := rng.randf_range(2.8, 5.2)
-        var trunk := MeshInstance3D.new()
-        var trunk_mesh := CylinderMesh.new()
-        trunk_mesh.top_radius = 0.08
-        trunk_mesh.bottom_radius = 0.28
-        trunk_mesh.height = trunk_height
-        trunk.mesh = trunk_mesh
-        trunk.material_override = dead_bark
-        trunk.position = Vector3(x, ground_y + trunk_height * 0.5, z)
-        trunk.rotation.z = rng.randf_range(-0.24, 0.24)
-        trunk.rotation.x = rng.randf_range(-0.18, 0.18)
-        add_child(trunk)
+        var dead_ground_y := _terrain_height(dead_x, dead_z)
+        var dead_trunk_height := rng.randf_range(2.8, 5.2)
+        var dead_trunk := MeshInstance3D.new()
+        var dead_trunk_mesh := CylinderMesh.new()
+        dead_trunk_mesh.top_radius = 0.08
+        dead_trunk_mesh.bottom_radius = 0.28
+        dead_trunk_mesh.height = dead_trunk_height
+        dead_trunk.mesh = dead_trunk_mesh
+        dead_trunk.material_override = dead_bark
+        dead_trunk.position = Vector3(dead_x, dead_ground_y + dead_trunk_height * 0.5, dead_z)
+        dead_trunk.rotation.dead_z = rng.randf_range(-0.24, 0.24)
+        dead_trunk.rotation.dead_x = rng.randf_range(-0.18, 0.18)
+        add_child(dead_trunk)
         for branch_index in range(4):
             var branch := MeshInstance3D.new()
             var branch_mesh := CylinderMesh.new()
@@ -1419,16 +1419,16 @@ func _build_vegetation() -> void:
             branch_mesh.height = rng.randf_range(1.0, 2.1)
             branch.mesh = branch_mesh
             branch.material_override = dead_branch
-            branch.position = Vector3(x + rng.randf_range(-0.45, 0.45), ground_y + trunk_height * rng.randf_range(0.48, 0.88), z + rng.randf_range(-0.45, 0.45))
-            branch.rotation.z = rng.randf_range(-1.1, 1.1)
-            branch.rotation.x = rng.randf_range(-0.9, 0.9)
+            branch.position = Vector3(dead_x + rng.randf_range(-0.45, 0.45), dead_ground_y + dead_trunk_height * rng.randf_range(0.48, 0.88), dead_z + rng.randf_range(-0.45, 0.45))
+            branch.rotation.dead_z = rng.randf_range(-1.1, 1.1)
+            branch.rotation.dead_x = rng.randf_range(-0.9, 0.9)
             add_child(branch)
     # Low vegetation patches break up empty ground without carpeting roads and trenches.
     var grass_material := _make_material(Color(0.28, 0.31, 0.19), 1.0)
     for patch_index in range(95):
-        var x := rng.randf_range(-340.0, 340.0)
-        var z := rng.randf_range(-340.0, 340.0)
-        if absf(z) < 24.0 or _distance_to_trench(x, z) < 5.0:
+        var patch_x := rng.randf_range(-340.0, 340.0)
+        var patch_z := rng.randf_range(-340.0, 340.0)
+        if absf(patch_z) < 24.0 or _distance_to_trench(patch_x, patch_z) < 5.0:
             continue
         for blade_index in range(3):
             var blade := MeshInstance3D.new()
@@ -1438,8 +1438,8 @@ func _build_vegetation() -> void:
             blade_mesh.height = rng.randf_range(0.35, 0.72)
             blade.mesh = blade_mesh
             blade.material_override = grass_material
-            blade.position = Vector3(x + rng.randf_range(-0.45, 0.45), _terrain_height(x, z) + blade_mesh.height * 0.5, z + rng.randf_range(-0.45, 0.45))
-            blade.rotation.z = rng.randf_range(-0.35, 0.35)
+            blade.position = Vector3(patch_x + rng.randf_range(-0.45, 0.45), _terrain_height(patch_x, patch_z) + blade_mesh.height * 0.5, patch_z + rng.randf_range(-0.45, 0.45))
+            blade.rotation.patch_z = rng.randf_range(-0.35, 0.35)
             add_child(blade)
 
 
