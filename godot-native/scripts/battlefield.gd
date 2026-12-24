@@ -671,9 +671,15 @@ func _spawn_landmark_models() -> void:
     _load_model("tyre-and-pallet-barricade.glb", Vector3(156, _terrain_height(156, 132), 132), Vector3(5, 2, 3))
 
 func _load_model(file_name: String, position_value: Vector3, desired_size: Vector3) -> Node3D:
-    var packed := load("res://assets/models/" + file_name) as PackedScene
+    var model_path := "res://assets/models/" + file_name
+    # Avoid ResourceLoader errors for optional art assets that are intentionally
+    # represented by procedural fallbacks in the native/mobile build.
+    if not FileAccess.file_exists(model_path):
+        push_warning("可选模型未提供，使用程序化替代： " + file_name)
+        return _create_landmark_fallback(file_name, position_value, desired_size)
+    var packed := load(model_path) as PackedScene
     if packed == null:
-        push_warning("模型缺失，启用程序化战场模型： " + file_name)
+        push_warning("模型无法导入，使用程序化替代： " + file_name)
         return _create_landmark_fallback(file_name, position_value, desired_size)
     var instance := packed.instantiate() as Node3D
     if instance == null:
