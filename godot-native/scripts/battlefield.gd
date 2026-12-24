@@ -45,6 +45,7 @@ func _ready() -> void:
     _build_roads()
     _build_town()
     _build_trench_details()
+    _spawn_landmark_models()
     _spawn_units()
     _update_camera()
     _refresh_hud()
@@ -156,6 +157,11 @@ func _setup_ui() -> void:
     next_button.custom_minimum_size = Vector2(110, 60)
     next_button.pressed.connect(_select_next_unit)
     controls.add_child(next_button)
+    var mode_button := Button.new()
+    mode_button.text = "直接控制：关"
+    mode_button.custom_minimum_size = Vector2(145, 60)
+    mode_button.pressed.connect(_toggle_control_mode.bind(mode_button))
+    controls.add_child(mode_button)
     var pause_button := Button.new()
     pause_button.text = "暂停"
     pause_button.custom_minimum_size = Vector2(90, 60)
@@ -169,6 +175,14 @@ func _add_move_button(parent: HBoxContainer, caption: String, direction: Vector2
     button.button_down.connect(func(): move_vector = direction)
     button.button_up.connect(func(): move_vector = Vector2.ZERO)
     parent.add_child(button)
+
+func _toggle_control_mode(button: Button) -> void:
+    direct_control = not direct_control
+    button.text = "直接控制：开" if direct_control else "直接控制：关"
+    move_vector = Vector2.ZERO
+    if ui_label:
+        ui_label.text = "直接控制所选单位" if direct_control else "指挥模式：单位按命令与AI行动"
+
 
 func _toggle_pause() -> void:
     paused = not paused
@@ -605,7 +619,7 @@ func _physics_process(delta: float) -> void:
         var kind: String = unit.kind
         var target: CharacterBody3D = _find_enemy_target(actor, team, 42.0)
         var input_direction := Vector3.ZERO
-        if actor == selected_unit and move_vector.length() > 0.05:
+        if direct_control and actor == selected_unit and move_vector.length() > 0.05:
             var raw := Vector3(move_vector.x, 0, move_vector.y)
             input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
             unit.has_target = false
