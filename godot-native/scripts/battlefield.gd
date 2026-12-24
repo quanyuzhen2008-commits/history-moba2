@@ -867,6 +867,40 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
             cheek.rotation.z = side * -0.14
         _add_box_mesh(detail_root, Vector3(2.28, 0.48, 0.96), Vector3(0.0, 1.98, 1.48), armor)
         _add_box_mesh(detail_root, Vector3(0.32, 0.28, 0.50), Vector3(0.78, 2.54, 0.12), dark_metal)
+    # Variant-specific hull kits make each garage choice readable beyond its paint color.
+    if variant == "T-72B3":
+        _add_box_mesh(detail_root, Vector3(2.62, 0.42, 1.10), Vector3(0, 1.22, -2.38), armor)
+        for side in [-1.0, 1.0]:
+            _add_box_mesh(detail_root, Vector3(0.22, 0.54, 3.45), Vector3(side * 1.53, 1.18, -0.12), dark_metal)
+            _add_box_mesh(detail_root, Vector3(0.62, 0.44, 0.52), Vector3(side * 1.62, 1.66, 1.78), armor)
+    elif variant == "T-90M":
+        _add_box_mesh(detail_root, Vector3(2.72, 0.54, 1.16), Vector3(0, 1.30, -2.32), armor)
+        for side in [-1.0, 1.0]:
+            _add_box_mesh(detail_root, Vector3(0.24, 0.62, 3.62), Vector3(side * 1.58, 1.22, -0.08), dark_metal)
+            for slat in range(4):
+                var slat_bar := _add_box_mesh(detail_root, Vector3(0.08, 0.58, 0.08), Vector3(side * 1.82, 1.35, 0.82 + float(slat) * 0.30), armor)
+                slat_bar.rotation.x = -0.18
+    elif variant == "M1A1":
+        _add_box_mesh(detail_root, Vector3(2.82, 0.48, 1.20), Vector3(0, 1.32, -2.25), armor)
+        for side in [-1.0, 1.0]:
+            for skirt_panel in range(4):
+                var skirt := _add_box_mesh(detail_root, Vector3(0.20, 0.68, 0.86), Vector3(side * 1.64, 1.12, -1.30 + float(skirt_panel) * 0.90), armor)
+                skirt.rotation.z = side * -0.035
+            _add_box_mesh(detail_root, Vector3(0.30, 0.52, 0.58), Vector3(side * 1.48, 1.74, 1.88), dark_metal)
+    elif variant == "豹2A6":
+        _add_box_mesh(detail_root, Vector3(2.90, 0.52, 1.26), Vector3(0, 1.34, -2.28), armor)
+        for side in [-1.0, 1.0]:
+            for skirt_panel in range(5):
+                var leopard_skirt := _add_box_mesh(detail_root, Vector3(0.22, 0.72, 0.72), Vector3(side * 1.68, 1.15, -1.52 + float(skirt_panel) * 0.78), armor)
+                leopard_skirt.rotation.z = side * -0.045
+        _add_box_mesh(detail_root, Vector3(2.10, 0.48, 0.84), Vector3(0, 1.70, 2.00), dark_metal)
+    # Common functional-looking fittings: headlights, tow eyes and engine-deck grilles.
+    var lamp_material := _make_material(Color(0.78, 0.69, 0.42), 0.28)
+    for lamp_side in [-1.0, 1.0]:
+        _add_box_mesh(detail_root, Vector3(0.18, 0.16, 0.12), Vector3(lamp_side * 1.08, 1.25, -2.72), lamp_material)
+        _add_box_mesh(detail_root, Vector3(0.20, 0.12, 0.18), Vector3(lamp_side * 1.38, 0.88, 2.78), dark_metal)
+    for grille_index in range(5):
+        _add_box_mesh(detail_root, Vector3(0.09, 0.035, 0.62), Vector3(-0.38 + float(grille_index) * 0.19, 1.54, 2.16), dark_metal)
     # Shared visible periscope and commander optic blocks.
     for optic_index in range(3):
         var optic := _add_box_mesh(detail_root, Vector3(0.22, 0.16, 0.24), Vector3(-0.62 + float(optic_index) * 0.62, 2.42, -0.72), dark_metal)
