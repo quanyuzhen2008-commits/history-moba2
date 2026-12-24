@@ -248,6 +248,12 @@ func _setup_ui() -> void:
     garage_controls_ui.add_child(garage_row_two)
     _add_panel_button(garage_row_two, "步战车", _spawn_garage_unit.bind("IFV"))
     _add_panel_button(garage_row_two, "装甲运输车", _spawn_garage_unit.bind("APC"))
+    var tank_variant_row := HBoxContainer.new()
+    garage_controls_ui.add_child(tank_variant_row)
+    _add_panel_button(tank_variant_row, "T-72B3", _spawn_garage_vehicle_variant.bind("T-72B3"))
+    _add_panel_button(tank_variant_row, "T-90M", _spawn_garage_vehicle_variant.bind("T-90M"))
+    _add_panel_button(tank_variant_row, "M1A1", _spawn_garage_vehicle_variant.bind("M1A1"))
+    _add_panel_button(tank_variant_row, "豹2A6", _spawn_garage_vehicle_variant.bind("豹2A6"))
     var garage_row_three := HBoxContainer.new()
     garage_controls_ui.add_child(garage_row_three)
     _add_panel_button(garage_row_three, "维修/补给所选单位", _repair_selected_unit)
@@ -408,7 +414,7 @@ func _refresh_loadout_status() -> void:
     for unit in units:
         if unit.actor == selected_unit:
             var attachments: Array = unit.get("attachments", [])
-            loadout_status.text = "%s | %s | 配件 %s | 伤害 %.0f | 护甲 %.0f" % [selected_unit.name, String(unit.get("weapon_name", "制式步枪")), ",".join(attachments), float(unit.weapon_damage), float(unit.armor)]
+            loadout_status.text = "%s | %s | 配件 %s | 伤害 %.0f | 护甲 %.0f" % [selected_unit.name, String(unit.get("weapon_name", "制式步枪")), str(attachments), float(unit.weapon_damage), float(unit.armor)]
             return
 
 
@@ -548,6 +554,92 @@ func _spawn_garage_unit(kind: String) -> void:
     selected_unit = units[-1].actor
     _refresh_hud()
     _refresh_loadout_status()
+
+
+func _spawn_garage_vehicle_variant(variant: String) -> void:
+    if units.size() >= 24:
+        if loadout_status:
+            loadout_status.text = "战场单位已达24个上限"
+        return
+    var team := TEAM_RU
+    if not _find_unit_record(selected_unit).is_empty():
+        team = int(_find_unit_record(selected_unit).team)
+    var origin := selected_unit.global_position if is_instance_valid(selected_unit) else Vector3(-12, 0, -12)
+    _spawn_unit(team, "TANK", origin + Vector3(12.0, 0.0, 9.0), "main-battle-tank.glb")
+    var index := units.size() - 1
+    var record: Dictionary = units[index]
+    record.vehicle_variant = variant
+    match variant:
+        "T-72B3":
+            record.armor = 82.0
+            record.weapon_damage = 44.0
+            record.speed = 13.0
+        "T-90M":
+            record.armor = 96.0
+            record.weapon_damage = 48.0
+            record.speed = 12.0
+        "M1A1":
+            record.armor = 102.0
+            record.weapon_damage = 47.0
+            record.speed = 11.5
+        "豹2A6":
+            record.armor = 98.0
+            record.weapon_damage = 49.0
+            record.speed = 12.5
+    units[index] = record
+    _decorate_tank_variant(record.actor, variant)
+    selected_unit = record.actor
+    _refresh_hud()
+    _refresh_loadout_status()
+
+func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
+    var detail_root := Node3D.new()
+    detail_root.name = "VehicleVariant_" + variant
+    actor.add_child(detail_root)
+    var armor_color := Color(0.30, 0.34, 0.27)
+    var accent_color := Color(0.20, 0.23, 0.19)
+    if variant == "M1A1":
+        armor_color = Color(0.38, 0.39, 0.31)
+        accent_color = Color(0.25, 0.26, 0.22)
+    elif variant == "豹2A6":
+        armor_color = Color(0.43, 0.42, 0.33)
+        accent_color = Color(0.29, 0.28, 0.23)
+    var armor := _make_material(armor_color, 0.88)
+    var dark_metal := _make_material(accent_color, 0.72)
+    # Distinct add-on armor packages, turret cheeks, smoke launchers and optics.
+    var turret_width := 2.25 if variant == "M1A1" or variant == "豹2A6" else 1.95
+    var turret_length := 2.75 if variant == "豹2A6" else 2.35
+    _add_box_mesh(detail_root, Vector3(turret_width, 0.58, turret_length), Vector3(0, 2.05, -0.15), armor)
+    _add_box_mesh(detail_root, Vector3(0.32, 0.50, 1.05), Vector3(-turret_width * 0.5 - 0.12, 2.02, 0.05), dark_metal)
+    _add_box_mesh(detail_root, Vector3(0.32, 0.50, 1.05), Vector3(turret_width * 0.5 + 0.12, 2.02, 0.05), dark_metal)
+    var barrel := MeshInstance3D.new()
+    var barrel_mesh := CylinderMesh.new()
+    barrel_mesh.top_radius = 0.095
+    barrel_mesh.bottom_radius = 0.13
+    barrel_mesh.height = 2.6
+    barrel.mesh = barrel_mesh
+    barrel.rotation.x = PI * 0.5
+    barrel.position = Vector3(0, 2.15, -1.95)
+    barrel.material_override = dark_metal
+    detail_root.add_child(barrel)
+    for side in [-1.0, 1.0]:
+        for launcher in range(3):
+            var tube := MeshInstance3D.new()
+            var tube_mesh := CylinderMesh.new()
+            tube_mesh.top_radius = 0.075
+            tube_mesh.bottom_radius = 0.075
+            tube_mesh.height = 0.42
+            tube.mesh = tube_mesh
+            tube.rotation.x = PI * 0.5
+            tube.position = Vector3(side * 1.15, 2.08, 0.62 + float(launcher) * 0.22)
+            tube.material_override = dark_metal
+            detail_root.add_child(tube)
+    if variant == "T-90M" or variant == "T-72B3":
+        for side in [-1.0, 1.0]:
+            for block in range(4):
+                _add_box_mesh(detail_root, Vector3(0.52, 0.42, 0.62), Vector3(side * 1.48, 1.72, -1.25 + float(block) * 0.78), armor)
+    else:
+        _add_box_mesh(detail_root, Vector3(2.35, 0.30, 0.50), Vector3(0, 1.82, 1.58), armor)
 
 func _toggle_vehicle_crew(button: Button) -> void:
     if is_instance_valid(mounted_vehicle) and is_instance_valid(mounted_soldier):
