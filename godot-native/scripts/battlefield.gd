@@ -65,6 +65,7 @@ var first_person_reticle: Label
 var fire_cooldown := 0.0
 var hud_refresh_timer := 0.0
 var ai_scan_interval := 0.35
+var minimap_refresh_timer := 0.0
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
 
@@ -2178,7 +2179,10 @@ func _process(delta: float) -> void:
         terrain_stream_timer = 0.0
         _queue_visible_terrain_chunks()
     _dispatch_terrain_workers()
-    _refresh_minimap()
+    minimap_refresh_timer -= delta
+    if minimap_refresh_timer <= 0.0:
+        minimap_refresh_timer = 0.16
+        _refresh_minimap()
 
 
 func _physics_process(delta: float) -> void:
@@ -2226,7 +2230,14 @@ func _physics_process(delta: float) -> void:
                 engage_distance = 26.0 if kind == "INFANTRY" else 42.0
             var cover_target := Vector3.ZERO
             if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.72:
-                cover_target = _find_cover_position(actor, target)
+                var cover_scan_timer := float(unit.get("cover_scan_timer", 0.0)) - delta
+                if cover_scan_timer <= 0.0 or not unit.has("cover_target"):
+                    cover_target = _find_cover_position(actor, target)
+                    unit.cover_target = cover_target
+                    cover_scan_timer = 0.85
+                else:
+                    cover_target = unit.get("cover_target", Vector3.ZERO)
+                unit.cover_scan_timer = cover_scan_timer
             if cover_target != Vector3.ZERO and actor.global_position.distance_to(cover_target) > 2.0:
                 input_direction = (cover_target - actor.global_position).normalized()
                 input_direction.y = 0
@@ -2343,10 +2354,11 @@ func _apply_unit_avoidance(actor: CharacterBody3D, desired_direction: Vector3, k
         var other: CharacterBody3D = other_record.actor
         var offset := actor.global_position - other.global_position
         offset.y = 0.0
-        var distance := offset.length()
-        if distance > 0.01 and distance < minimum_distance:
+        var distance_sq := offset.length_squared()
+        if distance_sq > 0.0001 and distance_sq < minimum_distance * minimum_distance:
+            var distance := sqrt(distance_sq)
             var strength := (minimum_distance - distance) / minimum_distance
-            separation += offset.normalized() * strength
+            separation += offset * (strength / distance)
     if separation.length() < 0.01:
         return desired_direction.normalized()
     return (desired_direction.normalized() + separation.normalized() * 0.85).normalized()
@@ -2403,10 +2415,13 @@ func _find_cover_position(actor: CharacterBody3D, threat: CharacterBody3D) -> Ve
     var best_position := Vector3.ZERO
     var best_distance := 38.0
     var threat_point := threat.global_position + Vector3(0, 1.1, 0)
+    var actor_position := actor.global_position
+    var best_distance_sq := best_distance * best_distance
     for candidate in cover_positions:
-        var distance := actor.global_position.distance_to(candidate)
-        if distance < 2.0 or distance >= best_distance:
+        var distance_sq := actor_position.distance_squared_to(candidate)
+        if distance_sq < 4.0 or distance_sq >= best_distance_sq:
             continue
+        var distance := sqrt(distance_sq)
         var cover_point := candidate + Vector3(0, 1.1, 0)
         var query := PhysicsRayQueryParameters3D.create(threat_point, cover_point)
         query.collision_mask = 1
