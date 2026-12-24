@@ -235,6 +235,40 @@ func _load_model(file_name: String, position: Vector3, scale_value: Vector3) -> 
     instance.position = position
     instance.scale = scale_value
     add_child(instance)
+
+    # Normalize different GLB authoring scales so imported assets do not appear microscopic or enormous.
+    var desired_size := Vector3(3.0, 2.8, 6.2)
+    match file_name:
+        "infantry-soldier.glb":
+            desired_size = Vector3(0.9, 1.9, 0.9)
+        "main-battle-tank.glb":
+            desired_size = Vector3(3.2, 2.8, 6.8)
+        "tracked-ifv.glb":
+            desired_size = Vector3(2.8, 2.7, 6.0)
+        "ruined-apartment-shell.glb":
+            desired_size = Vector3(26.0, 16.0, 20.0)
+        "military-guard-tower.glb":
+            desired_size = Vector3(5.0, 13.0, 5.0)
+        "timber-sandbag-bunker.glb":
+            desired_size = Vector3(8.0, 3.2, 6.0)
+    var combined_bounds := AABB()
+    var has_bounds := false
+    for visual in instance.find_children("*", "VisualInstance3D", true, false):
+        var visual_instance := visual as VisualInstance3D
+        var visual_bounds: AABB = visual_instance.global_transform * visual_instance.get_aabb()
+        if not has_bounds:
+            combined_bounds = visual_bounds
+            has_bounds = true
+        else:
+            combined_bounds = combined_bounds.merge(visual_bounds)
+    if has_bounds and combined_bounds.size.length() > 0.001:
+        var factor := minf(
+            desired_size.x / maxf(combined_bounds.size.x, 0.001),
+            minf(desired_size.y / maxf(combined_bounds.size.y, 0.001), desired_size.z / maxf(combined_bounds.size.z, 0.001))
+        )
+        var old_y := instance.position.y
+        instance.scale *= factor
+        instance.position.y -= (combined_bounds.position.y - old_y) * factor
     return instance
 
 func _spawn_initial_units() -> void:
@@ -275,7 +309,7 @@ func _process(delta: float) -> void:
         soldier.position.z = clampf(soldier.position.z, -350, 350)
     _update_camera()
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         camera_dragging = event.pressed
         last_pointer = event.position
