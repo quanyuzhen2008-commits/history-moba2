@@ -706,7 +706,23 @@ func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     projectile.material_override = _make_material(Color(1.0, 0.62, 0.24), 0.35)
     projectile.position = origin
     add_child(projectile)
-    projectiles.append({"node": projectile, "direction": direction, "speed": 95.0 if source.kind == "TANK" else 58.0, "damage": 42.0 if source.kind == "TANK" else 16.0 if source.kind == "INFANTRY" else 25.0, "team": source.team, "ttl": 2.0, "radius": 2.5 if source.kind == "TANK" else 0.9})
+    var projectile_speed := 95.0
+    var projectile_damage := 42.0
+    var impact_radius := 2.5
+    match String(source.kind):
+        "INFANTRY":
+            projectile_speed = 58.0
+            projectile_damage = 16.0
+            impact_radius = 0.9
+        "IFV":
+            projectile_speed = 72.0
+            projectile_damage = 25.0
+            impact_radius = 1.5
+        "APC":
+            projectile_speed = 64.0
+            projectile_damage = 18.0
+            impact_radius = 1.2
+    projectiles.append({"node": projectile, "direction": direction, "speed": projectile_speed, "damage": projectile_damage, "team": source.team, "ttl": 2.0, "radius": impact_radius})
 
 func _fire_selected() -> void:
     if paused or fire_cooldown > 0.0 or not is_instance_valid(selected_unit):
