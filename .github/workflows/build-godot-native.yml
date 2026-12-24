@@ -60,7 +60,7 @@ jobs:
           cmake -S /tmp/meshoptimizer -B /tmp/meshoptimizer-build -DMESHOPT_BUILD_GLTFPACK=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/meshoptimizer-build --target gltfpack -j2
           sudo install -m 0755 /tmp/meshoptimizer-build/gltfpack /usr/local/bin/gltfpack
-          gltfpack -h >/dev/null
+          gltfpack -v >/dev/null
 
       - name: Download the same battlefield models and PBR textures
         shell: bash
