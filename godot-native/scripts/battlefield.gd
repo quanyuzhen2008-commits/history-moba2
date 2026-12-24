@@ -168,14 +168,29 @@ func _setup_environment() -> void:
     env.ambient_light_color = Color(0.62, 0.65, 0.60)
     env.ambient_light_energy = 0.72
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure = 1.0
+    env.ambient_light_energy = 0.82
+    env.ssao_enabled = true
+    env.ssao_radius = 2.4
+    env.ssao_intensity = 1.35
+    env.ssao_power = 1.45
+    env.ssil_enabled = true
+    env.ssil_radius = 5.0
+    env.ssil_intensity = 0.55
+    env.glow_enabled = true
+    env.glow_intensity = 0.32
+    env.glow_strength = 0.72
     world.environment = env
     add_child(world)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-52, -28, 0)
     sun.light_energy = 1.2
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 220.0
-    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+    sun.directional_shadow_max_distance = 280.0
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+    sun.directional_shadow_blend_splits = true
+    sun.shadow_bias = 0.035
+    sun.shadow_normal_bias = 1.2
     add_child(sun)
 
 func _setup_camera() -> void:
