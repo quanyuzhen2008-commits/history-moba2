@@ -105,6 +105,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+(async function frontlineBoot(){
+ const yieldBootFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+ window.__frontlineBootStage='boot-yield-enabled';
+
 window.__frontlineModuleStarted=true;window.__frontlineBootStage='module-started';window.__frontlineSetProgress?.(10,'游戏脚本已启动，正在创建核心战场…');
 const backgroundJobs=[];const MAP_WORKERS=10;let backgroundJobCursor=0,backgroundTasksTotal=0,backgroundTasksDone=0,pendingAsyncAssets=0,asyncLoadsStarted=0,asyncLoadsFinished=0,backgroundStarted=false,backgroundFinishNotified=false,recentFrameMs=16.7,terrainNextChunk=0,terrainCompleted=0,terrainPumpStarted=false;
 function queueBackgroundJob(job,delay=75,x=null,z=null){backgroundJobs.push({job,weight:delay,x,z,done:false});backgroundTasksTotal++;}
@@ -322,6 +326,7 @@ const terrainMaterial=new THREE.MeshStandardMaterial({map:tex,roughness:1});cons
 let terrainReady=false;
 const terrainTotal=tp.count,terrainChunk=1024;
 const road=box(scene,720,.12,18,mats.road,0,.02,0,0);
+window.__frontlineBootStage='terrain-ready-yield';await yieldBootFrame();
 // No repeated transverse road bars: keep the road surface clean and avoid a grid-like appearance.
 const brickMat=mat(0x75604e),brokenMat=mat(0x37332d),roofMat=mat(0x46423b),windowMat=mat(0x202c2b,.5);bindPbr('concrete',brickMat,2,2);bindPbr('rubble',brokenMat,2,2);bindPbr('concrete',roofMat,2,2);const buildingMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});bindPbr('concrete',buildingMaterial,1.25,1.25);
 function mergedBoxMesh(parts){const positions=[],normals=[],uvs=[],colors=[],indices=[];let offset=0;for(const p of parts){const [w,h,d,x,y,z,rot,color]=p;const geo=new THREE.BoxGeometry(w,h,d);const m=new THREE.Matrix4().makeRotationY(rot||0);m.setPosition(x,y,z);geo.applyMatrix4(m);const pa=geo.getAttribute('position'),na=geo.getAttribute('normal'),uv=geo.getAttribute('uv'),idx=geo.index;const c=new THREE.Color(color||0x75604e);for(let i=0;i<pa.count;i++){positions.push(pa.getX(i),pa.getY(i),pa.getZ(i));normals.push(na.getX(i),na.getY(i),na.getZ(i));uvs.push(uv.getX(i),uv.getY(i));colors.push(c.r,c.g,c.b)}for(let i=0;i<idx.count;i++)indices.push(idx.getX(i)+offset);offset+=pa.count;geo.dispose()}const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));out.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));out.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));out.setIndex(indices);return out}
@@ -359,6 +364,7 @@ for(let i=0;i<17;i++){const x=-300+i*37,floors=2+(i%3);queueBackgroundJob(()=>vi
 for(let i=0;i<8;i++){const z=-280+i*78;queueBackgroundJob(()=>villageHouse(-28,z,13,10,2+(i%2),.35,.08),65,-28,z);queueBackgroundJob(()=>villageHouse(31,z+14,15,11,3,.55,-.06),65,31,z+14)}
 // Ruined structures with open doorways and blast-broken upper floors
 for(const args of [[-86,-64,18,13,3,.82,.08],[96,72,17,12,4,.76,-.1],[188,-118,20,14,3,.9,.05],[-206,145,16,12,2,.68,.12],[252,166,19,14,4,.8,-.08]])queueBackgroundJob(()=>villageHouse(...args),220,args[0],args[1]);
+window.__frontlineBootStage='scene-layout-queued-yield';await yieldBootFrame();
 // Detailed CC0 battlefield set dressing. Models are loaded asynchronously so the playable scene is not blocked.
 const battlefieldAssets=[
  ['ruined-apartment-shell',[-232,0,92],23,.18],['military-guard-tower',[278,0,-220],14,-.4],
@@ -415,6 +421,7 @@ for(const route of trenchRoutes)for(let i=0;i<route.length-1;i++){const a=route[
 // 3D crater-like dugout mouths, with support timbers placed along the outer shoulders.
 function dugout(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);box(g,5,.12,4,mat(0x39372e),0,-.95,0);for(const side of [-1,1]){box(g,.16,1.3,4,mat(0x3c3429),side*2.05,-.45,0);box(g,5,.16,.16,mat(0x514638),0,-.25,side*2.05)}box(g,.18,.18,4,mat(0x514638),-2.05,.18,0);box(g,.18,.18,4,mat(0x514638),2.05,.18,0)}
 for(const args of [[-90,54,0],[18,68,Math.PI/2],[210,-138,Math.PI/2]])queueBackgroundJob(()=>dugout(...args),220,args[0],args[1]);
+window.__frontlineBootStage='fortifications-queued-yield';await yieldBootFrame();
 
 const teams={RU:{name:'俄军小队',color:0x66745a,band:0xb43c3c,side:'RU'},UA:{name:'乌军小队',color:0x697d80,band:0xe5c342,side:'UA'},IF:{name:'国际志愿兵',color:0x88785e,band:0xd8d2bd,side:'IF'}};
 window.__frontlineBootStage='unit-system-create';const units=[];
@@ -502,6 +509,7 @@ function armoredVehicle(team,x,z,type){const g=new THREE.Group();g.position.set(
  return u;
 }
 soldier('RU',-10,-10,0);window.__frontlineSetProgress?.(37,'首个可操作单位已部署，准备进入战场…');
+window.__frontlineBootStage='first-unit-ready-yield';await yieldBootFrame();
 // Enter with one controllable soldier first. Tanks and opposing forces are streamed in after the first frame.
 const delayedUnits=[()=>tank('RU',-16,-8),()=>soldier('UA',10,10,0),()=>tank('UA',16,8),()=>soldier('RU',-12,-11,1),()=>armoredVehicle('RU',-24,-12,'BMP-2'),()=>armoredVehicle('RU',-29,-18,'BTR-80'),()=>armoredVehicle('RU',-34,-24,'MT-LB'),()=>soldier('UA',12,11,1),()=>armoredVehicle('UA',24,12,'BMP-2'),()=>armoredVehicle('UA',29,18,'BTR-80'),()=>armoredVehicle('UA',34,24,'MT-LB'),()=>soldier('IF',-3,13,0),()=>soldier('IF',-5,14,1)];
 const unitsEl=document.querySelector('#units');let selected=units[0],mode='move',paused=false;
@@ -636,8 +644,9 @@ function animate(now){
  hudTimer+=dt;if(hudTimer>=.25){hudTimer=0;updateHud()}
  adaptRenderScale(frameMs);
 }
-requestAnimationFrame(animate);
+window.__frontlineBootStage='render-loop-scheduled';requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false)});
+})().catch(err=>{window.__frontlineBootStage='fatal-boot-error';window.__frontlineShowError?.('启动初始化异常：'+(err?.message||err));console.error('Frontline boot failed:',err)});
 </script>
 </body>
 </html>
