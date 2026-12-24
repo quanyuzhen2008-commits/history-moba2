@@ -528,6 +528,8 @@ func _toggle_attachment(attachment: String) -> void:
         unit.weapon_damage = base_damage
         unit.weapon_range = 90.0
         unit.magazine_size = int(unit.get("base_magazine_size", 30))
+        if attachments.has("optic_1x"):
+            unit.weapon_range = 102.0
         if attachments.has("optic_4x"):
             unit.weapon_range = 125.0
         if attachments.has("suppressor"):
@@ -1193,7 +1195,13 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
                 _add_box_mesh(root, Vector3(0.12, 0.12, 1.5), Vector3(x + face * 0.18, opening_y + floor_height * 0.20, window_z), trim)
     # Interior collision is split into walls and floors rather than one solid block.
     _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, -depth * 0.5))
-    _add_building_collision_box(root, Vector3(width, 0.28, 0.34), Vector3(0, 0.14, depth * 0.5))
+    var door_center_x := -width * 0.24
+    var door_half_width := 0.82
+    var left_wall_width := maxf(0.25, door_center_x + width * 0.5 - door_half_width)
+    var right_wall_width := maxf(0.25, width * 0.5 - door_center_x - door_half_width)
+    _add_building_collision_box(root, Vector3(left_wall_width, 0.28, 0.34), Vector3(-width * 0.5 + left_wall_width * 0.5, 0.14, depth * 0.5))
+    _add_building_collision_box(root, Vector3(right_wall_width, 0.28, 0.34), Vector3(door_center_x + door_half_width + right_wall_width * 0.5, 0.14, depth * 0.5))
+    _add_building_collision_box(root, Vector3(1.64, 0.32, 0.34), Vector3(door_center_x, 2.38, depth * 0.5))
     _add_building_collision_box(root, Vector3(0.34, height, depth), Vector3(-width * 0.5, height * 0.5, 0))
     _add_building_collision_box(root, Vector3(0.34, height, depth), Vector3(width * 0.5, height * 0.5, 0))
     for floor_index in range(1, floors):
