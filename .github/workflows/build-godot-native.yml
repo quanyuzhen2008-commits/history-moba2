@@ -152,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p godot-native/build
-          godot --headless --verbose --path godot-native --export-debug Android godot-native/build/ordinary-battle-native.apk 2>&1 | tee /tmp/godot-export.log
+          godot --headless --verbose --path godot-native --export-debug Android build/ordinary-battle-native.apk 2>&1 | tee /tmp/godot-export.log
           if grep -E 'Cannot export project|Export:.*(ERROR|Error)|Android SDK|keystore|JDK' /tmp/godot-export.log; then
             echo 'Android export reported configuration errors.'
             exit 1
