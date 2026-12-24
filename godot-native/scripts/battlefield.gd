@@ -14,6 +14,7 @@ var selected_unit: CharacterBody3D
 var units: Array[Dictionary] = []
 var projectiles: Array[Dictionary] = []
 var crater_data: Array[Dictionary] = []
+var trench_routes_cache: Array = []
 var terrain_material: StandardMaterial3D
 var stone_material: StandardMaterial3D
 var road_material: StandardMaterial3D
@@ -35,6 +36,7 @@ var rng := RandomNumberGenerator.new()
 func _ready() -> void:
     rng.seed = 20261224
     _seed_battlefield()
+    trench_routes_cache = _trench_routes()
     _setup_materials()
     _setup_environment()
     _setup_camera()
@@ -200,7 +202,7 @@ func _trench_routes() -> Array:
 func _distance_to_trench(x: float, z: float) -> float:
     var p := Vector2(x, z)
     var best := 99999.0
-    for points in _trench_routes():
+    for points in trench_routes_cache:
         for i in range(points.size() - 1):
             var a: Vector2 = points[i]
             var b: Vector2 = points[i + 1]
@@ -346,7 +348,6 @@ func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3,
     mesh_instance.position = position_value
     mesh_instance.material_override = material
     mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-    mesh_instance.receive_shadows = true
     parent.add_child(mesh_instance)
     return mesh_instance
 
@@ -384,8 +385,8 @@ func _spawn_landmark_models() -> void:
 func _load_model(file_name: String, position_value: Vector3, desired_size: Vector3) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
     if packed == null:
-        push_warning("模型缺失，使用程序化占位： " + file_name)
-        return null
+        push_warning("模型缺失，启用程序化战场模型： " + file_name)
+        return _create_landmark_fallback(file_name, position_value, desired_size)
     var instance := packed.instantiate() as Node3D
     if instance == null:
         return null
@@ -394,7 +395,6 @@ func _load_model(file_name: String, position_value: Vector3, desired_size: Vecto
     instance.scale = Vector3.ONE
     var combined := AABB()
     var has_bounds := false
-    instance.update_transform()
     for visual in instance.find_children("*", "VisualInstance3D", true, false):
         var visual_instance := visual as VisualInstance3D
         var bounds: AABB = visual_instance.transform * visual_instance.get_aabb()
@@ -408,6 +408,62 @@ func _load_model(file_name: String, position_value: Vector3, desired_size: Vecto
         instance.scale = Vector3.ONE * factor
         instance.position.y -= combined.position.y * factor
     return instance
+
+
+func _create_landmark_fallback(file_name: String, position_value: Vector3, desired_size: Vector3) -> Node3D:
+    var root := Node3D.new()
+    root.name = file_name.replace("-", "_") + "_fallback"
+    root.position = position_value
+    add_child(root)
+    var dark := _make_material(Color(0.20, 0.22, 0.20), 0.98)
+    var metal := _make_material(Color(0.30, 0.32, 0.29), 0.88)
+    var cloth := _make_material(Color(0.43, 0.39, 0.30), 1.0)
+    match file_name:
+        "sandbag-firing-position.glb", "timber-sandbag-bunker.glb":
+            for side in [-1.0, 1.0]:
+                for i in range(5):
+                    _add_box_mesh(root, Vector3(1.4, 0.55, 0.9), Vector3(float(i) * 1.1 - 2.2, 0.35, side * 2.0), cloth)
+            _add_box_mesh(root, Vector3(5.5, 0.28, 0.8), Vector3(0, 1.05, 0), dark)
+        "wrecked-bus.glb":
+            _add_box_mesh(root, Vector3(3.0, 2.8, 10.0), Vector3(0, 1.5, 0), dark)
+            _add_box_mesh(root, Vector3(2.8, 0.5, 8.0), Vector3(0, 2.95, -0.4), metal)
+            for side in [-1.0, 1.0]:
+                for i in range(5):
+                    _add_box_mesh(root, Vector3(0.08, 0.75, 1.2), Vector3(side * 1.53, 2.0, -3.8 + float(i) * 1.65), cloth)
+        "burnt-truck-cab.glb", "wrecked-pickup.glb", "military-utility-vehicle.glb":
+            _add_box_mesh(root, Vector3(2.2, 1.0, 4.4), Vector3(0, 0.9, 0), dark)
+            _add_box_mesh(root, Vector3(2.0, 1.2, 1.8), Vector3(0, 1.8, -0.7), metal)
+            for side in [-1.0, 1.0]:
+                for z in [-1.4, 1.4]:
+                    var wheel := MeshInstance3D.new()
+                    var wheel_mesh := CylinderMesh.new()
+                    wheel_mesh.top_radius = 0.48
+                    wheel_mesh.bottom_radius = 0.48
+                    wheel_mesh.height = 0.28
+                    wheel.mesh = wheel_mesh
+                    wheel.position = Vector3(side * 1.18, 0.48, z)
+                    wheel.rotation.z = PI * 0.5
+                    wheel.material_override = dark
+                    root.add_child(wheel)
+        "rubble-heap-large.glb":
+            for i in range(18):
+                var size := rng.randf_range(0.7, 2.2)
+                var debris := _add_box_mesh(root, Vector3(size, size * 0.45, size * 0.8), Vector3(rng.randf_range(-4, 4), size * 0.22, rng.randf_range(-3, 3)), stone_material)
+                debris.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0, TAU), rng.randf_range(-0.3, 0.3))
+        "tyre-and-pallet-barricade.glb":
+            for i in range(5):
+                var tyre := MeshInstance3D.new()
+                var tyre_mesh := TorusMesh.new()
+                tyre_mesh.inner_radius = 0.35
+                tyre_mesh.outer_radius = 0.58
+                tyre.mesh = tyre_mesh
+                tyre.position = Vector3(float(i % 3) * 1.1 - 1.1, 0.58 + float(i / 3) * 0.8, 0)
+                tyre.material_override = dark
+                root.add_child(tyre)
+            _add_box_mesh(root, Vector3(5.0, 0.3, 0.8), Vector3(0, 1.5, -0.5), cloth)
+        _:
+            _add_box_mesh(root, desired_size, Vector3(0, desired_size.y * 0.5, 0), metal)
+    return root
 
 func _spawn_units() -> void:
     _spawn_unit(TEAM_RU, "INFANTRY", Vector3(-10, 0, -10), "infantry-soldier.glb")
