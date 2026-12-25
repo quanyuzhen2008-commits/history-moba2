@@ -992,9 +992,8 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
 func _toggle_vehicle_crew(button: Button) -> void:
     if is_instance_valid(mounted_vehicle) and is_instance_valid(mounted_soldier):
         if selected_unit == mounted_vehicle:
-            selected_unit = mounted_soldier
-            crew_camera = true
-            button.text = "下车"
+            crew_camera = not crew_camera
+            button.text = "退出乘员视角" if crew_camera else "乘员视角"
             camera_mode = 1
         elif selected_unit == mounted_soldier:
             _dismount_vehicle()
@@ -2225,6 +2224,11 @@ func _update_camera() -> void:
             var active_model: Node3D = active_record.get("model")
             if is_instance_valid(active_model):
                 active_model.visible = true
+    if crew_camera and is_instance_valid(mounted_vehicle):
+        var crew_look := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch))
+        camera.global_position = mounted_vehicle.global_position + Vector3(0.0, 2.35, 0.0) + crew_look * 0.15
+        camera.look_at(camera.global_position + crew_look * 100.0, Vector3.UP)
+        return
     if crew_camera:
         active_distance = 10.5
         active_pitch = 0.16
@@ -2671,7 +2675,7 @@ func _fire_selected() -> void:
             continue
         # In first-person mode, bullets follow the center-screen aim ray.
         # No enemy auto-selection or magnetic lock-on is used for player fire.
-        if first_person_camera and String(unit.kind) == "INFANTRY":
+        if (first_person_camera and String(unit.kind) == "INFANTRY") or (crew_camera and String(unit.kind) != "INFANTRY"):
             if float(unit.get("reload_timer", 0.0)) > 0.0:
                 return
             if int(unit.get("ammo_in_mag", 0)) <= 0:
@@ -2685,8 +2689,8 @@ func _fire_selected() -> void:
             var origin := camera.global_position + direction * 0.72
             var tracer := MeshInstance3D.new()
             var tracer_mesh := SphereMesh.new()
-            tracer_mesh.radius = 0.035
-            tracer_mesh.height = 0.07
+            tracer_mesh.radius = 0.12 if String(unit.kind) != "INFANTRY" else 0.035
+            tracer_mesh.height = tracer_mesh.radius * 2.0
             tracer.mesh = tracer_mesh
             tracer.material_override = _make_material(Color(1.0, 0.72, 0.30), 0.28)
             tracer.global_position = origin
@@ -2694,17 +2698,18 @@ func _fire_selected() -> void:
             projectiles.append({
                 "node": tracer,
                 "direction": direction,
-                "speed": 190.0,
-                "damage": float(unit.get("weapon_damage", 16.0)),
+                "speed": 190.0 if String(unit.kind) == "INFANTRY" else 105.0,
+                "damage": float(unit.get("weapon_damage", 16.0)) * (1.0 if String(unit.kind) == "INFANTRY" else 2.6),
                 "penetration": float(unit.get("armor_penetration", 12.0)),
                 "ammo": String(unit.get("ammo", "标准弹")),
                 "team": int(unit.team),
                 "ttl": 1.7,
-                "radius": 0.58
+                "radius": 0.58 if String(unit.kind) == "INFANTRY" else float(unit.get("weapon_radius", 2.8))
             })
-            fire_cooldown = 0.105
-            player_recoil = minf(0.16, player_recoil + (0.035 if aiming_down_sights else 0.065))
-            camera_pitch = clampf(camera_pitch + (0.012 if aiming_down_sights else 0.026), -0.65, 0.65)
+            fire_cooldown = 0.105 if String(unit.kind) == "INFANTRY" else 1.15
+            if String(unit.kind) == "INFANTRY":
+                player_recoil = minf(0.16, player_recoil + (0.035 if aiming_down_sights else 0.065))
+                camera_pitch = clampf(camera_pitch + (0.012 if aiming_down_sights else 0.026), -0.65, 0.65)
             _refresh_hud()
             return
         var target := _find_enemy_target(selected_unit, int(unit.team), float(unit.get("weapon_range", 90.0)), String(unit.kind))
