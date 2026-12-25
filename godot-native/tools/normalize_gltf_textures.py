@@ -80,6 +80,10 @@ def extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir):
     source = os.path.join(temp_dir, os.path.basename(output_prefix) + ".ktx2")
     with open(source, "wb") as stream:
         stream.write(image_bytes)
+    existing_files = set()
+    for root, _, filenames in os.walk(temp_dir):
+        for filename in filenames:
+            existing_files.add(os.path.join(root, filename))
     result = subprocess.run([ktx_tool, "extract", "--transcode", "rgba8", source, output_prefix], check=False, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"KTX extraction failed for {source}: {result.stderr or result.stdout}")
@@ -87,9 +91,9 @@ def extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir):
     for root, _, filenames in os.walk(temp_dir):
         for filename in filenames:
             candidate = os.path.join(root, filename)
-            if candidate == source:
+            if candidate in existing_files or candidate == source:
                 continue
-            if os.path.isfile(candidate) and open(candidate, "rb").read(8) == b"\x89PNG\r\n\x1a\n":
+            if os.path.isfile(candidate) and open(candidate, "rb").read(8) == b"\\x89PNG\\r\\n\\x1a\\n":
                 candidates.append(candidate)
     if candidates:
         return sorted(candidates)[0]
