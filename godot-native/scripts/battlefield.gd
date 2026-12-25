@@ -152,6 +152,8 @@ func _on_prebattle_setup_confirmed(config: Dictionary) -> void:
 
 func _on_prebattle_faction_selected(team: int) -> void:
     player_team = team
+    camera_yaw = 0.0 if player_team == TEAM_RU else PI
+    camera_pitch = 0.0
     _spawn_units()
     _apply_faction_weapon_filter()
     _initialize_terrain_workers()
