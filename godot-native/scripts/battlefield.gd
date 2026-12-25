@@ -1551,8 +1551,15 @@ func _create_terrain_chunk(cx: int, cz: int) -> void:
     _add_chunk_crater_visuals(cx, cz)
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> void:
-    var variation := 0.5 + 0.18 * sin(point.x * 0.071) * cos(point.z * 0.063) + 0.10 * sin(point.x * 0.19 + point.z * 0.13)
-    var tint := Color(0.39, 0.43, 0.31).lerp(Color(0.56, 0.49, 0.34), clampf(variation, 0.0, 1.0))
+    var broad_noise := sin(point.x * 0.018 + point.z * 0.011) * cos(point.z * 0.023 - point.x * 0.009)
+    var fine_noise := sin(point.x * 0.071) * cos(point.z * 0.063) + 0.42 * sin(point.x * 0.19 + point.z * 0.13)
+    var field_mix := clampf(0.48 + broad_noise * 0.24 + fine_noise * 0.16, 0.0, 1.0)
+    var grass_tint := Color(0.34, 0.43, 0.25).lerp(Color(0.49, 0.50, 0.31), field_mix)
+    var soil_tint := Color(0.49, 0.40, 0.29).lerp(Color(0.59, 0.48, 0.34), field_mix)
+    var scrub_mask := clampf((broad_noise + 0.22) * 1.2, 0.0, 0.72)
+    var tint := grass_tint.lerp(soil_tint, scrub_mask)
+    if absf(point.z) < 17.0 and absf(point.x) < 340.0:
+        tint = Color(0.43, 0.43, 0.39)
     surface.set_color(tint)
     surface.set_uv(uv)
     surface.add_vertex(point)
@@ -1724,24 +1731,69 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     _add_multimesh_batch(debris_mesh, debris_material, debris_transforms, "CraterDebris")
 
 func _build_roads() -> void:
+    var sidewalk_material := _make_material(Color(0.43, 0.44, 0.41), 0.92)
+    var curb_material := _make_material(Color(0.31, 0.32, 0.29), 0.96)
+    var verge_material := _make_material(Color(0.20, 0.27, 0.16), 1.0)
+    var lane_material := _make_material(Color(0.72, 0.68, 0.49), 0.92)
+    var white_line_material := _make_material(Color(0.72, 0.73, 0.66), 0.88)
+    var drain_material := _make_material(Color(0.12, 0.14, 0.13), 0.82)
     _add_box_mesh(self, Vector3(720, 0.16, 18), Vector3(0, 0.08, 0), road_material)
     _add_box_mesh(self, Vector3(18, 0.13, 620), Vector3(-28, 0.07, -40), road_material)
     _add_box_mesh(self, Vector3(16, 0.13, 620), Vector3(31, 0.07, -26), road_material)
-    for x in range(-330, 331, 36):
-        _add_box_mesh(self, Vector3(0.22, 0.025, 0.7), Vector3(float(x), 0.18, 0), _make_material(Color(0.68, 0.63, 0.46), 1.0))
+    for side in [-1.0, 1.0]:
+        _add_box_mesh(self, Vector3(720, 0.22, 0.32), Vector3(0, 0.11, side * 9.18), curb_material)
+        _add_box_mesh(self, Vector3(720, 0.12, 2.55), Vector3(0, 0.07, side * 10.62), sidewalk_material)
+        _add_box_mesh(self, Vector3(720, 0.08, 2.2), Vector3(0, 0.04, side * 13.02), verge_material)
+        _add_box_mesh(self, Vector3(720, 0.18, 0.22), Vector3(0, 0.09, side * 14.18), curb_material)
+    for road_x in [-28.0, 31.0]:
+        var half_width := 9.0 if road_x < 0.0 else 8.0
+        for side in [-1.0, 1.0]:
+            var curb_x := road_x + side * (half_width + 0.16)
+            var walk_x := road_x + side * (half_width + 1.55)
+            var green_x := road_x + side * (half_width + 3.85)
+            _add_box_mesh(self, Vector3(0.30, 0.20, 620), Vector3(curb_x, 0.10, -40), curb_material)
+            _add_box_mesh(self, Vector3(2.45, 0.12, 620), Vector3(walk_x, 0.06, -40), sidewalk_material)
+            _add_box_mesh(self, Vector3(2.0, 0.08, 620), Vector3(green_x, 0.04, -40), verge_material)
+            _add_box_mesh(self, Vector3(0.20, 0.16, 620), Vector3(green_x + side * 1.08, 0.08, -40), curb_material)
+    for x in range(-342, 343, 18):
+        if absf(x + 28.0) < 12.0 or absf(x - 31.0) < 12.0:
+            continue
+        _add_box_mesh(self, Vector3(5.2, 0.025, 0.16), Vector3(float(x), 0.18, 0), lane_material)
+    for side in [-1.0, 1.0]:
+        _add_box_mesh(self, Vector3(720, 0.022, 0.12), Vector3(0, 0.17, side * 7.75), white_line_material)
+    for road_x in [-28.0, 31.0]:
+        for z in range(-330, 331, 24):
+            _add_box_mesh(self, Vector3(0.14, 0.02, 5.0), Vector3(road_x, 0.15, float(z)), lane_material)
+        for z in range(-280, 281, 70):
+            for side in [-1.0, 1.0]:
+                _add_box_mesh(self, Vector3(0.62, 0.025, 1.2), Vector3(road_x + side * 8.2, 0.17, float(z)), drain_material)
+    var manhole_material := _make_material(Color(0.25, 0.27, 0.25), 0.72)
+    for x in [-270.0, -135.0, 135.0, 270.0]:
+        var cover := CylinderMesh.new()
+        cover.top_radius = 0.62
+        cover.bottom_radius = 0.62
+        cover.height = 0.035
+        var cover_node := MeshInstance3D.new()
+        cover_node.mesh = cover
+        cover_node.position = Vector3(x, 0.19, 5.2)
+        cover_node.material_override = manhole_material
+        add_child(cover_node)
+
 
 func _build_town() -> void:
-    # 主街两侧 34 栋房屋，次级农道 16 栋，另有 5 栋严重毁坏建筑。
+    # Buildings are placed behind sidewalks and planted verges, never on asphalt.
     for i in range(17):
         var x := -300.0 + float(i) * 37.0
-        _create_building(Vector3(x, _terrain_height(x, 22), 22.0), Vector3(12.0 + float(i % 3) * 2.0, 6.2 + float(i % 3) * 3.1, 10.0), 0.18 + float(i % 4) * 0.16, 0.0)
-        _create_building(Vector3(x, _terrain_height(x, -23), -23.0), Vector3(13.0 + float(i % 2) * 2.0, 6.2 + float(i % 2) * 3.1, 11.0), 0.22 + float(i % 3) * 0.18, 0.0)
+        _create_building(Vector3(x, _terrain_height(x, 29.0), 29.0), Vector3(12.0 + float(i % 3) * 2.0, 6.2 + float(i % 3) * 3.1, 10.0), 0.18 + float(i % 4) * 0.16, 0.0)
+        _create_building(Vector3(x, _terrain_height(x, -29.0), -29.0), Vector3(13.0 + float(i % 2) * 2.0, 6.2 + float(i % 2) * 3.1, 11.0), 0.22 + float(i % 3) * 0.18, 0.0)
         if i % 4 == 0:
             await get_tree().process_frame
     for i in range(8):
         var z := -280.0 + float(i) * 78.0
-        _create_building(Vector3(-28, _terrain_height(-28, z), z), Vector3(13, 6.2 + float(i % 2) * 3.1, 10), 0.35, 0.08)
-        _create_building(Vector3(31, _terrain_height(31, z + 14), z + 14), Vector3(15, 9.3, 11), 0.55, -0.06)
+        var left_x := -53.0
+        var right_x := 56.0
+        _create_building(Vector3(left_x, _terrain_height(left_x, z), z), Vector3(13, 6.2 + float(i % 2) * 3.1, 10), 0.35, 0.08)
+        _create_building(Vector3(right_x, _terrain_height(right_x, z + 14), z + 14), Vector3(15, 9.3, 11), 0.55, -0.06)
         await get_tree().process_frame
     var ruins := [
         [Vector3(-86, 0, -64), Vector3(18, 10, 13), 0.82, 0.08],
@@ -1754,6 +1806,7 @@ func _build_town() -> void:
         var pos: Vector3 = item[0]
         pos.y = _terrain_height(pos.x, pos.z)
         _create_building(pos, item[1], item[2], item[3])
+
 
 func _create_building(position_value: Vector3, dimensions: Vector3, damage: float, rotation_y: float) -> void:
     var root := StaticBody3D.new()
@@ -2154,23 +2207,6 @@ func _build_vegetation() -> void:
             var blade_rot := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(0.0, TAU), 0.0)
             grass_xforms.append(Transform3D(Basis.from_euler(blade_rot).scaled(Vector3(1.0, blade_height / 0.55, 1.0)), Vector3(patch_x + rng.randf_range(-0.45, 0.45), _terrain_height(patch_x, patch_z) + blade_height * 0.5, patch_z + rng.randf_range(-0.45, 0.45))))
     _add_multimesh_batch(grass_mesh, grass_material, grass_xforms, "GrassBatches")
-
-
-func _add_multimesh_batch(mesh: Mesh, material: Material, transforms: Array, batch_name: String) -> void:
-    if transforms.is_empty():
-        return
-    var multimesh := MultiMesh.new()
-    multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    multimesh.mesh = mesh
-    multimesh.instance_count = transforms.size()
-    for i in range(transforms.size()):
-        multimesh.set_instance_transform(i, transforms[i])
-    var instance := MultiMeshInstance3D.new()
-    instance.name = batch_name
-    instance.multimesh = multimesh
-    instance.material_override = material
-    add_child(instance)
-
 
 
 func _build_trench_details() -> void:
