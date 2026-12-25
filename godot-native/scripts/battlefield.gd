@@ -2981,7 +2981,9 @@ func _refresh_hud() -> void:
             battle_result = "俄军获胜"
             mission_phase = "任务完成"
     if ui_label:
-        ui_label.text = "⚑ 俄军 %d : %d 乌军   ⚔ %s" % [ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中" if not mission_deployment else "部署中"]
+        var player_faction_label := "俄罗斯" if player_team == TEAM_RU else "乌克兰"
+        var active_map_name := String(match_config.get("map_name", "东欧城镇"))
+        ui_label.text = "⚑ 我方 %s · %s | 俄军 %d : %d 乌军 | %s" % [player_faction_label, active_map_name, ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中" if not mission_deployment else "部署中"]
     if unit_label:
         var selected_status := ""
         for unit in units:
