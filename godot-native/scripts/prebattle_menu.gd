@@ -20,6 +20,7 @@ const ATTACHMENTS := [
 ]
 
 var page_root: VBoxContainer
+var footer_root: VBoxContainer
 var selected_team := TEAM_RU
 var selected_weapon := ""
 var selected_attachments: Array[String] = []
@@ -78,6 +79,10 @@ func _create_shell(title_text: String, subtitle_text: String) -> void:
     page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     page_root.add_theme_constant_override("separation", 12)
     scroll.add_child(page_root)
+    footer_root = VBoxContainer.new()
+    footer_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    footer_root.add_theme_constant_override("separation", 6)
+    panel.add_child(footer_root)
 
     var title := Label.new()
     title.text = title_text
@@ -134,6 +139,26 @@ func _add_action_button(caption: String, action: Callable) -> Button:
     button.add_theme_stylebox_override("hover", hover)
     button.pressed.connect(action)
     page_root.add_child(button)
+    return button
+
+func _add_footer_action_button(caption: String, action: Callable) -> Button:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(0, 64)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.add_theme_font_size_override("font_size", 22)
+    button.focus_mode = Control.FOCUS_ALL
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.12, 0.48, 0.24, 1.0)
+    normal.border_color = Color(0.42, 0.82, 0.48, 1.0)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(8)
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(0.16, 0.60, 0.30, 1.0)
+    button.add_theme_stylebox_override("hover", hover)
+    button.pressed.connect(action)
+    footer_root.add_child(button)
     return button
 
 func _show_setup_page() -> void:
@@ -239,7 +264,13 @@ func show_loadout(team: int) -> void:
         check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         check.toggled.connect(_toggle_attachment.bind(String(attachment.id)))
         attachment_grid.add_child(check)
-    _add_action_button("确认枪械配置 · 进入战场", _confirm_deploy)
+    _add_footer_action_button("▶ 进入战场", _confirm_deploy)
+    var deploy_hint := Label.new()
+    deploy_hint.text = "确认枪械与配件后，点击下方绿色按钮开始战斗。"
+    deploy_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    deploy_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    deploy_hint.add_theme_color_override("font_color", Color(0.72, 0.80, 0.73))
+    footer_root.add_child(deploy_hint)
 
 func _select_weapon(profile: String) -> void:
     selected_weapon = profile
