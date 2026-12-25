@@ -600,82 +600,98 @@ func _setup_ui() -> void:
     move_stick_knob.add_theme_stylebox_override("panel", knob_style)
     stick_base.add_child(move_stick_knob)
 
+    # Mobile FPS controls: keep the movement stick on the left and cluster combat actions at the lower-right, following the supplied reference layout.
     var controls := HBoxContainer.new()
+    controls.name = "MobileCombatActions"
     controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-    controls.offset_left = 220
+    controls.offset_left = -474
     controls.offset_right = -12
-    controls.offset_top = -82
-    controls.offset_bottom = -12
+    controls.offset_top = -88
+    controls.offset_bottom = -8
+    controls.alignment = BoxContainer.ALIGNMENT_END
     controls.add_theme_constant_override("separation", 7)
     layer.add_child(controls)
-    var attack_button := Button.new()
-    _style_icon_button(attack_button, "fire", "开火")
-    attack_button.tooltip_text = "开火"
-    attack_button.custom_minimum_size = Vector2(68, 60)
-    attack_button.button_down.connect(_set_fire_held.bind(true))
-    attack_button.button_up.connect(_set_fire_held.bind(false))
-    controls.add_child(attack_button)
-    var reload_button := Button.new()
-    _style_icon_button(reload_button, "reload", "装填")
-    reload_button.tooltip_text = "装填"
-    reload_button.custom_minimum_size = Vector2(62, 60)
-    reload_button.pressed.connect(_reload_selected)
-    controls.add_child(reload_button)
-    var next_button := Button.new()
-    _style_icon_button(next_button, "switch", "切换单位")
-    next_button.tooltip_text = "切换单位"
-    next_button.custom_minimum_size = Vector2(62, 60)
-    next_button.pressed.connect(_select_next_unit)
-    controls.add_child(next_button)
-    var first_person_button := Button.new()
-    _style_icon_button(first_person_button, "view", "切换第一人称")
-    first_person_button.tooltip_text = "切换第一人称"
-    first_person_button.custom_minimum_size = Vector2(62, 60)
-    first_person_button.pressed.connect(_toggle_first_person.bind(first_person_button))
-    controls.add_child(first_person_button)
-    var crew_button := Button.new()
-    _style_icon_button(crew_button, "vehicle", "进入载具")
-    crew_button.tooltip_text = "进入载具"
-    crew_button.custom_minimum_size = Vector2(62, 60)
-    crew_button.pressed.connect(_toggle_vehicle_crew.bind(crew_button))
-    controls.add_child(crew_button)
-    var dismount_button := Button.new()
-    _style_icon_button(dismount_button, "exit", "下车")
-    dismount_button.tooltip_text = "下车"
-    dismount_button.custom_minimum_size = Vector2(56, 60)
-    dismount_button.pressed.connect(_dismount_vehicle_from_button)
-    controls.add_child(dismount_button)
-    var pause_button := Button.new()
-    _style_icon_button(pause_button, "pause", "暂停")
-    pause_button.tooltip_text = "暂停"
-    pause_button.custom_minimum_size = Vector2(56, 60)
-    pause_button.pressed.connect(_toggle_pause)
-    controls.add_child(pause_button)
 
-    # Second touch row keeps core FPS actions reachable on phone screens.
-    var fps_controls := HBoxContainer.new()
-    fps_controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-    fps_controls.offset_left = 220
-    fps_controls.offset_right = -12
-    fps_controls.offset_top = -150
-    fps_controls.offset_bottom = -86
-    fps_controls.add_theme_constant_override("separation", 6)
-    layer.add_child(fps_controls)
-    _add_hold_action_button(fps_controls, "sprint", _set_sprint.bind(true), _set_sprint.bind(false), "冲刺")
-    _add_hold_action_button(fps_controls, "crouch", _set_crouch.bind(true), _set_crouch.bind(false), "蹲下")
-    _add_hold_action_button(fps_controls, "jump", _request_jump, Callable(), "跳跃")
     var aim_button := Button.new()
     _style_icon_button(aim_button, "aim", "瞄准")
     aim_button.tooltip_text = "瞄准"
-    aim_button.custom_minimum_size = Vector2(62, 58)
+    aim_button.custom_minimum_size = Vector2(58, 62)
+    aim_button.toggle_mode = true
     aim_button.toggled.connect(_set_aiming)
-    fps_controls.add_child(aim_button)
+    controls.add_child(aim_button)
+
+    var reload_button := Button.new()
+    _style_icon_button(reload_button, "reload", "装填")
+    reload_button.tooltip_text = "装填"
+    reload_button.custom_minimum_size = Vector2(58, 62)
+    reload_button.pressed.connect(_reload_selected)
+    controls.add_child(reload_button)
+
     var weapon_button := Button.new()
     _style_icon_button(weapon_button, "switch", "切换枪械")
     weapon_button.tooltip_text = "切换枪械"
-    weapon_button.custom_minimum_size = Vector2(62, 58)
+    weapon_button.custom_minimum_size = Vector2(58, 62)
     weapon_button.pressed.connect(_cycle_player_weapon)
-    fps_controls.add_child(weapon_button)
+    controls.add_child(weapon_button)
+
+    var attack_button := Button.new()
+    _style_icon_button(attack_button, "fire", "开火")
+    attack_button.tooltip_text = "按住开火"
+    attack_button.custom_minimum_size = Vector2(78, 78)
+    attack_button.button_down.connect(_set_fire_held.bind(true))
+    attack_button.button_up.connect(_set_fire_held.bind(false))
+    controls.add_child(attack_button)
+
+    # A second, smaller row holds movement stance and vehicle/team commands.
+    var fps_controls := HBoxContainer.new()
+    fps_controls.name = "MobileUtilityActions"
+    fps_controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+    fps_controls.offset_left = -474
+    fps_controls.offset_right = -12
+    fps_controls.offset_top = -158
+    fps_controls.offset_bottom = -92
+    fps_controls.alignment = BoxContainer.ALIGNMENT_END
+    fps_controls.add_theme_constant_override("separation", 7)
+    layer.add_child(fps_controls)
+
+    _add_hold_action_button(fps_controls, "sprint", _set_sprint.bind(true), _set_sprint.bind(false), "冲刺")
+    _add_hold_action_button(fps_controls, "crouch", _set_crouch.bind(true), _set_crouch.bind(false), "蹲下")
+    _add_hold_action_button(fps_controls, "jump", _request_jump, Callable(), "跳跃")
+
+    var next_button := Button.new()
+    _style_icon_button(next_button, "switch", "切换单位")
+    next_button.tooltip_text = "切换单位"
+    next_button.custom_minimum_size = Vector2(56, 58)
+    next_button.pressed.connect(_select_next_unit)
+    fps_controls.add_child(next_button)
+
+    var first_person_button := Button.new()
+    _style_icon_button(first_person_button, "view", "切换镜头")
+    first_person_button.tooltip_text = "切换镜头"
+    first_person_button.custom_minimum_size = Vector2(56, 58)
+    first_person_button.pressed.connect(_toggle_first_person.bind(first_person_button))
+    fps_controls.add_child(first_person_button)
+
+    var crew_button := Button.new()
+    _style_icon_button(crew_button, "vehicle", "进入载具")
+    crew_button.tooltip_text = "进入载具"
+    crew_button.custom_minimum_size = Vector2(56, 58)
+    crew_button.pressed.connect(_toggle_vehicle_crew.bind(crew_button))
+    fps_controls.add_child(crew_button)
+
+    var dismount_button := Button.new()
+    _style_icon_button(dismount_button, "exit", "下车")
+    dismount_button.tooltip_text = "下车"
+    dismount_button.custom_minimum_size = Vector2(52, 58)
+    dismount_button.pressed.connect(_dismount_vehicle_from_button)
+    fps_controls.add_child(dismount_button)
+
+    var pause_button := Button.new()
+    _style_icon_button(pause_button, "pause", "暂停")
+    pause_button.tooltip_text = "暂停"
+    pause_button.custom_minimum_size = Vector2(52, 58)
+    pause_button.pressed.connect(_toggle_pause)
+    fps_controls.add_child(pause_button)
 
 func _style_tactical_panel(panel: PanelContainer) -> void:
     var style := StyleBoxFlat.new()
@@ -1789,8 +1805,9 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> v
     var broad_noise := sin(point.x * 0.018 + point.z * 0.011) * cos(point.z * 0.023 - point.x * 0.009)
     var fine_noise := sin(point.x * 0.071) * cos(point.z * 0.063) + 0.42 * sin(point.x * 0.19 + point.z * 0.13)
     var field_mix := clampf(0.48 + broad_noise * 0.24 + fine_noise * 0.16, 0.0, 1.0)
-    var grass_tint := Color(0.46, 0.58, 0.31).lerp(Color(0.67, 0.66, 0.39), field_mix)
-    var soil_tint := Color(0.62, 0.49, 0.34).lerp(Color(0.76, 0.62, 0.43), field_mix)
+    # Darker European field palette: visible olive grass, exposed brown earth and mixed churned soil instead of pale/washed-out ground.
+    var grass_tint := Color(0.22, 0.30, 0.16).lerp(Color(0.34, 0.39, 0.20), field_mix)
+    var soil_tint := Color(0.31, 0.22, 0.14).lerp(Color(0.43, 0.31, 0.20), field_mix)
     var scrub_mask := clampf((broad_noise + 0.22) * 1.2, 0.0, 0.72)
     var tint := grass_tint.lerp(soil_tint, scrub_mask)
     # Explicit street palette: dark asphalt underlay, concrete walks and
