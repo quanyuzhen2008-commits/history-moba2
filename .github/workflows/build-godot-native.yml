@@ -81,13 +81,12 @@ jobs:
               test -s "godot-native/assets/textures/${asset}_${map}_4k.jpg"
             done
           }
+          # Only package texture sets actually referenced by battlefield.gd.
+          # The other four 4K sets were never used but all_resources exported them anyway.
+          # Keeping the three used 4K PBR sets preserves all current in-game visual quality.
           download_pbr dirt
           download_pbr asphalt_01
           download_pbr concrete
-          download_pbr rocks_ground_08
-          download_pbr gravel
-          download_pbr grass_path_3
-          download_pbr rough_wood
           # Godot's built-in glTF importer does not accept Meshopt compression or KHR mesh quantization.
           # Decode those source models to ordinary GLB while retaining mesh names/materials.
           for f in godot-native/assets/models/*.glb; do
@@ -102,7 +101,7 @@ jobs:
               exit 1
             fi
           done
-          test "$(find godot-native/assets/textures -type f -name '*.jpg' | wc -l)" -eq 21
+          test "$(find godot-native/assets/textures -type f -name '*.jpg' | wc -l)" -eq 9
           test "$(du -sb godot-native/assets/textures | cut -f1)" -gt 10000000
 
       - name: Import project and validate native scene
