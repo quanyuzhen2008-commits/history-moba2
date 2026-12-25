@@ -2988,11 +2988,14 @@ func _physics_process(delta: float) -> void:
         if String(unit.kind) != "INFANTRY":
             var damage_visual: Node3D = unit.get("damage_visual") as Node3D
             var fire_light: OmniLight3D = unit.get("fire_light") as OmniLight3D
-            if is_instance_valid(damage_visual):
-                damage_visual.visible = health_ratio < 0.62
-            var smoke_particles: GPUParticles3D = unit.get("smoke_particles") as GPUParticles3D
-            if is_instance_valid(smoke_particles):
-                smoke_particles.emitting = health_ratio < 0.62
+            var damaged := health_ratio < 0.62
+            if bool(unit.get("damage_state", false)) != damaged:
+                if is_instance_valid(damage_visual):
+                    damage_visual.visible = damaged
+                var smoke_particles: GPUParticles3D = unit.get("smoke_particles") as GPUParticles3D
+                if is_instance_valid(smoke_particles):
+                    smoke_particles.emitting = damaged
+                unit.damage_state = damaged
             if is_instance_valid(fire_light):
                 fire_light.light_energy = 0.0 if health_ratio >= 0.38 else 0.7 + 0.35 * sin(elapsed * 13.0)
             if health_ratio < 0.15:
@@ -3004,13 +3007,16 @@ func _physics_process(delta: float) -> void:
             else:
                 unit.speed = float(unit.get("base_speed", unit.speed))
                 unit.weapon_damage = float(unit.get("base_damage", unit.weapon_damage))
-        var health_fill: MeshInstance3D = unit.get("health_fill") as MeshInstance3D
-        if is_instance_valid(health_fill):
-            health_fill.scale.x = maxf(0.015, health_ratio)
-            health_fill.position.x = -float(unit.get("health_bar_width", 1.35)) * (1.0 - health_ratio) * 0.5
-            var health_material := health_fill.material_override as StandardMaterial3D
-            if health_material:
-                health_material.albedo_color = Color(0.24, 0.78, 0.32) if health_ratio > 0.65 else Color(0.95, 0.68, 0.18) if health_ratio > 0.3 else Color(0.92, 0.20, 0.16)
+        var previous_health_ratio := float(unit.get("last_health_ratio", -1.0))
+        if absf(previous_health_ratio - health_ratio) > 0.005:
+            var health_fill: MeshInstance3D = unit.get("health_fill") as MeshInstance3D
+            if is_instance_valid(health_fill):
+                health_fill.scale.x = maxf(0.015, health_ratio)
+                health_fill.position.x = -float(unit.get("health_bar_width", 1.35)) * (1.0 - health_ratio) * 0.5
+                var health_material := health_fill.material_override as StandardMaterial3D
+                if health_material:
+                    health_material.albedo_color = Color(0.24, 0.78, 0.32) if health_ratio > 0.65 else Color(0.95, 0.68, 0.18) if health_ratio > 0.3 else Color(0.92, 0.20, 0.16)
+            unit.last_health_ratio = health_ratio
         var ground_y := _terrain_height(actor.position.x, actor.position.z)
         if not (actor == selected_unit and kind == "INFANTRY"):
             actor.position.y = lerpf(actor.position.y, ground_y, minf(1.0, delta * 8.0))
