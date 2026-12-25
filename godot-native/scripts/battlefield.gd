@@ -1548,8 +1548,8 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var p0 := Vector3(px + cos(a0) * r0, _terrain_height(px + cos(a0) * r0, pz + sin(a0) * r0) + 0.05, pz + sin(a0) * r0)
             var p1 := Vector3(px + cos(a1) * r1, _terrain_height(px + cos(a1) * r1, pz + sin(a1) * r1) + 0.05, pz + sin(a1) * r1)
             bowl_surface.add_vertex(center)
-            bowl_surface.add_vertex(p0)
             bowl_surface.add_vertex(p1)
+            bowl_surface.add_vertex(p0)
         bowl_surface.generate_normals()
         var bowl := MeshInstance3D.new()
         bowl.mesh = bowl_surface.commit()
@@ -3052,8 +3052,8 @@ func _add_runtime_crater_visual(x: float, z: float, radius: float) -> void:
         var p1x := x + cos(a1) * radius * 0.78
         var p1z := z + sin(a1) * radius * 0.78
         bowl_surface.add_vertex(center)
-        bowl_surface.add_vertex(Vector3(p0x, _terrain_height(p0x, p0z) + 0.035, p0z))
         bowl_surface.add_vertex(Vector3(p1x, _terrain_height(p1x, p1z) + 0.035, p1z))
+        bowl_surface.add_vertex(Vector3(p0x, _terrain_height(p0x, p0z) + 0.035, p0z))
     bowl_surface.generate_normals()
     var bowl := MeshInstance3D.new()
     bowl.name = "FreshExplosionCraterBowl"
