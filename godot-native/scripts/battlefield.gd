@@ -45,7 +45,7 @@ var camera_dragging := false
 var touch_moved := false
 var last_pointer := Vector2.ZERO
 var camera_yaw := 0.72
-var camera_pitch := 0.78
+var camera_pitch := 0.0
 var camera_distance := 155.0
 var paused := false
 var direct_control := true
@@ -422,7 +422,7 @@ func _setup_ui() -> void:
     var first_person_button := Button.new()
     first_person_button.text = "退出第一人称"
     first_person_button.custom_minimum_size = Vector2(105, 60)
-    first_person_button.pressed.connect(_toggle_first_person)
+    first_person_button.pressed.connect(_toggle_first_person.bind(first_person_button))
     controls.add_child(first_person_button)
     var crew_button := Button.new()
     crew_button.text = "进入载具"
@@ -1080,7 +1080,7 @@ func _toggle_control_mode(button: Button) -> void:
         ui_label.text = "直接控制所选单位" if direct_control else "指挥模式：单位按命令与AI行动"
 
 
-func _toggle_first_person() -> void:
+func _toggle_first_person(button: Button) -> void:
     if not is_instance_valid(selected_unit):
         return
     var record := _find_unit_record(selected_unit)
@@ -1091,6 +1091,8 @@ func _toggle_first_person() -> void:
     first_person_camera = not first_person_camera
     if first_person_reticle:
         first_person_reticle.visible = first_person_camera
+    if button:
+        button.text = "退出第一人称" if first_person_camera else "第一人称"
     crew_camera = false
     camera_mode = 0
     camera_pitch = 0.0 if first_person_camera else 0.78
