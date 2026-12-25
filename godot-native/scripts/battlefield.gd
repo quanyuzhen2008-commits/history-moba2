@@ -2924,7 +2924,7 @@ func _create_runtime_crater(impact_position: Vector3, blast_radius: float) -> vo
     var chunk_z := clampi(floori((impact_position.z + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
     if terrain_chunks_built.has(Vector2i(chunk_x, chunk_z)):
         _rebuild_terrain_chunk_surface(chunk_x, chunk_z)
-    _add_runtime_crater_visual(impact_position.x, impact_position.z, radius)
+        _add_runtime_crater_visual(impact_position.x, impact_position.z, radius)
 
 func _rebuild_terrain_chunk_surface(cx: int, cz: int) -> void:
     var surface := SurfaceTool.new()
