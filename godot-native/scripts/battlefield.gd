@@ -2832,8 +2832,8 @@ func _fire_selected() -> void:
             tracer_mesh.height = tracer_mesh.radius * 2.0
             tracer.mesh = tracer_mesh
             tracer.material_override = _make_material(Color(1.0, 0.72, 0.30), 0.28)
-            tracer.global_position = origin
             add_child(tracer)
+            tracer.global_position = origin
             projectiles.append({
                 "node": tracer,
                 "direction": direction,
@@ -2873,8 +2873,8 @@ func _spawn_impact_effect(position_value: Vector3, radius: float) -> void:
     material.emission_energy_multiplier = 2.8
     material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
     flash.material_override = material
-    flash.global_position = position_value
     add_child(flash)
+    flash.global_position = position_value
     # A short-lived debris burst and a rising soot plume give impacts volume and scale.
     var debris := GPUParticles3D.new()
     debris.name = "ImpactDebris"
