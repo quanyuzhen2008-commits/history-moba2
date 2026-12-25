@@ -68,14 +68,6 @@ jobs:
           sudo install -m 0755 /tmp/meshoptimizer-build/gltfpack /usr/local/bin/gltfpack
           gltfpack -v >/dev/null
 
-      - name: Install Blender for static model geometry refinement
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y blender
-          blender --version
-
       - name: Download the same battlefield models and PBR textures
         shell: bash
         run: |
@@ -152,9 +144,6 @@ jobs:
               exit 1
             fi
           done
-          # Refine hard-surface static models before Godot imports them.
-          # The skinned infantry model is intentionally left untouched to preserve its rig/animations.
-          blender --background --python godot-native/tools/refine_static_models.py -- godot-native/assets/models
           test "$(find godot-native/assets/textures -type f -name '*.jpg' | wc -l)" -eq 9
           test "$(du -sb godot-native/assets/textures | cut -f1)" -gt 10000000
 
