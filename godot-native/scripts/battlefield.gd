@@ -459,6 +459,11 @@ func _setup_ui() -> void:
     crew_button.custom_minimum_size = Vector2(110, 60)
     crew_button.pressed.connect(_toggle_vehicle_crew.bind(crew_button))
     controls.add_child(crew_button)
+    var dismount_button := Button.new()
+    dismount_button.text = "下车"
+    dismount_button.custom_minimum_size = Vector2(78, 60)
+    dismount_button.pressed.connect(_dismount_vehicle_from_button)
+    controls.add_child(dismount_button)
     var pause_button := Button.new()
     pause_button.text = "暂停"
     pause_button.custom_minimum_size = Vector2(90, 60)
@@ -1095,6 +1100,19 @@ func _toggle_vehicle_crew(button: Button) -> void:
     button.text = "乘员视角"
     if ui_label:
         ui_label.text = "已进入载具：方向键驾驶，按钮切换乘员视角"
+    _update_camera()
+    _refresh_hud()
+
+func _dismount_vehicle_from_button() -> void:
+    if not is_instance_valid(mounted_vehicle) or not is_instance_valid(mounted_soldier):
+        if ui_label:
+            ui_label.text = "当前没有乘坐载具"
+        return
+    _dismount_vehicle()
+    direct_control = true
+    first_person_camera = true
+    player_crouched = false
+    player_vertical_speed = 0.0
     _update_camera()
     _refresh_hud()
 
