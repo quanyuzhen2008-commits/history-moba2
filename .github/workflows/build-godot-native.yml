@@ -113,7 +113,7 @@ jobs:
           sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
           for path in paths:
               data = open(path, "rb").read()
-              if not data.startswith(b"\\xff\\xd8"):
+              if not data.startswith(b"\xff\xd8"):
                   raise SystemExit(f"Not a JPEG image: {path}")
               offset = 2
               dimensions = None
