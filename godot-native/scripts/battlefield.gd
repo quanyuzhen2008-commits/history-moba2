@@ -2736,7 +2736,7 @@ func _spawn_units() -> void:
     var infantry_per_team := clampi(int(match_config.get("players_per_team", 8)), 4, 16)
     var vehicles_per_team := clampi(int(match_config.get("vehicles_per_team", 2)), 0, 4)
     for team in [TEAM_RU, TEAM_UA]:
-        var north_side := team == TEAM_RU
+        var north_side: bool = int(team) == TEAM_RU
         var base_z := -MAP_SIZE * 0.5 + 30.0 if north_side else MAP_SIZE * 0.5 - 30.0
         var inward := 1.0 if north_side else -1.0
         for infantry_index in range(infantry_per_team):
