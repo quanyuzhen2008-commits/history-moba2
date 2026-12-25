@@ -1614,7 +1614,7 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
             ramp_shape.size = Vector3(1.48, 0.22, maxf(2.0, stair_run * 8.0 + 0.8))
             stair_ramp.shape = ramp_shape
             stair_ramp.position = Vector3(stair_center_x, floor_y - floor_height + 1.38, depth * 0.28 - stair_run * 4.0)
-            stair_ramp.rotation.x = -0.26
+            stair_ramp.rotation.x = 0.26
             root.add_child(stair_ramp)
     # Side elevations receive window bays too; corner columns remain visible.
     for face in [-1.0, 1.0]:
