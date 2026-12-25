@@ -232,7 +232,8 @@ func _setup_camera() -> void:
     add_child(camera)
     first_person_weapon_root = Node3D.new()
     first_person_weapon_root.name = "FirstPersonWeaponViewModel"
-    first_person_weapon_root.position = Vector3(0.34, -0.30, -0.62)
+    first_person_weapon_root.position = Vector3(0.31, -0.29, -0.62)
+    first_person_weapon_root.scale = Vector3(0.80, 0.80, 0.80)
     camera.add_child(first_person_weapon_root)
 
 func _setup_ui() -> void:
@@ -639,12 +640,49 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
         length = 1.12
     elif profile == "MP5":
         length = 0.68
-    _add_box_mesh(first_person_weapon_root, Vector3(0.13, 0.14, 0.34), Vector3(0.0, 0.0, 0.12), polymer)
-    _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.12, length * 0.56), Vector3(0.0, 0.015, -0.27), metal)
-    _add_box_mesh(first_person_weapon_root, Vector3(0.055, 0.055, length * 0.52), Vector3(0.0, 0.025, -0.73), metal)
+    # Recognizable rifle silhouette: stock, receiver, handguard, exposed barrel and muzzle.
+    _add_box_mesh(first_person_weapon_root, Vector3(0.13, 0.12, 0.34), Vector3(0.0, 0.0, 0.31), polymer)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.13, 0.14, 0.34), Vector3(0.0, 0.0, 0.08), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.12, length * 0.52), Vector3(0.0, 0.015, -0.31), polymer)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.14, 0.035, length * 0.78), Vector3(0.0, 0.105, -0.34), metal)
+    var barrel := MeshInstance3D.new()
+    var barrel_mesh := CylinderMesh.new()
+    barrel_mesh.top_radius = 0.022
+    barrel_mesh.bottom_radius = 0.026
+    barrel_mesh.height = length * 0.62
+    barrel.mesh = barrel_mesh
+    barrel.rotation.x = PI * 0.5
+    barrel.position = Vector3(0.0, 0.025, -0.79)
+    barrel.material_override = metal
+    first_person_weapon_root.add_child(barrel)
+    var gas_tube := MeshInstance3D.new()
+    var gas_mesh := CylinderMesh.new()
+    gas_mesh.top_radius = 0.018
+    gas_mesh.bottom_radius = 0.018
+    gas_mesh.height = length * 0.48
+    gas_tube.mesh = gas_mesh
+    gas_tube.rotation.x = PI * 0.5
+    gas_tube.position = Vector3(0.0, 0.085, -0.63)
+    gas_tube.material_override = polymer
+    first_person_weapon_root.add_child(gas_tube)
+    var muzzle := MeshInstance3D.new()
+    var muzzle_mesh := CylinderMesh.new()
+    muzzle_mesh.top_radius = 0.045
+    muzzle_mesh.bottom_radius = 0.052
+    muzzle_mesh.height = 0.10
+    muzzle.mesh = muzzle_mesh
+    muzzle.rotation.x = PI * 0.5
+    muzzle.position = Vector3(0.0, 0.025, -1.12)
+    muzzle.material_override = metal
+    first_person_weapon_root.add_child(muzzle)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.10, 0.17, 0.12), Vector3(0.0, -0.16, 0.10), polymer)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.045, 0.12, 0.05), Vector3(0.0, -0.10, -0.02), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.045, 0.045, 0.12), Vector3(0.0, 0.035, -0.17), metal)
     var magazine_height := 0.30 if attachments.has("extended_mag") else 0.20
     _add_box_mesh(first_person_weapon_root, Vector3(0.12, magazine_height, 0.15), Vector3(0.0, -0.12 - magazine_height * 0.20, -0.10), polymer)
-    _add_box_mesh(first_person_weapon_root, Vector3(0.14, 0.035, length * 0.74), Vector3(0.0, 0.105, -0.35), metal)
+    # Front and rear iron sights make the weapon orientation readable even without optics.
+    _add_box_mesh(first_person_weapon_root, Vector3(0.045, 0.075, 0.055), Vector3(0.0, 0.15, -0.78), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.065, 0.055, 0.06), Vector3(0.0, 0.145, -0.22), metal)
     if attachments.has("optic_1x"):
         _add_box_mesh(first_person_weapon_root, Vector3(0.16, 0.11, 0.22), Vector3(0.0, 0.19, -0.31), metal)
         _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.085, 0.035), Vector3(0.0, 0.20, -0.42), glass)
