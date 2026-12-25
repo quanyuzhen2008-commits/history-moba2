@@ -1172,6 +1172,12 @@ func _set_crouch(enabled: bool) -> void:
     player_crouched = enabled
     if enabled:
         player_sprinting = false
+    if is_instance_valid(selected_unit):
+        var body_shape := selected_unit.get_node_or_null("CollisionShape3D") as CollisionShape3D
+        if body_shape and body_shape.shape is CapsuleShape3D:
+            var capsule := body_shape.shape as CapsuleShape3D
+            capsule.height = 1.25 if enabled else 1.9
+            body_shape.position.y = 0.625 if enabled else 0.95
     _update_camera()
 
 func _request_jump() -> void:
@@ -1186,6 +1192,9 @@ func _set_aiming(enabled: bool) -> void:
     if enabled:
         player_sprinting = false
     camera.fov = 48.0 if enabled else player_base_fov
+    if first_person_reticle:
+        first_person_reticle.text = "·" if enabled else "＋"
+        first_person_reticle.add_theme_font_size_override("font_size", 18 if enabled else 30)
 
 func _cycle_player_weapon() -> void:
     if not is_instance_valid(selected_unit):
@@ -2396,7 +2405,16 @@ func _physics_process(delta: float) -> void:
             actor.velocity.x = move_toward(actor.velocity.x, 0.0, float(unit.speed) * delta * 2.5)
             actor.velocity.z = move_toward(actor.velocity.z, 0.0, float(unit.speed) * delta * 2.5)
             if actor.velocity.length() < 0.08:
-                actor.velocity = Vector3.ZERO
+                actor.velocity.x = 0.0
+                actor.velocity.z = 0.0
+            if kind == "INFANTRY" and actor == selected_unit:
+                player_vertical_speed -= 22.0 * delta
+                actor.velocity.y = player_vertical_speed
+                actor.move_and_slide()
+                var idle_floor_y := _terrain_height(actor.global_position.x, actor.global_position.z)
+                if actor.global_position.y <= idle_floor_y + 0.04:
+                    actor.global_position.y = idle_floor_y
+                    player_vertical_speed = 0.0
         var animation_player: AnimationPlayer = unit.animation_player
         if animation_player:
             var next_animation := "walk" if moving and not String(unit.walk_animation).is_empty() else "idle"
