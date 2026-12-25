@@ -9,6 +9,8 @@ const CELLS_PER_CHUNK := 48
 const TEAM_RU := 0
 const TEAM_UA := 1
 const UNIT_SPATIAL_CELL_SIZE := 16.0
+const TERRAIN_ROWS_PER_FRAME := 12
+const UNIT_SPATIAL_REBUILD_INTERVAL := 0.10
 
 var camera: Camera3D
 var first_person_weapon_root: Node3D
@@ -31,6 +33,10 @@ var mission_deployment := true
 var mission_phase := "部署阶段"
 var terrain_chunk_queue: Array[Vector2i] = []
 var terrain_chunks_built: Dictionary = {}
+var terrain_chunks_requested: Dictionary = {}
+var terrain_chunk_build_state: Dictionary = {}
+var detail_material_cache: Dictionary = {}
+var unit_spatial_timer := 0.0
 var terrain_worker_load: Array[int] = []
 var terrain_worker_cursor := 0
 var terrain_stream_timer := 0.0
@@ -141,12 +147,28 @@ func _seed_battlefield() -> void:
                     crater_spatial_index[cell] = []
                 crater_spatial_index[cell].append(crater)
 
+func _load_visual_texture(resource_path: String) -> Texture2D:
+    if not ResourceLoader.exists(resource_path):
+        push_error("[TEXTURE-CHECK] Missing required visual texture: " + resource_path)
+        return null
+    var texture := load(resource_path) as Texture2D
+    if texture == null:
+        push_error("[TEXTURE-CHECK] Failed to import visual texture: " + resource_path)
+        return null
+    var dimensions := Vector2i(texture.get_width(), texture.get_height())
+    if dimensions.x < 4096 or dimensions.y < 4096:
+        push_error("[TEXTURE-CHECK] Texture below 4K requirement: %s (%dx%d)" % [resource_path, dimensions.x, dimensions.y])
+        return null
+    print("[TEXTURE-CHECK] Loaded 4K texture: %s (%dx%d)" % [resource_path, dimensions.x, dimensions.y])
+    return texture
+
+
 func _setup_materials() -> void:
     terrain_material = StandardMaterial3D.new()
     terrain_material.albedo_color = Color(1.0, 1.0, 1.0)
-    var dirt := load("res://assets/textures/dirt_diff_4k.jpg") as Texture2D
-    var normal := load("res://assets/textures/dirt_nor_dx_4k.jpg") as Texture2D
-    var rough := load("res://assets/textures/dirt_rough_4k.jpg") as Texture2D
+    var dirt := _load_visual_texture("res://assets/textures/dirt_diff_4k.jpg")
+    var normal := _load_visual_texture("res://assets/textures/dirt_nor_dx_4k.jpg")
+    var rough := _load_visual_texture("res://assets/textures/dirt_rough_4k.jpg")
     if dirt:
         terrain_material.albedo_texture = dirt
         terrain_material.uv1_scale = Vector3(22, 22, 1)
@@ -160,9 +182,9 @@ func _setup_materials() -> void:
     terrain_material.vertex_color_use_as_albedo = true
     stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
     road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
-    var asphalt := load("res://assets/textures/asphalt_01_diff_4k.jpg") as Texture2D
-    var asphalt_normal := load("res://assets/textures/asphalt_01_nor_dx_4k.jpg") as Texture2D
-    var asphalt_rough := load("res://assets/textures/asphalt_01_rough_4k.jpg") as Texture2D
+    var asphalt := _load_visual_texture("res://assets/textures/asphalt_01_diff_4k.jpg")
+    var asphalt_normal := _load_visual_texture("res://assets/textures/asphalt_01_nor_dx_4k.jpg")
+    var asphalt_rough := _load_visual_texture("res://assets/textures/asphalt_01_rough_4k.jpg")
     if asphalt:
         road_material.albedo_texture = asphalt
         road_material.uv1_scale = Vector3(30, 30, 1)
@@ -172,9 +194,9 @@ func _setup_materials() -> void:
         road_material.normal_scale = 1.15
     if asphalt_rough:
         road_material.roughness_texture = asphalt_rough
-    var concrete_diff := load("res://assets/textures/concrete_diff_4k.jpg") as Texture2D
-    var concrete_normal := load("res://assets/textures/concrete_nor_dx_4k.jpg") as Texture2D
-    var concrete_rough := load("res://assets/textures/concrete_rough_4k.jpg") as Texture2D
+    var concrete_diff := _load_visual_texture("res://assets/textures/concrete_diff_4k.jpg")
+    var concrete_normal := _load_visual_texture("res://assets/textures/concrete_nor_dx_4k.jpg")
+    var concrete_rough := _load_visual_texture("res://assets/textures/concrete_rough_4k.jpg")
     for color in [Color(0.39, 0.34, 0.28), Color(0.43, 0.39, 0.32), Color(0.34, 0.32, 0.29), Color(0.48, 0.43, 0.35)]:
         var facade := _make_material(color, 0.96)
         if concrete_diff:
@@ -1490,15 +1512,16 @@ func _build_terrain() -> void:
     terrain_worker_load.clear()
     for worker_index in range(10):
         terrain_worker_load.append(0)
+    # Queue the starting 3x3 around spawn. Mesh vertices are emitted in small
+    # frame slices so the main thread never builds an entire high-detail chunk at once.
     var start_chunk := Vector2i(3, 3)
     for z in range(CHUNKS_PER_AXIS):
         for x in range(CHUNKS_PER_AXIS):
             var chunk := Vector2i(x, z)
             if abs(x - start_chunk.x) <= 1 and abs(z - start_chunk.y) <= 1:
-                _create_terrain_chunk(x, z)
-                terrain_chunks_built[chunk] = true
-                terrain_chunks_completed += 1
-    ui_label.text = "普通前线 0.101 · 初始视野地形已就绪，远处区块按需生成"
+                terrain_chunk_queue.append(chunk)
+                terrain_chunks_requested[chunk] = true
+    ui_label.text = "普通前线 0.101 · 正在分帧生成初始高精度地形"
     await get_tree().process_frame
 
 
@@ -1518,36 +1541,32 @@ func _queue_visible_terrain_chunks() -> void:
     for z in range(maxi(0, center_z - 2), mini(CHUNKS_PER_AXIS, center_z + 3)):
         for x in range(maxi(0, center_x - 2), mini(CHUNKS_PER_AXIS, center_x + 3)):
             var key := Vector2i(x, z)
-            if terrain_chunks_built.has(key) or terrain_chunk_queue.has(key):
+            if terrain_chunks_built.has(key) or terrain_chunks_requested.has(key):
                 continue
             terrain_chunk_queue.append(key)
+            terrain_chunks_requested[key] = true
     terrain_chunk_queue.sort_custom(func(a: Vector2i, b: Vector2i):
         return Vector2(a.x - center_x, a.y - center_z).length_squared() < Vector2(b.x - center_x, b.y - center_z).length_squared()
     )
 
 
 func _dispatch_terrain_workers() -> void:
-    if terrain_chunk_queue.is_empty():
-        return
-    # Ten cooperative worker lanes share one task queue. Scene nodes are created
-    # on the main thread (Godot scene-tree safety); idle lanes steal queued jobs.
-    var jobs_this_frame := mini(1, terrain_chunk_queue.size())
-    for job_index in range(jobs_this_frame):
-        var worker_index := terrain_worker_cursor % 10
-        terrain_worker_cursor += 1
-        var chunk: Vector2i = terrain_chunk_queue.pop_front()
-        _create_terrain_chunk(chunk.x, chunk.y)
-        terrain_chunks_built[chunk] = true
-        terrain_chunks_completed += 1
-        terrain_worker_load[worker_index] += 1
-
-func _create_terrain_chunk(cx: int, cz: int) -> void:
-    var surface := SurfaceTool.new()
-    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    if terrain_chunk_build_state.is_empty():
+        if terrain_chunk_queue.is_empty():
+            return
+        var next_chunk: Vector2i = terrain_chunk_queue.pop_front()
+        var surface := SurfaceTool.new()
+        surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+        terrain_chunk_build_state = {"cx": next_chunk.x, "cz": next_chunk.y, "row": 0, "surface": surface}
+    var cx := int(terrain_chunk_build_state.cx)
+    var cz := int(terrain_chunk_build_state.cz)
+    var row_start := int(terrain_chunk_build_state.row)
+    var row_end := mini(CELLS_PER_CHUNK, row_start + TERRAIN_ROWS_PER_FRAME)
+    var surface := terrain_chunk_build_state.surface as SurfaceTool
     var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
     var start_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
     var step := CHUNK_SIZE / float(CELLS_PER_CHUNK)
-    for z in range(CELLS_PER_CHUNK):
+    for z in range(row_start, row_end):
         for x in range(CELLS_PER_CHUNK):
             var x0 := start_x + x * step
             var x1 := x0 + step
@@ -1563,14 +1582,33 @@ func _create_terrain_chunk(cx: int, cz: int) -> void:
             _add_terrain_vertex(surface, b, Vector2(float(x + 1) / CELLS_PER_CHUNK, float(z) / CELLS_PER_CHUNK))
             _add_terrain_vertex(surface, c, Vector2(float(x) / CELLS_PER_CHUNK, float(z + 1) / CELLS_PER_CHUNK))
             _add_terrain_vertex(surface, d, Vector2(float(x + 1) / CELLS_PER_CHUNK, float(z + 1) / CELLS_PER_CHUNK))
+    terrain_chunk_build_state.row = row_end
+    if row_end < CELLS_PER_CHUNK:
+        return
     surface.generate_normals()
     var mesh_instance := MeshInstance3D.new()
     mesh_instance.mesh = surface.commit()
     mesh_instance.material_override = terrain_material
     mesh_instance.name = "TerrainChunk_%d_%d" % [cx, cz]
     add_child(mesh_instance)
+    terrain_chunks_built[Vector2i(cx, cz)] = true
+    terrain_chunks_completed += 1
+    var worker_index := terrain_worker_cursor % 10
+    terrain_worker_cursor += 1
+    terrain_worker_load[worker_index] += 1
+    terrain_chunk_build_state.clear()
+    # Decoration is batched with MultiMesh; retain the full detail density.
     _add_chunk_ground_detail(cx, cz)
     _add_chunk_crater_visuals(cx, cz)
+    if ui_label and terrain_chunks_completed < terrain_chunks_total:
+        ui_label.text = "普通前线 0.101 · 地形区块 %d/%d" % [terrain_chunks_completed, terrain_chunks_total]
+
+func _create_terrain_chunk(cx: int, cz: int) -> void:
+    # Chunk construction is performed by _dispatch_terrain_workers in bounded row slices.
+    # Keep this guard so no legacy caller can accidentally trigger a blocking full build.
+    if not terrain_chunks_requested.has(Vector2i(cx, cz)):
+        terrain_chunks_requested[Vector2i(cx, cz)] = true
+        terrain_chunk_queue.append(Vector2i(cx, cz))
 
 func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> void:
     var broad_noise := sin(point.x * 0.018 + point.z * 0.011) * cos(point.z * 0.023 - point.x * 0.009)
@@ -1611,9 +1649,9 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
     detail_rng.seed = int(cx * 92821 + cz * 68917 + 20261225)
     var origin_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
     var origin_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
-    var grass_material := _make_material(Color(0.28, 0.34, 0.22), 1.0)
-    var dry_material := _make_material(Color(0.48, 0.43, 0.29), 1.0)
-    var rock_material := _make_material(Color(0.34, 0.33, 0.29), 1.0)
+    var grass_material := _cached_detail_material("grass", Color(0.28, 0.34, 0.22), 1.0)
+    var dry_material := _cached_detail_material("dry_grass", Color(0.48, 0.43, 0.29), 1.0)
+    var rock_material := _cached_detail_material("rock", Color(0.34, 0.33, 0.29), 1.0)
     var grass_transforms: Array[Transform3D] = []
     var dry_transforms: Array[Transform3D] = []
     var grass_blade := BoxMesh.new()
@@ -1683,7 +1721,7 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
                 var rut_position := Vector3(rut_x + side * 1.15, _terrain_height(rut_x, rut_z) + 0.025, rut_z)
                 var rut_basis := Basis.from_euler(Vector3(0.0, detail_rng.randf_range(-0.45, 0.45), 0.0))
                 rut_transforms.append(Transform3D(rut_basis, rut_position))
-            _add_multimesh_batch(rut_mesh, _make_material(Color(0.24, 0.22, 0.17), 1.0), rut_transforms, "WheelRuts")
+            _add_multimesh_batch(rut_mesh, _cached_detail_material("wheel_rut", Color(0.24, 0.22, 0.17), 1.0), rut_transforms, "WheelRuts")
 
 
 func _add_multimesh_batch(mesh: Mesh, material: Material, transforms: Array[Transform3D], batch_name: String) -> void:
@@ -1704,9 +1742,9 @@ func _add_multimesh_batch(mesh: Mesh, material: Material, transforms: Array[Tran
 func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
     var start_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
-    var scorched_material := _make_material(Color(0.16, 0.145, 0.12), 1.0)
-    var rim_material := _make_material(Color(0.31, 0.25, 0.18), 1.0)
-    var debris_material := _make_material(Color(0.25, 0.23, 0.19), 1.0)
+    var scorched_material := _cached_detail_material("crater_scorch", Color(0.16, 0.145, 0.12), 1.0)
+    var rim_material := _cached_detail_material("crater_rim", Color(0.31, 0.25, 0.18), 1.0)
+    var debris_material := _cached_detail_material("crater_debris", Color(0.25, 0.23, 0.19), 1.0)
     var lip_mesh := BoxMesh.new()
     lip_mesh.size = Vector3.ONE
     var rock_mesh := SphereMesh.new()
@@ -2833,10 +2871,7 @@ func _process(delta: float) -> void:
     if terrain_stream_timer >= 0.45:
         terrain_stream_timer = 0.0
         _queue_visible_terrain_chunks()
-    terrain_chunk_build_timer += delta
-    if terrain_chunk_build_timer >= 0.18:
-        terrain_chunk_build_timer = 0.0
-        _dispatch_terrain_workers()
+    _dispatch_terrain_workers()
     minimap_refresh_timer -= delta
     if minimap_refresh_timer <= 0.0:
         minimap_refresh_timer = 0.16
@@ -2853,7 +2888,10 @@ func _physics_process(delta: float) -> void:
         squad_focus_target = _find_squad_focus_target() if squad_command else null
     elapsed += delta
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
-    _rebuild_unit_spatial_grid()
+    unit_spatial_timer -= delta
+    if unit_spatial_timer <= 0.0:
+        _rebuild_unit_spatial_grid()
+        unit_spatial_timer = UNIT_SPATIAL_REBUILD_INTERVAL
     for unit in units:
         if not unit.alive:
             continue
@@ -3706,6 +3744,14 @@ func _issue_move_target(destination: Vector3) -> void:
         unit.target = target_position
         unit.has_target = true
         units[i] = unit
+
+
+func _cached_detail_material(key: String, color: Color, roughness_value: float = 0.9) -> StandardMaterial3D:
+    if detail_material_cache.has(key):
+        return detail_material_cache[key] as StandardMaterial3D
+    var material := _make_material(color, roughness_value)
+    detail_material_cache[key] = material
+    return material
 
 
 func _make_material(color: Color, roughness_value: float = 0.9) -> StandardMaterial3D:
