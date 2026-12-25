@@ -189,6 +189,20 @@ jobs:
             exit 1
           fi
 
+      - name: Exercise pre-battle setup, faction loadout and deployment flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot-native --script res://tools/prebattle_smoke_test.gd 2>&1 | tee /tmp/prebattle-smoke.log
+          if ! grep -F '[PREBATTLE-SMOKE] PASS:' /tmp/prebattle-smoke.log; then
+            echo 'Pre-battle flow smoke test did not report success.'
+            exit 1
+          fi
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:|Invalid call|Invalid get index|Assertion failed' /tmp/prebattle-smoke.log; then
+            echo 'Pre-battle flow smoke test reported a runtime error.'
+            exit 1
+          fi
+
       - name: Package complete native project ZIP
         shell: bash
         run: |
