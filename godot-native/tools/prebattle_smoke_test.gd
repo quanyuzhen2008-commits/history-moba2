@@ -49,6 +49,11 @@ func _run_prebattle_test() -> void:
         push_error("[PREBATTLE-SMOKE] Incorrect north/south spawn totals: %d / %d" % [north_count, south_count])
         quit(1)
         return
+    for record in spawned_units:
+        if int(record.get("team", -1)) == 1 and String(record.get("kind", "")) == "INFANTRY" and String(record.get("weapon_name", "")) != "M4A1":
+            push_error("[PREBATTLE-SMOKE] Ukrainian AI infantry did not receive its faction rifle")
+            quit(1)
+            return
 
     var selected := battlefield.get("selected_unit") as Node3D
     if selected == null or int(battlefield.get("player_team")) != 0:
