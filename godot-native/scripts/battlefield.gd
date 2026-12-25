@@ -102,39 +102,104 @@ var ai_scan_interval := 0.35
 var minimap_refresh_timer := 0.0
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
+var prebattle_menu: Node
+var match_config: Dictionary = {}
+var player_team := TEAM_RU
 
 func _ready() -> void:
-    rng.seed = 20261224
-    _seed_battlefield()
-    trench_routes_cache = _trench_routes()
-    _build_trench_spatial_index()
     _setup_materials()
     _setup_environment()
     _setup_camera()
     _setup_ui()
+    mission_deployment = true
+    mission_phase = "赛前设置"
+    if mission_panel:
+        mission_panel.visible = false
+    if loadout_panel:
+        loadout_panel.visible = false
+    prebattle_menu = load("res://scripts/prebattle_menu.gd").new()
+    prebattle_menu.name = "PreBattleMenu"
+    add_child(prebattle_menu)
+    prebattle_menu.setup_confirmed.connect(_on_prebattle_setup_confirmed)
+    prebattle_menu.faction_selected.connect(_on_prebattle_faction_selected)
+    prebattle_menu.deploy_requested.connect(_on_prebattle_deploy_requested)
+
+
+func _on_prebattle_setup_confirmed(config: Dictionary) -> void:
+    match_config = config.duplicate(true)
+    var map_index := int(match_config.get("map_index", 0))
+    rng.seed = 20261224 + map_index * 7919
+    _seed_battlefield()
+    trench_routes_cache = _trench_routes()
+    _build_trench_spatial_index()
+    var difficulty_index := int(match_config.get("difficulty_index", 0))
+    ai_scan_interval = 0.35 if difficulty_index == 0 else 0.28 if difficulty_index == 1 else 0.20
+    if prebattle_menu:
+        prebattle_menu.show_loading("正在生成 " + String(match_config.get("map_name", "东欧城镇")) + " …")
     await _build_terrain()
     _build_roads()
     _build_town()
     _build_vegetation()
     _build_trench_details()
     _spawn_landmark_models()
+    if mission_panel:
+        mission_panel.visible = false
+    if loadout_panel:
+        loadout_panel.visible = false
+    if prebattle_menu:
+        prebattle_menu.show_faction_selection()
+
+
+func _on_prebattle_faction_selected(team: int) -> void:
+    player_team = team
     _spawn_units()
-    if is_instance_valid(selected_unit):
-        var initial_record := _find_unit_record(selected_unit)
-        if not initial_record.is_empty():
-            _refresh_first_person_weapon(String(initial_record.get("weapon_name", "AK-12")), initial_record.get("attachments", []))
+    _apply_faction_weapon_filter()
     _initialize_terrain_workers()
-    _update_camera()
-    _refresh_hud()
-    mission_deployment = false
-    mission_phase = "交战中"
-    mission_panel.visible = false
-    if not units.is_empty():
-        selected_unit = units[0].actor
     direct_control = true
     first_person_camera = true
     camera.fov = player_base_fov
-    ui_label.text = "普通前线 0.101 · 第一人称战斗中：移动、瞄准、射击"
+    if is_instance_valid(selected_unit):
+        _set_weapon_profile(_default_weapon_for_team(player_team))
+    _update_camera()
+    _refresh_hud()
+
+
+func _on_prebattle_deploy_requested(weapon_name: String, attachments: Array) -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    _set_weapon_profile(weapon_name)
+    for attachment in attachments:
+        _toggle_attachment(String(attachment))
+    if prebattle_menu:
+        prebattle_menu.visible = false
+    direct_control = true
+    first_person_camera = true
+    camera.fov = player_base_fov
+    _update_camera()
+    if ui_label:
+        ui_label.text = "普通前线 0.101 · %s · %s · 战斗开始" % [String(match_config.get("map_name", "东欧城镇")), "俄罗斯阵营" if player_team == TEAM_RU else "乌克兰阵营"]
+    _begin_mission()
+
+
+func _allowed_weapons_for_team(team: int) -> Array[String]:
+    if team == TEAM_RU:
+        return ["AK-12", "AK-74M", "RPK-16", "SVD", "VSS", "PKM"]
+    return ["M4A1", "HK416", "SCAR-L", "M249", "M110", "G36", "AUG"]
+
+
+func _default_weapon_for_team(team: int) -> String:
+    return "AK-12" if team == TEAM_RU else "M4A1"
+
+
+func _apply_faction_weapon_filter() -> void:
+    if not weapon_row_ui:
+        return
+    var allowed := _allowed_weapons_for_team(player_team)
+    var all_profiles := ["AK-12", "AK-74M", "M4A1", "HK416", "SCAR-L", "PKM", "SVD", "M249", "RPK-16", "M110", "VSS", "G36", "AUG", "MP5", "MG3"]
+    for node in weapon_row_ui.find_children("*", "Button", true, false):
+        var button := node as Button
+        if all_profiles.has(button.text):
+            button.visible = allowed.has(button.text)
 
 func _seed_battlefield() -> void:
     for i in range(150):
@@ -649,9 +714,9 @@ func _deploy_mission_unit(kind: String) -> void:
         if ui_label:
             ui_label.text = "交战已开始，不能在部署阶段外增援"
         return
-    if units.size() >= 24:
+    if units.size() >= 48:
         if ui_label:
-            ui_label.text = "战场单位已达24个上限"
+            ui_label.text = "战场单位已达48个上限"
         return
     var origin := Vector3(-22.0, 0.0, -18.0)
     if is_instance_valid(selected_unit):
@@ -881,6 +946,10 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
 func _set_weapon_profile(profile: String) -> void:
     if not is_instance_valid(selected_unit):
         return
+    if not _allowed_weapons_for_team(player_team).has(profile):
+        if loadout_status:
+            loadout_status.text = "该枪械不属于当前阵营的制式装备"
+        return
     for i in range(units.size()):
         var unit: Dictionary = units[i]
         if unit.actor != selected_unit or String(unit.kind) != "INFANTRY":
@@ -1063,7 +1132,7 @@ func _spawn_garage_unit(kind: String) -> void:
         if loadout_status:
             loadout_status.text = "战场单位已达24个上限"
         return
-    var team := TEAM_RU
+    var team := player_team
     if is_instance_valid(selected_unit):
         for unit in units:
             if unit.actor == selected_unit:
@@ -2611,20 +2680,49 @@ func _create_landmark_fallback(file_name: String, position_value: Vector3, desir
     return root
 
 func _spawn_units() -> void:
-    _spawn_unit(TEAM_RU, "INFANTRY", Vector3(-10, 0, -10), "infantry-soldier.glb")
-    _spawn_unit(TEAM_RU, "TANK", Vector3(-18, 0, -12), "main-battle-tank.glb")
-    _spawn_unit(TEAM_RU, "IFV", Vector3(-30, 0, -16), "tracked-ifv.glb")
-    _spawn_unit(TEAM_RU, "INFANTRY", Vector3(-14, 0, -17), "infantry-soldier.glb")
-    _spawn_unit(TEAM_RU, "INFANTRY", Vector3(-7, 0, -20), "infantry-soldier.glb")
-    _spawn_unit(TEAM_RU, "APC", Vector3(-36, 0, -23), "tracked-ifv.glb")
-    _spawn_unit(TEAM_UA, "INFANTRY", Vector3(10, 0, 10), "infantry-soldier.glb")
-    _spawn_unit(TEAM_UA, "TANK", Vector3(18, 0, 12), "main-battle-tank.glb")
-    _spawn_unit(TEAM_UA, "IFV", Vector3(30, 0, 16), "tracked-ifv.glb")
-    _spawn_unit(TEAM_UA, "INFANTRY", Vector3(14, 0, 17), "infantry-soldier.glb")
-    _spawn_unit(TEAM_UA, "INFANTRY", Vector3(7, 0, 20), "infantry-soldier.glb")
-    _spawn_unit(TEAM_UA, "APC", Vector3(36, 0, 23), "tracked-ifv.glb")
-    if not units.is_empty():
-        selected_unit = units[0].actor
+    units.clear()
+    var infantry_per_team := clampi(int(match_config.get("players_per_team", 8)), 4, 16)
+    var vehicles_per_team := clampi(int(match_config.get("vehicles_per_team", 2)), 0, 4)
+    for team in [TEAM_RU, TEAM_UA]:
+        var north_side := team == TEAM_RU
+        var base_z := -MAP_SIZE * 0.5 + 30.0 if north_side else MAP_SIZE * 0.5 - 30.0
+        var inward := 1.0 if north_side else -1.0
+        for infantry_index in range(infantry_per_team):
+            var column := infantry_index % 4
+            var row := floori(float(infantry_index) / 4.0)
+            var spawn_x := (float(column) - 1.5) * 5.5
+            var spawn_z := base_z + inward * float(row) * 5.5
+            _spawn_unit(team, "INFANTRY", Vector3(spawn_x, 0.0, spawn_z), "infantry-soldier.glb")
+        for vehicle_index in range(vehicles_per_team):
+            var side := -1.0 if vehicle_index % 2 == 0 else 1.0
+            var row := floori(float(vehicle_index) / 2.0)
+            var vehicle_x := side * (28.0 + float(row) * 10.0)
+            var vehicle_z := base_z + inward * (18.0 + float(row) * 9.0)
+            var vehicle_kind := "TANK" if vehicle_index % 3 == 0 else "IFV" if vehicle_index % 3 == 1 else "APC"
+            var vehicle_model := "main-battle-tank.glb" if vehicle_kind == "TANK" else "tracked-ifv.glb"
+            _spawn_unit(team, vehicle_kind, Vector3(vehicle_x, 0.0, vehicle_z), vehicle_model)
+
+    var difficulty_index := int(match_config.get("difficulty_index", 0))
+    var enemy_damage_multiplier := 1.0 if difficulty_index == 0 else 1.12 if difficulty_index == 1 else 1.25
+    var enemy_spread_multiplier := 1.0 if difficulty_index == 0 else 0.90 if difficulty_index == 1 else 0.80
+    for unit_index in range(units.size()):
+        var unit: Dictionary = units[unit_index]
+        if int(unit.team) != player_team:
+            unit.weapon_damage = float(unit.weapon_damage) * enemy_damage_multiplier
+            unit.base_damage = float(unit.get("base_damage", unit.weapon_damage)) * enemy_damage_multiplier
+            unit.weapon_spread = float(unit.get("weapon_spread", 0.035)) * enemy_spread_multiplier
+            units[unit_index] = unit
+
+    selected_unit = null
+    for unit in units:
+        if int(unit.team) == player_team and String(unit.kind) == "INFANTRY":
+            selected_unit = unit.actor
+            break
+    if not is_instance_valid(selected_unit):
+        for unit in units:
+            if int(unit.team) == player_team:
+                selected_unit = unit.actor
+                break
 
 func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: String) -> void:
     var actor := CharacterBody3D.new()
