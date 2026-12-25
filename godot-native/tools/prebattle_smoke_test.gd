@@ -60,6 +60,13 @@ func _run_prebattle_test() -> void:
         push_error("[PREBATTLE-SMOKE] Russian faction selection did not select a Russian unit")
         quit(1)
         return
+    battlefield.call("_select_next_unit")
+    selected = battlefield.get("selected_unit") as Node3D
+    var selected_after_switch: Dictionary = battlefield.call("_find_unit_record", selected)
+    if int(selected_after_switch.get("team", -1)) != 0:
+        push_error("[PREBATTLE-SMOKE] Unit switching crossed into the opposing faction")
+        quit(1)
+        return
     menu.call("_select_weapon", "AK-12")
     menu.call("_toggle_attachment", true, "optic_1x")
     menu.call("_toggle_attachment", true, "vertical_grip")
