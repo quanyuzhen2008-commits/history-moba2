@@ -3,6 +3,7 @@ name: Build 普通战场 Godot Native APK
 # Temporary FPS branch builds run the same Godot import, runtime smoke test and Android export checks.
 # Latest iteration includes the FPS viewmodel, mobile action row, vehicle crew sightline and traversable stairwell.
 # Runtime HE/vehicle impacts now leave persistent concave craters after the transient blast expires.
+# Hide the world-attached rifle when the camera is using its dedicated first-person weapon model.
 
 on:
   push:
