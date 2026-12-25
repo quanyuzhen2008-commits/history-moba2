@@ -235,7 +235,7 @@ func _setup_ui() -> void:
     garage_button.pressed.connect(_show_garage_panel)
     utility_row.add_child(garage_button)
     var camera_button := Button.new()
-    camera_button.text = "镜头：第一人称"
+    camera_button.text = "镜头：战术"
     camera_button.pressed.connect(_cycle_camera_mode.bind(camera_button))
     utility_row.add_child(camera_button)
     var stance_button := Button.new()
@@ -415,12 +415,12 @@ func _setup_ui() -> void:
     squad_button.pressed.connect(_toggle_squad_command.bind(squad_button))
     controls.add_child(squad_button)
     var mode_button := Button.new()
-    mode_button.text = "直接控制：关"
+    mode_button.text = "直接控制：开"
     mode_button.custom_minimum_size = Vector2(145, 60)
     mode_button.pressed.connect(_toggle_control_mode.bind(mode_button))
     controls.add_child(mode_button)
     var first_person_button := Button.new()
-    first_person_button.text = "第一人称"
+    first_person_button.text = "退出第一人称"
     first_person_button.custom_minimum_size = Vector2(105, 60)
     first_person_button.pressed.connect(_toggle_first_person)
     controls.add_child(first_person_button)
@@ -2538,15 +2538,53 @@ func _reload_selected() -> void:
 func _fire_selected() -> void:
     if paused or fire_cooldown > 0.0 or not is_instance_valid(selected_unit):
         return
-    for unit in units:
-        if unit.actor == selected_unit and unit.alive:
-            var target := _find_enemy_target(selected_unit, int(unit.team), float(unit.get("weapon_range", 90.0)), String(unit.kind))
-            if target:
-                _launch_projectile(unit, target)
-                fire_cooldown = 0.5 if unit.kind == "INFANTRY" else 1.0
-            else:
-                ui_label.text = "附近没有可攻击的敌方单位"
+    for unit_index in range(units.size()):
+        var unit: Dictionary = units[unit_index]
+        if unit.actor != selected_unit or not unit.alive:
+            continue
+        # In first-person mode, bullets follow the center-screen aim ray.
+        # No enemy auto-selection or magnetic lock-on is used for player fire.
+        if first_person_camera and String(unit.kind) == "INFANTRY":
+            if float(unit.get("reload_timer", 0.0)) > 0.0:
+                return
+            if int(unit.get("ammo_in_mag", 0)) <= 0:
+                _begin_reload(unit_index)
+                if ui_label:
+                    ui_label.text = "弹匣已空，正在装填"
+                return
+            unit.ammo_in_mag = int(unit.ammo_in_mag) - 1
+            units[unit_index] = unit
+            var direction := -camera.global_transform.basis.z.normalized()
+            var origin := camera.global_position + direction * 0.72
+            var tracer := MeshInstance3D.new()
+            var tracer_mesh := SphereMesh.new()
+            tracer_mesh.radius = 0.035
+            tracer_mesh.height = 0.07
+            tracer.mesh = tracer_mesh
+            tracer.material_override = _make_material(Color(1.0, 0.72, 0.30), 0.28)
+            tracer.global_position = origin
+            add_child(tracer)
+            projectiles.append({
+                "node": tracer,
+                "direction": direction,
+                "speed": 190.0,
+                "damage": float(unit.get("weapon_damage", 16.0)),
+                "penetration": float(unit.get("armor_penetration", 12.0)),
+                "ammo": String(unit.get("ammo", "标准弹")),
+                "team": int(unit.team),
+                "ttl": 1.7,
+                "radius": 0.58
+            })
+            fire_cooldown = 0.105
+            _refresh_hud()
             return
+        var target := _find_enemy_target(selected_unit, int(unit.team), float(unit.get("weapon_range", 90.0)), String(unit.kind))
+        if target:
+            _launch_projectile(unit, target)
+            fire_cooldown = 0.5 if unit.kind == "INFANTRY" else 1.0
+        elif ui_label:
+            ui_label.text = "附近没有可攻击的敌方单位"
+        return
 
 func _spawn_impact_effect(position_value: Vector3, radius: float) -> void:
     var flash := MeshInstance3D.new()
