@@ -1,0 +1,79 @@
+extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("_run_prebattle_test")
+
+func _run_prebattle_test() -> void:
+    var packed := load("res://scenes/main.tscn") as PackedScene
+    if packed == null:
+        push_error("[PREBATTLE-SMOKE] Could not load main scene")
+        quit(1)
+        return
+    var battlefield := packed.instantiate()
+    root.add_child(battlefield)
+    await process_frame
+
+    var config := {
+        "players_per_team": 4,
+        "vehicles_per_team": 2,
+        "map_index": 1,
+        "map_name": "边境村庄",
+        "difficulty_index": 2,
+        "difficulty_name": "极难"
+    }
+    await battlefield.call("_on_prebattle_setup_confirmed", config)
+    battlefield.call("_on_prebattle_faction_selected", 0)
+    await process_frame
+
+    var spawned_units: Array = battlefield.get("units")
+    if spawned_units.size() != 12:
+        push_error("[PREBATTLE-SMOKE] Expected 12 units for 4 infantry + 2 vehicles per side, got %d" % spawned_units.size())
+        quit(1)
+        return
+
+    var north_count := 0
+    var south_count := 0
+    for record in spawned_units:
+        var actor := record.get("actor") as Node3D
+        var team := int(record.get("team", -1))
+        if team == 0 and actor.global_position.z < -250.0:
+            north_count += 1
+        elif team == 1 and actor.global_position.z > 250.0:
+            south_count += 1
+        else:
+            push_error("[PREBATTLE-SMOKE] A team unit did not spawn at its north/south map edge")
+            quit(1)
+            return
+    if north_count != 6 or south_count != 6:
+        push_error("[PREBATTLE-SMOKE] Incorrect north/south spawn totals: %d / %d" % [north_count, south_count])
+        quit(1)
+        return
+
+    var selected := battlefield.get("selected_unit") as Node3D
+    if selected == null or int(battlefield.get("player_team")) != 0:
+        push_error("[PREBATTLE-SMOKE] Russian faction selection did not select a Russian unit")
+        quit(1)
+        return
+    battlefield.call("_on_prebattle_deploy_requested", "AK-12", ["optic_1x", "vertical_grip"])
+    var selected_record: Dictionary = battlefield.call("_find_unit_record", selected)
+    if String(selected_record.get("weapon_name", "")) != "AK-12":
+        push_error("[PREBATTLE-SMOKE] Faction weapon was not applied")
+        quit(1)
+        return
+    var attachments: Array = selected_record.get("attachments", [])
+    if not attachments.has("optic_1x") or not attachments.has("vertical_grip"):
+        push_error("[PREBATTLE-SMOKE] Weapon attachments were not applied")
+        quit(1)
+        return
+    if bool(battlefield.get("mission_deployment")):
+        push_error("[PREBATTLE-SMOKE] Deployment did not transition into active battle")
+        quit(1)
+        return
+    if not battlefield.call("_allowed_weapons_for_team", 0).has("AK-12") or battlefield.call("_allowed_weapons_for_team", 0).has("M4A1"):
+        push_error("[PREBATTLE-SMOKE] Russian faction weapon restrictions are incorrect")
+        quit(1)
+        return
+
+    print("[PREBATTLE-SMOKE] PASS: setup, 4v4 + 2 vehicles per side, north/south spawns, faction weapons, attachments and battle transition")
+    battlefield.queue_free()
+    quit(0)
