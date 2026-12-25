@@ -152,6 +152,7 @@ func _on_prebattle_setup_confirmed(config: Dictionary) -> void:
 
 func _on_prebattle_faction_selected(team: int) -> void:
     player_team = team
+    weapon_cycle_index = 0
     camera_yaw = 0.0 if player_team == TEAM_RU else PI
     camera_pitch = 0.0
     _spawn_units()
@@ -1550,7 +1551,7 @@ func _set_aiming(enabled: bool) -> void:
 func _cycle_player_weapon() -> void:
     if not is_instance_valid(selected_unit):
         return
-    var profiles := ["AK-12", "M4A1", "HK416", "SCAR-L", "SVD", "MP5"]
+    var profiles := _allowed_weapons_for_team(player_team)
     weapon_cycle_index = (weapon_cycle_index + 1) % profiles.size()
     _set_weapon_profile(profiles[weapon_cycle_index])
     if ui_label:
