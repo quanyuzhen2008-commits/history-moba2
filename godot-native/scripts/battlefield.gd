@@ -9,6 +9,8 @@ const CELLS_PER_CHUNK := 48
 const TEAM_RU := 0
 const TEAM_UA := 1
 const UNIT_SPATIAL_CELL_SIZE := 16.0
+const TRENCH_SPATIAL_CELL_SIZE := 16.0
+const TRENCH_QUERY_MARGIN := 8.0
 const TERRAIN_ROWS_PER_FRAME := 12
 const UNIT_SPATIAL_REBUILD_INTERVAL := 0.10
 
@@ -28,6 +30,7 @@ var crater_data: Array[Dictionary] = []
 var crater_spatial_index: Dictionary = {}
 var cover_positions: Array[Vector3] = []
 var trench_routes_cache: Array = []
+var trench_segment_grid: Dictionary = {}
 var mission_panel: PanelContainer
 var mission_deployment := true
 var mission_phase := "部署阶段"
@@ -101,6 +104,7 @@ func _ready() -> void:
     rng.seed = 20261224
     _seed_battlefield()
     trench_routes_cache = _trench_routes()
+    _build_trench_spatial_index()
     _setup_materials()
     _setup_environment()
     _setup_camera()
@@ -1488,18 +1492,38 @@ func _trench_routes() -> Array:
         [Vector2(-300, 150), Vector2(-280, 150), Vector2(-280, 170), Vector2(-250, 170), Vector2(-250, 190), Vector2(-220, 190), Vector2(-220, 210), Vector2(-190, 210), Vector2(-190, 230)]
     ]
 
+func _build_trench_spatial_index() -> void:
+    trench_segment_grid.clear()
+    for points in trench_routes_cache:
+        for segment_index in range(points.size() - 1):
+            var a: Vector2 = points[segment_index]
+            var b: Vector2 = points[segment_index + 1]
+            var segment_record := {"a": a, "b": b}
+            var min_x := floori((minf(a.x, b.x) - TRENCH_QUERY_MARGIN) / TRENCH_SPATIAL_CELL_SIZE)
+            var max_x := floori((maxf(a.x, b.x) + TRENCH_QUERY_MARGIN) / TRENCH_SPATIAL_CELL_SIZE)
+            var min_z := floori((minf(a.y, b.y) - TRENCH_QUERY_MARGIN) / TRENCH_SPATIAL_CELL_SIZE)
+            var max_z := floori((maxf(a.y, b.y) + TRENCH_QUERY_MARGIN) / TRENCH_SPATIAL_CELL_SIZE)
+            for cell_z in range(min_z, max_z + 1):
+                for cell_x in range(min_x, max_x + 1):
+                    var cell := Vector2i(cell_x, cell_z)
+                    if not trench_segment_grid.has(cell):
+                        trench_segment_grid[cell] = []
+                    trench_segment_grid[cell].append(segment_record)
+
+
 func _distance_to_trench(x: float, z: float) -> float:
     var p := Vector2(x, z)
-    var best := 99999.0
-    for points in trench_routes_cache:
-        for i in range(points.size() - 1):
-            var a: Vector2 = points[i]
-            var b: Vector2 = points[i + 1]
-            var segment := b - a
-            var length_sq := maxf(segment.length_squared(), 0.001)
-            var t := clampf((p - a).dot(segment) / length_sq, 0.0, 1.0)
-            best = minf(best, p.distance_to(a + segment * t))
-    return best
+    var cell := Vector2i(floori(x / TRENCH_SPATIAL_CELL_SIZE), floori(z / TRENCH_SPATIAL_CELL_SIZE))
+    var candidates: Array = trench_segment_grid.get(cell, [])
+    var best_sq := TRENCH_QUERY_MARGIN * TRENCH_QUERY_MARGIN
+    for segment_record in candidates:
+        var a: Vector2 = segment_record.a
+        var b: Vector2 = segment_record.b
+        var segment := b - a
+        var length_sq := maxf(segment.length_squared(), 0.001)
+        var t := clampf((p - a).dot(segment) / length_sq, 0.0, 1.0)
+        best_sq = minf(best_sq, p.distance_squared_to(a + segment * t))
+    return sqrt(best_sq)
 
 func _build_terrain() -> void:
     var slab := MeshInstance3D.new()

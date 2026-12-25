@@ -100,6 +100,44 @@ jobs:
           download_pbr dirt
           download_pbr asphalt_01
           download_pbr concrete
+          # Reject HTML/error pages or downscaled files masquerading as 4K textures.
+          python3 - <<'PY'
+          import glob
+          import os
+          import sys
+
+          paths = sorted(glob.glob("godot-native/assets/textures/*_4k.jpg"))
+          if len(paths) != 9:
+              raise SystemExit(f"Expected 9 PBR maps, found {len(paths)}")
+
+          sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+          for path in paths:
+              data = open(path, "rb").read()
+              if not data.startswith(b"\\xff\\xd8"):
+                  raise SystemExit(f"Not a JPEG image: {path}")
+              offset = 2
+              dimensions = None
+              while offset + 4 < len(data):
+                  if data[offset] != 0xFF:
+                      offset += 1
+                      continue
+                  marker = data[offset + 1]
+                  if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+                      offset += 2
+                      continue
+                  length = int.from_bytes(data[offset + 2:offset + 4], "big")
+                  if length < 2 or offset + 2 + length > len(data):
+                      break
+                  if marker in sof_markers:
+                      height = int.from_bytes(data[offset + 5:offset + 7], "big")
+                      width = int.from_bytes(data[offset + 7:offset + 9], "big")
+                      dimensions = (width, height)
+                      break
+                  offset += 2 + length
+              if dimensions is None or min(dimensions) < 4096:
+                  raise SystemExit(f"Texture failed 4K validation: {path} {dimensions}")
+              print(f"[TEXTURE-4K] {os.path.basename(path)} {dimensions[0]}x{dimensions[1]} {len(data)} bytes")
+          PY
           # Godot's built-in glTF importer does not accept Meshopt compression or KHR mesh quantization.
           # Decode those source models to ordinary GLB while retaining mesh names/materials.
           for f in godot-native/assets/models/*.glb; do
