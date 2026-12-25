@@ -1489,6 +1489,8 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> v
     surface.add_vertex(point)
 
 func _add_chunk_ground_detail(cx: int, cz: int) -> void:
+    # Batch the same visible ground detail into MultiMeshes. The previous version
+    # created more than 100 scene nodes per chunk, causing progressive Android stalls.
     var detail_rng := RandomNumberGenerator.new()
     detail_rng.seed = int(cx * 92821 + cz * 68917 + 20261225)
     var origin_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
@@ -1496,45 +1498,90 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
     var grass_material := _make_material(Color(0.28, 0.34, 0.22), 1.0)
     var dry_material := _make_material(Color(0.48, 0.43, 0.29), 1.0)
     var rock_material := _make_material(Color(0.34, 0.33, 0.29), 1.0)
+    var grass_transforms: Array[Transform3D] = []
+    var dry_transforms: Array[Transform3D] = []
+    var grass_blade := BoxMesh.new()
+    grass_blade.size = Vector3(0.10, 1.0, 0.07)
     for i in range(22):
         var px := origin_x + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
         var pz := origin_z + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
         if (absf(pz) < 13.0 and absf(px) < 330.0) or _distance_to_trench(px, pz) < 7.0:
             continue
-        var tuft := Node3D.new()
-        tuft.position = Vector3(px, _terrain_height(px, pz) + 0.18, pz)
-        add_child(tuft)
-        var blade_material: Material = dry_material if detail_rng.randf() > 0.55 else grass_material
+        var is_dry := detail_rng.randf() > 0.55
         for blade in range(3):
-            var stalk := _add_box_mesh(tuft, Vector3(0.10, detail_rng.randf_range(0.25, 0.62), 0.07), Vector3.ZERO, blade_material)
-            stalk.rotation.z = detail_rng.randf_range(-0.42, 0.42)
-            stalk.rotation.y = float(blade) * TAU / 3.0
+            var height := detail_rng.randf_range(0.25, 0.62)
+            var tilt := detail_rng.randf_range(-0.42, 0.42)
+            var rotation_y := float(blade) * TAU / 3.0
+            var transform := Transform3D(Basis.from_euler(Vector3(0.0, rotation_y, tilt)).scaled(Vector3(1.0, height, 1.0)), Vector3(px, _terrain_height(px, pz) + height * 0.5, pz))
+            if is_dry:
+                dry_transforms.append(transform)
+            else:
+                grass_transforms.append(transform)
+    _add_multimesh_batch(grass_blade, grass_material, grass_transforms, "GrassBlades")
+    _add_multimesh_batch(grass_blade, dry_material, dry_transforms, "DryGrassBlades")
+
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radius = 0.5
+    rock_mesh.height = 0.5
+    var rock_transforms: Array[Transform3D] = []
     for i in range(7):
         var rx := origin_x + detail_rng.randf_range(5.0, CHUNK_SIZE - 5.0)
         var rz := origin_z + detail_rng.randf_range(5.0, CHUNK_SIZE - 5.0)
         var size := detail_rng.randf_range(0.25, 0.85)
-        var rock := _add_box_mesh(self, Vector3(size, size * 0.45, size * 0.72), Vector3(rx, _terrain_height(rx, rz) + size * 0.18, rz), rock_material)
-        rock.rotation.y = detail_rng.randf_range(0.0, TAU)
-    # Low scrub clusters and broken earth clods fill the empty spaces between grass tufts.
+        var rock_basis := Basis.from_euler(Vector3(0.0, detail_rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(size, size * 0.45, size * 0.72))
+        rock_transforms.append(Transform3D(rock_basis, Vector3(rx, _terrain_height(rx, rz) + size * 0.18, rz)))
+    _add_multimesh_batch(rock_mesh, rock_material, rock_transforms, "GroundRocks")
+
+    var scrub_mesh := BoxMesh.new()
+    scrub_mesh.size = Vector3(0.07, 1.0, 0.08)
+    var scrub_green: Array[Transform3D] = []
+    var scrub_dry: Array[Transform3D] = []
     for i in range(12):
         var sx := origin_x + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
         var sz := origin_z + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
         if (absf(sz) < 14.0 and absf(sx) < 330.0) or _distance_to_trench(sx, sz) < 6.5:
             continue
-        var scrub_material := dry_material if detail_rng.randf() > 0.5 else grass_material
+        var is_dry := detail_rng.randf() > 0.5
         for branch in range(4):
             var twig_size := detail_rng.randf_range(0.35, 0.8)
-            var twig := _add_box_mesh(self, Vector3(0.07, twig_size, 0.08), Vector3(sx + detail_rng.randf_range(-0.35, 0.35), _terrain_height(sx, sz) + twig_size * 0.45, sz + detail_rng.randf_range(-0.35, 0.35)), scrub_material)
-            twig.rotation.z = detail_rng.randf_range(-0.55, 0.55)
-    # Faint parallel wheel ruts on selected off-road patches.
+            var twig_position := Vector3(sx + detail_rng.randf_range(-0.35, 0.35), _terrain_height(sx, sz) + twig_size * 0.45, sz + detail_rng.randf_range(-0.35, 0.35))
+            var twig_basis := Basis.from_euler(Vector3(0.0, detail_rng.randf_range(0.0, TAU), detail_rng.randf_range(-0.55, 0.55))).scaled(Vector3(1.0, twig_size, 1.0))
+            var twig_transform := Transform3D(twig_basis, twig_position)
+            if is_dry:
+                scrub_dry.append(twig_transform)
+            else:
+                scrub_green.append(twig_transform)
+    _add_multimesh_batch(scrub_mesh, grass_material, scrub_green, "ScrubGreen")
+    _add_multimesh_batch(scrub_mesh, dry_material, scrub_dry, "ScrubDry")
+
     if detail_rng.randf() > 0.42:
         var rut_x := origin_x + detail_rng.randf_range(12.0, CHUNK_SIZE - 12.0)
         var rut_z := origin_z + detail_rng.randf_range(12.0, CHUNK_SIZE - 12.0)
         if _distance_to_trench(rut_x, rut_z) > 10.0:
-            var rut_material := _make_material(Color(0.24, 0.22, 0.17), 1.0)
+            var rut_mesh := BoxMesh.new()
+            rut_mesh.size = Vector3(0.42, 0.035, 13.0)
+            var rut_transforms: Array[Transform3D] = []
             for side in [-1.0, 1.0]:
-                var rut := _add_box_mesh(self, Vector3(0.42, 0.035, 13.0), Vector3(rut_x + side * 1.15, _terrain_height(rut_x, rut_z) + 0.025, rut_z), rut_material)
-                rut.rotation.y = detail_rng.randf_range(-0.45, 0.45)
+                var rut_position := Vector3(rut_x + side * 1.15, _terrain_height(rut_x, rut_z) + 0.025, rut_z)
+                var rut_basis := Basis.from_euler(Vector3(0.0, detail_rng.randf_range(-0.45, 0.45), 0.0))
+                rut_transforms.append(Transform3D(rut_basis, rut_position))
+            _add_multimesh_batch(rut_mesh, _make_material(Color(0.24, 0.22, 0.17), 1.0), rut_transforms, "WheelRuts")
+
+
+func _add_multimesh_batch(mesh: Mesh, material: Material, transforms: Array[Transform3D], batch_name: String) -> void:
+    if transforms.is_empty():
+        return
+    var batch := MultiMesh.new()
+    batch.transform_format = MultiMesh.TRANSFORM_3D
+    batch.mesh = mesh
+    batch.instance_count = transforms.size()
+    for i in range(transforms.size()):
+        batch.set_instance_transform(i, transforms[i])
+    var instance := MultiMeshInstance3D.new()
+    instance.name = batch_name
+    instance.multimesh = batch
+    instance.material_override = material
+    add_child(instance)
 
 func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
