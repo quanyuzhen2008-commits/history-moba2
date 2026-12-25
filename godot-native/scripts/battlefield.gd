@@ -1335,18 +1335,8 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var lip_z := pz + sin(angle) * lip_radius
             var lip := _add_box_mesh(self, Vector3(lip_size, rng.randf_range(0.25, 0.65), lip_size * 0.72), Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z), rim_material)
             lip.rotation.y = angle + rng.randf_range(-0.5, 0.5)
-        # Soot halo, angular stones and torn turf fragments around the blast lip.
-        var soot_halo := MeshInstance3D.new()
-        var halo_mesh := TorusMesh.new()
-        halo_mesh.inner_radius = radius * 0.78
-        halo_mesh.outer_radius = radius * 1.02
-        halo_mesh.rings = 32
-        halo_mesh.ring_segments = 48
-        soot_halo.mesh = halo_mesh
-        soot_halo.material_override = scorched_material
-        soot_halo.position = Vector3(px, _terrain_height(px, pz) + 0.035, pz)
-        soot_halo.rotation = Vector3.ZERO
-        add_child(soot_halo)
+        # No pre-placed ring/arc effect: the crater remains a concave bowl,
+        # broken earth lip and debris; transient blast effects appear only on impact.
         for rock_index in range(14):
             var rock := MeshInstance3D.new()
             var rock_mesh := SphereMesh.new()
