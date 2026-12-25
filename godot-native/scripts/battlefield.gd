@@ -1717,6 +1717,8 @@ func _queue_visible_terrain_chunks() -> void:
 
 
 func _dispatch_terrain_workers() -> void:
+    if terrain_worker_load.size() < 10:
+        return
     if terrain_chunk_build_state.is_empty():
         if terrain_chunk_queue.is_empty():
             return
@@ -3128,11 +3130,12 @@ func _process(delta: float) -> void:
     if player_recoil_pitch > 0.0:
         player_recoil_pitch = move_toward(player_recoil_pitch, 0.0, delta * 1.75)
         _update_camera()
-    terrain_stream_timer += delta
-    if terrain_stream_timer >= 0.45:
-        terrain_stream_timer = 0.0
-        _queue_visible_terrain_chunks()
-    _dispatch_terrain_workers()
+    if not match_config.is_empty():
+        terrain_stream_timer += delta
+        if terrain_stream_timer >= 0.45:
+            terrain_stream_timer = 0.0
+            _queue_visible_terrain_chunks()
+        _dispatch_terrain_workers()
     minimap_refresh_timer -= delta
     if minimap_refresh_timer <= 0.0:
         minimap_refresh_timer = 0.16
