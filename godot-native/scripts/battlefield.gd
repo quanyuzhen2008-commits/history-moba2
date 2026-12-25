@@ -1577,8 +1577,26 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> v
     var soil_tint := Color(0.49, 0.40, 0.29).lerp(Color(0.59, 0.48, 0.34), field_mix)
     var scrub_mask := clampf((broad_noise + 0.22) * 1.2, 0.0, 0.72)
     var tint := grass_tint.lerp(soil_tint, scrub_mask)
-    if absf(point.z) < 17.0 and absf(point.x) < 340.0:
-        tint = Color(0.43, 0.43, 0.39)
+    # Explicit street palette: dark asphalt underlay, concrete walks and
+    # green planted strips. The green bands are visible between curb meshes.
+    if absf(point.x) < 360.0 and absf(point.z) < 14.3:
+        var street_offset := absf(point.z)
+        if street_offset < 9.0:
+            tint = Color(0.24, 0.255, 0.245)
+        elif street_offset < 11.9:
+            tint = Color(0.46, 0.47, 0.44)
+        else:
+            tint = Color(0.22, 0.34, 0.17)
+    for street_x in [-28.0, 31.0]:
+        var street_offset_x := absf(point.x - street_x)
+        var half_road_width := 9.0 if street_x < 0.0 else 8.0
+        if point.z > -350.0 and point.z < 284.0 and street_offset_x < 14.3:
+            if street_offset_x < half_road_width:
+                tint = Color(0.24, 0.255, 0.245)
+            elif street_offset_x < 11.9:
+                tint = Color(0.46, 0.47, 0.44)
+            else:
+                tint = Color(0.22, 0.34, 0.17)
     surface.set_color(tint)
     surface.set_uv(uv)
     surface.add_vertex(point)
@@ -1819,6 +1837,16 @@ func _build_roads() -> void:
                 continue
             var shrub_scale := Vector3(1.0, rng.randf_range(0.65, 1.0), rng.randf_range(0.85, 1.2))
             shrub_transforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(shrub_scale), Vector3(float(x), 0.55, side * 13.0)))
+    # The north-south streets receive planted strips too, not bare gray shoulders.
+    for street_x in [-28.0, 31.0]:
+        var half_road_width := 9.0 if street_x < 0.0 else 8.0
+        for side in [-1.0, 1.0]:
+            var green_x := street_x + side * (half_road_width + 3.85)
+            for z in range(-330, 271, 14):
+                if absf(float(z)) < 24.0:
+                    continue
+                var shrub_scale := Vector3(rng.randf_range(0.8, 1.2), rng.randf_range(0.55, 0.9), rng.randf_range(0.8, 1.15))
+                shrub_transforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(shrub_scale), Vector3(green_x, 0.48, float(z))))
     _add_multimesh_batch(shrub_mesh, shrub_material, shrub_transforms, "StreetGreenery")
     # Concrete expansion joints: one batched mesh for each street direction.
     var main_joint_mesh := BoxMesh.new()
