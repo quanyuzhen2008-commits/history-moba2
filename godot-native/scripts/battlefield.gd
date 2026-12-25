@@ -631,7 +631,8 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
     _add_box_mesh(first_person_weapon_root, Vector3(0.13, 0.14, 0.34), Vector3(0.0, 0.0, 0.12), polymer)
     _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.12, length * 0.56), Vector3(0.0, 0.015, -0.27), metal)
     _add_box_mesh(first_person_weapon_root, Vector3(0.055, 0.055, length * 0.52), Vector3(0.0, 0.025, -0.73), metal)
-    _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.20, 0.15), Vector3(0.0, -0.16, -0.10), polymer)
+    var magazine_height := 0.30 if attachments.has("extended_mag") else 0.20
+    _add_box_mesh(first_person_weapon_root, Vector3(0.12, magazine_height, 0.15), Vector3(0.0, -0.12 - magazine_height * 0.20, -0.10), polymer)
     _add_box_mesh(first_person_weapon_root, Vector3(0.14, 0.035, length * 0.74), Vector3(0.0, 0.105, -0.35), metal)
     if attachments.has("optic_1x"):
         _add_box_mesh(first_person_weapon_root, Vector3(0.16, 0.11, 0.22), Vector3(0.0, 0.19, -0.31), metal)
@@ -642,6 +643,8 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
         _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.12, 0.035), Vector3(0.0, 0.20, -0.15), glass)
     if attachments.has("suppressor"):
         _add_box_mesh(first_person_weapon_root, Vector3(0.09, 0.09, 0.25), Vector3(0.0, 0.025, -1.08), metal)
+    elif attachments.has("compensator"):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.10, 0.12), Vector3(0.0, 0.025, -0.98), metal)
     if attachments.has("vertical_grip"):
         _add_box_mesh(first_person_weapon_root, Vector3(0.075, 0.19, 0.10), Vector3(0.0, -0.105, -0.48), polymer)
     if attachments.has("laser"):
