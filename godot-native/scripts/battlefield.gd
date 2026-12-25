@@ -2119,28 +2119,45 @@ func _build_roads() -> void:
 
 
 func _build_town() -> void:
-    # Buildings are placed behind sidewalks and planted verges, never on asphalt.
-    for i in range(17):
-        var x := -300.0 + float(i) * 37.0
+    # Three real layout profiles share the road/terrain base but change density,
+    # building scale and destruction: compact town, sparse border village, industrial ruins.
+    var map_index := int(match_config.get("map_index", 0))
+    var primary_count := 17 if map_index == 0 else 11 if map_index == 1 else 9
+    var building_spacing := 37.0 if map_index == 0 else 55.0 if map_index == 1 else 68.0
+    var damage_bonus := 0.0 if map_index == 0 else 0.10 if map_index == 1 else 0.34
+    for i in range(primary_count):
+        var x := -300.0 + float(i) * building_spacing
         var house_x := x
         if absf(x + 28.0) < 19.0:
             house_x -= 20.0
         elif absf(x - 31.0) < 19.0:
             house_x += 20.0
-        _create_building(Vector3(house_x, _terrain_height(house_x, 29.0), 29.0), Vector3(12.0 + float(i % 3) * 2.0, 6.2 + float(i % 3) * 3.1, 10.0), 0.18 + float(i % 4) * 0.16, 0.0)
-        _create_building(Vector3(house_x, _terrain_height(house_x, -29.0), -29.0), Vector3(13.0 + float(i % 2) * 2.0, 6.2 + float(i % 2) * 3.1, 11.0), 0.22 + float(i % 3) * 0.18, 0.0)
+        var width_scale := 1.0 if map_index != 2 else 1.55
+        var depth_scale := 1.0 if map_index != 2 else 1.35
+        var height_scale := 1.0 if map_index != 1 else 0.72
+        var first_damage := clampf(0.18 + float(i % 4) * 0.16 + damage_bonus, 0.05, 0.96)
+        var second_damage := clampf(0.22 + float(i % 3) * 0.18 + damage_bonus, 0.05, 0.98)
+        _create_building(Vector3(house_x, _terrain_height(house_x, 29.0), 29.0), Vector3((12.0 + float(i % 3) * 2.0) * width_scale, (6.2 + float(i % 3) * 3.1) * height_scale, 10.0 * depth_scale), first_damage, 0.0)
+        _create_building(Vector3(house_x, _terrain_height(house_x, -29.0), -29.0), Vector3((13.0 + float(i % 2) * 2.0) * width_scale, (6.2 + float(i % 2) * 3.1) * height_scale, 11.0 * depth_scale), second_damage, 0.0)
         if i % 4 == 0:
             await get_tree().process_frame
-    for i in range(8):
-        var z := -280.0 + float(i) * 78.0
-        # Leave a clear building-free zone around the east-west junction.
+    var side_building_count := 8 if map_index == 0 else 5 if map_index == 1 else 4
+    for i in range(side_building_count):
+        var z := -280.0 + float(i) * (78.0 if map_index == 0 else 112.0 if map_index == 1 else 145.0)
         if absf(z) < 65.0:
             z = -90.0 if z < 0.0 else 90.0
-        var left_x := -53.0
-        var right_x := 56.0
-        _create_building(Vector3(left_x, _terrain_height(left_x, z), z), Vector3(13, 6.2 + float(i % 2) * 3.1, 10), 0.35, 0.08)
-        _create_building(Vector3(right_x, _terrain_height(right_x, z + 14), z + 14), Vector3(15, 9.3, 11), 0.55, -0.06)
+        var left_x := -53.0 if map_index != 2 else -72.0
+        var right_x := 56.0 if map_index != 2 else 78.0
+        var side_scale := 1.0 if map_index != 2 else 1.7
+        _create_building(Vector3(left_x, _terrain_height(left_x, z), z), Vector3(13 * side_scale, (6.2 + float(i % 2) * 3.1) * (0.72 if map_index == 1 else 1.0), 10 * side_scale), clampf(0.35 + damage_bonus, 0.05, 0.96), 0.08)
+        _create_building(Vector3(right_x, _terrain_height(right_x, z + 14), z + 14), Vector3(15 * side_scale, 9.3 * (0.72 if map_index == 1 else 1.0), 11 * side_scale), clampf(0.55 + damage_bonus, 0.05, 0.98), -0.06)
         await get_tree().process_frame
+    if map_index == 2:
+        for warehouse_index in range(5):
+            var warehouse_x := -260.0 + float(warehouse_index) * 130.0
+            var warehouse_z := 218.0 if warehouse_index % 2 == 0 else -218.0
+            _create_building(Vector3(warehouse_x, _terrain_height(warehouse_x, warehouse_z), warehouse_z), Vector3(34.0, 10.5, 24.0), 0.78 + float(warehouse_index % 2) * 0.12, 0.04)
+            await get_tree().process_frame
     var ruins := [
         [Vector3(-86, 0, -64), Vector3(18, 10, 13), 0.82, 0.08],
         [Vector3(96, 0, 72), Vector3(17, 13, 12), 0.76, -0.1],
