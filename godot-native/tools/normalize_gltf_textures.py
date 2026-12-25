@@ -84,7 +84,7 @@ def extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir):
     for root, _, filenames in os.walk(temp_dir):
         for filename in filenames:
             existing_files.add(os.path.join(root, filename))
-    result = subprocess.run([ktx_tool, "extract", "--transcode", "rgba8", "--level", "0", "--layer", "0", "--face", "0", "--depth", "0", source, output_prefix], check=False, capture_output=True, text=True)
+    result = subprocess.run([ktx_tool, "extract", "--transcode", "rgba8", "--level", "0", source, output_prefix], check=False, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"KTX extraction failed for {source}: {result.stderr or result.stdout}")
     candidates = []
