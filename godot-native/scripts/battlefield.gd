@@ -1486,8 +1486,6 @@ func _dispatch_terrain_workers() -> void:
         terrain_chunks_built[chunk] = true
         terrain_chunks_completed += 1
         terrain_worker_load[worker_index] += 1
-    if ui_label and not mission_deployment:
-        ui_label.text = "交战中 · 区域已加载"
 
 func _create_terrain_chunk(cx: int, cz: int) -> void:
     var surface := SurfaceTool.new()
