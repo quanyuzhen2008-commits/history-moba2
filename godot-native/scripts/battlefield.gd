@@ -2346,7 +2346,10 @@ func _build_vegetation() -> void:
     _add_multimesh_batch(trunk_mesh, bark, trunk_xforms, "TreeTrunks")
     _add_multimesh_batch(root_mesh, bark, root_xforms, "TreeRoots")
     for crown_index in range(5):
-        _add_multimesh_batch(crown_meshes[crown_index], needles if crown_index % 2 == 0 else needles_light, crown_xforms[crown_index], "TreeCrown_%d" % crown_index)
+        var crown_batch: Array[Transform3D] = []
+        for crown_transform in crown_xforms[crown_index]:
+            crown_batch.append(crown_transform)
+        _add_multimesh_batch(crown_meshes[crown_index], needles if crown_index % 2 == 0 else needles_light, crown_batch, "TreeCrown_%d" % crown_index)
     var dead_xforms: Array[Transform3D] = []
     var branch_xforms: Array[Transform3D] = []
     for dead_index in range(28):
