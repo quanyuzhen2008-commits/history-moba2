@@ -520,9 +520,9 @@ func _setup_ui() -> void:
     fps_controls.offset_bottom = -86
     fps_controls.add_theme_constant_override("separation", 6)
     layer.add_child(fps_controls)
-    _add_hold_action_button(fps_controls, "➤", _set_sprint.bind(true), _set_sprint.bind(false), "冲刺")
-    _add_hold_action_button(fps_controls, "▣", _set_crouch.bind(true), _set_crouch.bind(false), "蹲下")
-    _add_hold_action_button(fps_controls, "↑", _request_jump, Callable(), "跳跃")
+    _add_hold_action_button(fps_controls, "sprint", _set_sprint.bind(true), _set_sprint.bind(false), "冲刺")
+    _add_hold_action_button(fps_controls, "crouch", _set_crouch.bind(true), _set_crouch.bind(false), "蹲下")
+    _add_hold_action_button(fps_controls, "jump", _request_jump, Callable(), "跳跃")
     var aim_button := Button.new()
     _style_icon_button(aim_button, "aim", "瞄准")
     aim_button.tooltip_text = "瞄准"
@@ -542,6 +542,18 @@ func _style_icon_button(button: Button, icon_name: String, hint: String) -> void
     button.set_script(load("res://scripts/battle_icon_button.gd"))
     button.set("icon_name", icon_name)
     button.custom_minimum_size = Vector2(64, 60)
+    var normal_style := StyleBoxFlat.new()
+    normal_style.bg_color = Color(0.045, 0.060, 0.065, 0.72)
+    normal_style.border_color = Color(0.72, 0.79, 0.75, 0.58)
+    normal_style.set_border_width_all(1)
+    normal_style.set_corner_radius_all(32)
+    button.add_theme_stylebox_override("normal", normal_style)
+    var hover_style := normal_style.duplicate() as StyleBoxFlat
+    hover_style.bg_color = Color(0.12, 0.18, 0.17, 0.92)
+    button.add_theme_stylebox_override("hover", hover_style)
+    var pressed_style := normal_style.duplicate() as StyleBoxFlat
+    pressed_style.bg_color = Color(0.20, 0.29, 0.25, 0.96)
+    button.add_theme_stylebox_override("pressed", pressed_style)
 
 
 func _add_hold_action_button(parent: HBoxContainer, caption: String, down_action: Callable, up_action: Callable, hint: String = "") -> void:
