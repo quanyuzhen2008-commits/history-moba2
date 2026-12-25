@@ -140,7 +140,7 @@ func _seed_battlefield() -> void:
 
 func _setup_materials() -> void:
     terrain_material = StandardMaterial3D.new()
-    terrain_material.albedo_color = Color(0.43, 0.45, 0.36)
+    terrain_material.albedo_color = Color(1.0, 1.0, 1.0)
     var dirt := load("res://assets/textures/dirt_diff_4k.jpg") as Texture2D
     var normal := load("res://assets/textures/dirt_nor_dx_4k.jpg") as Texture2D
     var rough := load("res://assets/textures/dirt_rough_4k.jpg") as Texture2D
@@ -1573,8 +1573,8 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> v
     var broad_noise := sin(point.x * 0.018 + point.z * 0.011) * cos(point.z * 0.023 - point.x * 0.009)
     var fine_noise := sin(point.x * 0.071) * cos(point.z * 0.063) + 0.42 * sin(point.x * 0.19 + point.z * 0.13)
     var field_mix := clampf(0.48 + broad_noise * 0.24 + fine_noise * 0.16, 0.0, 1.0)
-    var grass_tint := Color(0.34, 0.43, 0.25).lerp(Color(0.49, 0.50, 0.31), field_mix)
-    var soil_tint := Color(0.49, 0.40, 0.29).lerp(Color(0.59, 0.48, 0.34), field_mix)
+    var grass_tint := Color(0.46, 0.58, 0.31).lerp(Color(0.67, 0.66, 0.39), field_mix)
+    var soil_tint := Color(0.62, 0.49, 0.34).lerp(Color(0.76, 0.62, 0.43), field_mix)
     var scrub_mask := clampf((broad_noise + 0.22) * 1.2, 0.0, 0.72)
     var tint := grass_tint.lerp(soil_tint, scrub_mask)
     # Explicit street palette: dark asphalt underlay, concrete walks and
@@ -1582,11 +1582,11 @@ func _add_terrain_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2) -> v
     if absf(point.x) < 360.0 and absf(point.z) < 14.3:
         var street_offset := absf(point.z)
         if street_offset < 9.0:
-            tint = Color(0.24, 0.255, 0.245)
+            tint = Color(0.29, 0.30, 0.29)
         elif street_offset < 11.9:
-            tint = Color(0.46, 0.47, 0.44)
+            tint = Color(0.62, 0.63, 0.59)
         else:
-            tint = Color(0.22, 0.34, 0.17)
+            tint = Color(0.42, 0.58, 0.29)
     for street_x in [-28.0, 31.0]:
         var street_offset_x := absf(point.x - street_x)
         var half_road_width := 9.0 if street_x < 0.0 else 8.0
