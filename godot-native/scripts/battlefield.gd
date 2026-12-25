@@ -1163,9 +1163,9 @@ func _set_loadout(ammo_type: String) -> void:
         return
 
 func _spawn_garage_unit(kind: String) -> void:
-    if units.size() >= 24:
+    if units.size() >= 48:
         if loadout_status:
-            loadout_status.text = "战场单位已达24个上限"
+            loadout_status.text = "战场单位已达48个上限"
         return
     var team := player_team
     if is_instance_valid(selected_unit):
@@ -1183,9 +1183,9 @@ func _spawn_garage_unit(kind: String) -> void:
 
 
 func _spawn_garage_vehicle_variant(variant: String) -> void:
-    if units.size() >= 24:
+    if units.size() >= 48:
         if loadout_status:
-            loadout_status.text = "战场单位已达24个上限"
+            loadout_status.text = "战场单位已达48个上限"
         return
     var team := TEAM_RU
     if not _find_unit_record(selected_unit).is_empty():
@@ -2762,7 +2762,8 @@ func _spawn_units() -> void:
         if int(unit.team) != player_team:
             unit.weapon_damage = float(unit.weapon_damage) * enemy_damage_multiplier
             unit.base_damage = float(unit.get("base_damage", unit.weapon_damage)) * enemy_damage_multiplier
-            unit.weapon_spread = float(unit.get("weapon_spread", 0.035)) * enemy_spread_multiplier
+            unit.base_weapon_spread = float(unit.get("base_weapon_spread", 0.035)) * enemy_spread_multiplier
+            unit.weapon_spread = float(unit.base_weapon_spread)
             units[unit_index] = unit
 
     selected_unit = null
