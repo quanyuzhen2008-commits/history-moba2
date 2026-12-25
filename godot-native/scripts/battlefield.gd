@@ -815,6 +815,8 @@ func _set_weapon_profile(profile: String) -> void:
         units[i] = unit
         _refresh_weapon_visual(selected_unit, profile, [])
         _refresh_first_person_weapon(profile, [])
+        if aiming_down_sights:
+            _set_aiming(true)
         _refresh_loadout_status()
         _refresh_hud()
         return
@@ -869,6 +871,8 @@ func _toggle_attachment(attachment: String) -> void:
         units[i] = unit
         _refresh_weapon_visual(selected_unit, String(unit.get("weapon_name", "AK-12")), attachments)
         _refresh_first_person_weapon(String(unit.get("weapon_name", "AK-12")), attachments)
+        if aiming_down_sights:
+            _set_aiming(true)
         _refresh_loadout_status()
         _refresh_hud()
         return
