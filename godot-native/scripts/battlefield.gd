@@ -2504,12 +2504,12 @@ func _physics_process(delta: float) -> void:
                     target = squad_focus_target
         var input_direction := Vector3.ZERO
         if direct_control and actor == selected_unit and kind == "INFANTRY":
-            var raw := Vector3(move_vector.x, 0, move_vector.y)
+            var raw := Vector3(move_vector.x, 0, -move_vector.y)
             if raw.length() > 0.05:
                 input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
             unit.has_target = false
         elif direct_control and actor == selected_unit and kind != "INFANTRY" and move_vector.length() > 0.05:
-            var raw_vehicle := Vector3(move_vector.x, 0, move_vector.y)
+            var raw_vehicle := Vector3(move_vector.x, 0, -move_vector.y)
             input_direction = (Basis(Vector3.UP, camera_yaw) * raw_vehicle).normalized()
             unit.has_target = false
         elif target:
