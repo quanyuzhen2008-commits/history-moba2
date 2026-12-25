@@ -1582,13 +1582,40 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     # Interior floor plates and a visible stair run make multi-storey shells readable.
     for floor_index in range(1, floors):
         var floor_y: float = float(floor_index) * floor_height
-        _add_box_mesh(root, Vector3(width - 0.8, 0.18, depth - 0.8), Vector3(0, floor_y, 0), stone_material)
+        # Leave a real stairwell void through every intermediate floor.
+        var inner_width := width - 0.8
+        var stair_center_x := width * 0.28
+        var stair_opening_width := 1.85
+        var left_edge := -inner_width * 0.5
+        var right_edge := inner_width * 0.5
+        var left_width := maxf(0.0, stair_center_x - stair_opening_width * 0.5 - left_edge)
+        var right_width := maxf(0.0, right_edge - stair_center_x - stair_opening_width * 0.5)
+        if left_width > 0.2:
+            var left_center := left_edge + left_width * 0.5
+            _add_box_mesh(root, Vector3(left_width, 0.18, depth - 0.8), Vector3(left_center, floor_y, 0), stone_material)
+            _add_building_collision_box(root, Vector3(left_width, 0.22, depth - 0.8), Vector3(left_center, floor_y, 0))
+        if right_width > 0.2:
+            var right_center := stair_center_x + stair_opening_width * 0.5 + right_width * 0.5
+            _add_box_mesh(root, Vector3(right_width, 0.18, depth - 0.8), Vector3(right_center, floor_y, 0), stone_material)
+            _add_building_collision_box(root, Vector3(right_width, 0.22, depth - 0.8), Vector3(right_center, floor_y, 0))
         if floor_index < floors:
             var stair_material := _make_material(Color(0.34, 0.32, 0.28), 0.98)
+            var stair_run := minf(0.62, depth * 0.055)
             for step_index in range(9):
-                var step_z: float = depth * 0.28 - float(step_index) * minf(0.62, depth * 0.055)
+                var step_z: float = depth * 0.28 - float(step_index) * stair_run
                 var step_y: float = floor_y - floor_height + 0.24 + float(step_index) * 0.29
-                _add_box_mesh(root, Vector3(1.25, 0.22, 0.72), Vector3(width * 0.28, step_y, step_z), stair_material)
+                var step_size := Vector3(1.55, 0.22, maxf(0.72, stair_run + 0.08))
+                var step_position := Vector3(stair_center_x, step_y, step_z)
+                _add_box_mesh(root, step_size, step_position, stair_material)
+                _add_building_collision_box(root, step_size, step_position)
+            # A continuous sloped collision ramp lets the player climb the visible stair run.
+            var stair_ramp := CollisionShape3D.new()
+            var ramp_shape := BoxShape3D.new()
+            ramp_shape.size = Vector3(1.48, 0.22, maxf(2.0, stair_run * 8.0 + 0.8))
+            stair_ramp.shape = ramp_shape
+            stair_ramp.position = Vector3(stair_center_x, floor_y - floor_height + 1.38, depth * 0.28 - stair_run * 4.0)
+            stair_ramp.rotation.x = -0.26
+            root.add_child(stair_ramp)
     # Side elevations receive window bays too; corner columns remain visible.
     for face in [-1.0, 1.0]:
         var x: float = face * (width * 0.5 + 0.035)
@@ -1651,8 +1678,7 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     _add_building_collision_box(root, Vector3(1.64, 0.32, 0.34), Vector3(door_center_x, 2.38, depth * 0.5))
     _add_building_collision_box(root, Vector3(0.34, height, depth), Vector3(-width * 0.5, height * 0.5, 0))
     _add_building_collision_box(root, Vector3(0.34, height, depth), Vector3(width * 0.5, height * 0.5, 0))
-    for floor_index in range(1, floors):
-        _add_building_collision_box(root, Vector3(width - 0.5, 0.22, depth - 0.5), Vector3(0, float(floor_index) * floor_height, 0))
+    # Intermediate floor collision is generated in two wings around the stairwell above.
     # Infantry cover points are placed outside each building footprint.
     var cover_offset_x := width * 0.5 + 2.8
     var cover_offset_z := depth * 0.5 + 2.8
