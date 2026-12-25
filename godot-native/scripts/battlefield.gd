@@ -1614,6 +1614,8 @@ func _dispatch_terrain_workers() -> void:
     terrain_chunk_build_state.row = row_end
     if row_end < CELLS_PER_CHUNK:
         return
+    # Merge identical grid vertices before normal generation to avoid storing six full vertices per cell.
+    surface.index()
     surface.generate_normals()
     var mesh_instance := MeshInstance3D.new()
     mesh_instance.mesh = surface.commit()
