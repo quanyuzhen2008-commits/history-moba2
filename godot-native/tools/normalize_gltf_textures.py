@@ -94,7 +94,7 @@ def extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir):
             candidate = os.path.join(root, filename)
             if candidate in existing_files or candidate == source:
                 continue
-            if os.path.isfile(candidate) and open(candidate, "rb").read(8) == b"\\x89PNG\\r\\n\\x1a\\n":
+            if os.path.isfile(candidate) and open(candidate, "rb").read(8) == b"\x89PNG\r\n\x1a\n":
                 candidates.append(candidate)
     if candidates:
         return sorted(candidates)[0]
