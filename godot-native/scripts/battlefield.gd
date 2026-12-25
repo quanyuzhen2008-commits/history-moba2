@@ -1434,9 +1434,9 @@ func _terrain_height(x: float, z: float) -> float:
     # cannot be pierced by the procedural hills or crater bowls underneath.
     if absf(z) < 15.5 and absf(x) < 360.0:
         return 0.0
-    if absf(x + 28.0) < 44.0 and z > -350.0 and z < 270.0:
+    if absf(x + 28.0) < 15.5 and z > -350.0 and z < 270.0:
         return 0.0
-    if absf(x - 31.0) < 44.0 and z > -336.0 and z < 284.0:
+    if absf(x - 31.0) < 15.5 and z > -336.0 and z < 284.0:
         return 0.0
     var height := 0.22 * sin(x * 0.018) * cos(z * 0.021)
     var crater_cell := Vector2i(floori(x / 32.0), floori(z / 32.0))
