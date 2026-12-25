@@ -1738,6 +1738,27 @@ func _add_building_facades(root: Node3D, width: float, height: float, depth: flo
                 _add_box_mesh(root, Vector3(0.58, 0.035, 0.035), Vector3(ac_x, ac_y - 0.16 + float(grille_line) * 0.08, depth * 0.5 + 0.67), concrete)
             _add_box_mesh(root, Vector3(1.10, 0.08, 0.58), Vector3(ac_x, ac_y - 0.38, depth * 0.5 + 0.38), trim)
 
+func _add_static_cover_box(size_value: Vector3, position_value: Vector3, material: Material) -> StaticBody3D:
+    var cover := StaticBody3D.new()
+    cover.name = "BattlefieldCover"
+    cover.position = position_value
+    cover.collision_layer = 1
+    cover.collision_mask = 0
+    var visual := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size_value
+    visual.mesh = mesh
+    visual.material_override = material
+    visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    cover.add_child(visual)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = size_value
+    collision.shape = shape
+    cover.add_child(collision)
+    add_child(cover)
+    return cover
+
 func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3, material: Material) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
     var mesh := BoxMesh.new()
@@ -1861,9 +1882,9 @@ func _build_trench_details() -> void:
             var z: float = trench_point.y
             var y: float = _terrain_height(x, z) + 0.55
             for side in [-1.0, 1.0]:
-                _add_box_mesh(self, Vector3(2.1, 0.75, 1.0), Vector3(x, y, z + side * 4.8), sandbag_material)
+                _add_static_cover_box(Vector3(2.1, 0.75, 1.0), Vector3(x, y, z + side * 4.8), sandbag_material)
             if rng.randf() > 0.55:
-                _add_box_mesh(self, Vector3(1.5, 0.16, 4.0), Vector3(x, y - 0.35, z), timber_material)
+                _add_static_cover_box(Vector3(1.5, 0.16, 4.0), Vector3(x, y - 0.35, z), timber_material)
     # Dugout entrances and timber revetments.
     for point in [Vector2(-178, -34), Vector2(42, 88), Vector2(205, -118)]:
         var entrance := Vector3(point.x, _terrain_height(point.x, point.y) + 0.25, point.y)
