@@ -2451,6 +2451,15 @@ func _update_reload_timers(delta: float) -> void:
 func _process(delta: float) -> void:
     if fire_held and not paused and not mission_deployment:
         _fire_selected()
+    if is_instance_valid(first_person_weapon_root):
+        var reloading := false
+        if is_instance_valid(selected_unit):
+            var reload_record := _find_unit_record(selected_unit)
+            reloading = float(reload_record.get("reload_timer", 0.0)) > 0.0
+        var weapon_target_y := -0.47 if reloading else -0.30
+        var weapon_target_pitch := -0.42 if reloading else 0.0
+        first_person_weapon_root.position.y = lerpf(first_person_weapon_root.position.y, weapon_target_y, minf(1.0, delta * 9.0))
+        first_person_weapon_root.rotation.x = lerpf(first_person_weapon_root.rotation.x, weapon_target_pitch, minf(1.0, delta * 9.0))
     if player_recoil > 0.0:
         var recover := minf(player_recoil, delta * 2.8)
         camera_pitch = maxf(-0.62, camera_pitch - recover)
