@@ -87,7 +87,7 @@ def extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir):
     if os.path.isfile(output_prefix):
         candidates.append(output_prefix)
     for candidate in candidates:
-        if os.path.isfile(candidate) and open(candidate, "rb").read(8) == b"\\x89PNG\\r\\n\\x1a\\n":
+        if os.path.isfile(candidate) and open(candidate, "rb").read(8) == b"\x89PNG\r\n\x1a\n":
             return candidate
     raise RuntimeError(f"KTX extractor did not produce a PNG for {source}; files={os.listdir(temp_dir)}; stdout={result.stdout}; stderr={result.stderr}")
 
