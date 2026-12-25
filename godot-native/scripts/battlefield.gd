@@ -14,7 +14,7 @@ var selected_unit: CharacterBody3D
 var mounted_vehicle: CharacterBody3D
 var mounted_soldier: CharacterBody3D
 var crew_camera := false
-var first_person_camera := false
+var first_person_camera := true
 var units: Array[Dictionary] = []
 var projectiles: Array[Dictionary] = []
 var impact_effects: Array[Dictionary] = []
@@ -48,7 +48,7 @@ var camera_yaw := 0.72
 var camera_pitch := 0.78
 var camera_distance := 155.0
 var paused := false
-var direct_control := false
+var direct_control := true
 var squad_command := false
 var squad_stance := 0 # 0 advance, 1 hold, 2 fallback
 var battle_result := ""
@@ -199,7 +199,7 @@ func _setup_environment() -> void:
 func _setup_camera() -> void:
     camera = Camera3D.new()
     camera.current = true
-    camera.fov = 52.0
+    camera.fov = 78.0
     add_child(camera)
 
 func _setup_ui() -> void:
@@ -235,7 +235,7 @@ func _setup_ui() -> void:
     garage_button.pressed.connect(_show_garage_panel)
     utility_row.add_child(garage_button)
     var camera_button := Button.new()
-    camera_button.text = "镜头：战术"
+    camera_button.text = "镜头：第一人称"
     camera_button.pressed.connect(_cycle_camera_mode.bind(camera_button))
     utility_row.add_child(camera_button)
     var stance_button := Button.new()
@@ -1343,7 +1343,7 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
         soot_halo.mesh = halo_mesh
         soot_halo.material_override = scorched_material
         soot_halo.position = Vector3(px, _terrain_height(px, pz) + 0.035, pz)
-        soot_halo.rotation.x = PI * 0.5
+        soot_halo.rotation = Vector3.ZERO
         add_child(soot_halo)
         for rock_index in range(14):
             var rock := MeshInstance3D.new()
@@ -1416,7 +1416,10 @@ func _create_building(position_value: Vector3, dimensions: Vector3, damage: floa
     var floor_height: float = height / float(floors)
     var interior_glass := _make_material(Color(0.045, 0.085, 0.09), 0.22)
     var interior_trim := _make_material(Color(0.24, 0.23, 0.20), 0.94)
-    # Ground floor is partially open; upper floors have window bays and damaged sections.
+    # Close the east/west ground-floor elevations. Previously only corner columns existed here.
+    for side in [-1.0, 1.0]:
+        _add_box_mesh(root, Vector3(0.28, floor_height, depth), Vector3(side * width * 0.5, floor_height * 0.5, 0), material)
+    # Front and rear facades continue with their window and doorway detailing.
     _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(-width * 0.5, height * 0.5, -depth * 0.5), material)
     _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(width * 0.5, height * 0.5, -depth * 0.5), material)
     _add_box_mesh(root, Vector3(0.55, height, 0.55), Vector3(-width * 0.5, height * 0.5, depth * 0.5), material)
@@ -2689,7 +2692,7 @@ func _unhandled_input(event: InputEvent) -> void:
             last_pointer = event.position
         else:
             camera_dragging = false
-            if not touch_moved:
+            if not touch_moved and not first_person_camera:
                 if not _select_unit_at_screen_position(event.position):
                     _issue_move_order(event.position)
     elif event is InputEventScreenDrag and camera_dragging:
@@ -2698,18 +2701,18 @@ func _unhandled_input(event: InputEvent) -> void:
             touch_moved = true
         last_pointer = event.position
         camera_yaw -= drag_delta.x * 0.004
-        camera_pitch = clampf(camera_pitch + drag_delta.y * 0.003, 0.22, 1.25)
+        camera_pitch = clampf(camera_pitch - drag_delta.y * 0.003, -0.65, 0.65)
     elif event is InputEventMouseButton and event.pressed:
         if event.button_index == MOUSE_BUTTON_WHEEL_UP:
             camera_distance = maxf(35.0, camera_distance - 18.0)
         elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             camera_distance = minf(420.0, camera_distance + 18.0)
-        elif event.button_index == MOUSE_BUTTON_LEFT:
+        elif event.button_index == MOUSE_BUTTON_LEFT and not first_person_camera:
             if not _select_unit_at_screen_position(event.position):
                 _issue_move_order(event.position)
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         camera_yaw -= event.relative.x * 0.004
-        camera_pitch = clampf(camera_pitch + event.relative.y * 0.003, 0.22, 1.25)
+        camera_pitch = clampf(camera_pitch - event.relative.y * 0.003, -0.65, 0.65)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         _toggle_pause()
 
