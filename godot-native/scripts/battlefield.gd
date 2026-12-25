@@ -1767,6 +1767,24 @@ func _build_roads() -> void:
         for z in range(-280, 281, 70):
             for side in [-1.0, 1.0]:
                 _add_box_mesh(self, Vector3(0.62, 0.025, 1.2), Vector3(road_x + side * 8.2, 0.17, float(z)), drain_material)
+    # Zebra crossings at the two main junctions.
+    for crossing_x in [-28.0, 31.0]:
+        for stripe in range(9):
+            var stripe_x := crossing_x - 5.6 + float(stripe) * 1.4
+            _add_box_mesh(self, Vector3(0.72, 0.028, 7.2), Vector3(stripe_x, 0.19, 0), white_line_material)
+    # Low shrubs planted into the green verges; grouped into two MultiMeshes.
+    var shrub_mesh := SphereMesh.new()
+    shrub_mesh.radius = 0.72
+    shrub_mesh.height = 0.95
+    var shrub_material := _make_material(Color(0.16, 0.25, 0.12), 1.0)
+    var shrub_transforms: Array[Transform3D] = []
+    for side in [-1.0, 1.0]:
+        for x in range(-340, 341, 14):
+            if absf(float(x) + 28.0) < 18.0 or absf(float(x) - 31.0) < 18.0:
+                continue
+            var shrub_scale := Vector3(1.0, rng.randf_range(0.65, 1.0), rng.randf_range(0.85, 1.2))
+            shrub_transforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(shrub_scale), Vector3(float(x), 0.55, side * 13.0)))
+    _add_multimesh_batch(shrub_mesh, shrub_material, shrub_transforms, "StreetGreenery")
     var manhole_material := _make_material(Color(0.25, 0.27, 0.25), 0.72)
     for x in [-270.0, -135.0, 135.0, 270.0]:
         var cover := CylinderMesh.new()
@@ -1784,8 +1802,13 @@ func _build_town() -> void:
     # Buildings are placed behind sidewalks and planted verges, never on asphalt.
     for i in range(17):
         var x := -300.0 + float(i) * 37.0
-        _create_building(Vector3(x, _terrain_height(x, 29.0), 29.0), Vector3(12.0 + float(i % 3) * 2.0, 6.2 + float(i % 3) * 3.1, 10.0), 0.18 + float(i % 4) * 0.16, 0.0)
-        _create_building(Vector3(x, _terrain_height(x, -29.0), -29.0), Vector3(13.0 + float(i % 2) * 2.0, 6.2 + float(i % 2) * 3.1, 11.0), 0.22 + float(i % 3) * 0.18, 0.0)
+        var house_x := x
+        if absf(x + 28.0) < 19.0:
+            house_x -= 20.0
+        elif absf(x - 31.0) < 19.0:
+            house_x += 20.0
+        _create_building(Vector3(house_x, _terrain_height(house_x, 29.0), 29.0), Vector3(12.0 + float(i % 3) * 2.0, 6.2 + float(i % 3) * 3.1, 10.0), 0.18 + float(i % 4) * 0.16, 0.0)
+        _create_building(Vector3(house_x, _terrain_height(house_x, -29.0), -29.0), Vector3(13.0 + float(i % 2) * 2.0, 6.2 + float(i % 2) * 3.1, 11.0), 0.22 + float(i % 3) * 0.18, 0.0)
         if i % 4 == 0:
             await get_tree().process_frame
     for i in range(8):
