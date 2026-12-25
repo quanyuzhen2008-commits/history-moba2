@@ -138,7 +138,7 @@ func _on_prebattle_setup_confirmed(config: Dictionary) -> void:
         prebattle_menu.call("show_loading", "正在生成 " + String(match_config.get("map_name", "东欧城镇")) + " …")
     await _build_terrain()
     _build_roads()
-    _build_town()
+    await _build_town()
     _build_vegetation()
     _build_trench_details()
     _spawn_landmark_models()
