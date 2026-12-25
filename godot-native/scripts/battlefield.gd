@@ -11,7 +11,7 @@ const TEAM_UA := 1
 const UNIT_SPATIAL_CELL_SIZE := 16.0
 const TRENCH_SPATIAL_CELL_SIZE := 16.0
 const TRENCH_QUERY_MARGIN := 16.0
-const TERRAIN_ROWS_PER_FRAME := 12
+const TERRAIN_BUILD_BUDGET_USEC := 2200
 const UNIT_SPATIAL_REBUILD_INTERVAL := 0.10
 
 var camera: Camera3D
@@ -1585,12 +1585,14 @@ func _dispatch_terrain_workers() -> void:
     var cx := int(terrain_chunk_build_state.cx)
     var cz := int(terrain_chunk_build_state.cz)
     var row_start := int(terrain_chunk_build_state.row)
-    var row_end := mini(CELLS_PER_CHUNK, row_start + TERRAIN_ROWS_PER_FRAME)
+    var row_end := row_start
+    var build_started_usec := Time.get_ticks_usec()
     var surface := terrain_chunk_build_state.surface as SurfaceTool
     var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
     var start_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
     var step := CHUNK_SIZE / float(CELLS_PER_CHUNK)
-    for z in range(row_start, row_end):
+    while row_end < CELLS_PER_CHUNK:
+        var z := row_end
         for x in range(CELLS_PER_CHUNK):
             var x0 := start_x + x * step
             var x1 := x0 + step
@@ -1606,6 +1608,9 @@ func _dispatch_terrain_workers() -> void:
             _add_terrain_vertex(surface, b, Vector2(float(x + 1) / CELLS_PER_CHUNK, float(z) / CELLS_PER_CHUNK))
             _add_terrain_vertex(surface, c, Vector2(float(x) / CELLS_PER_CHUNK, float(z + 1) / CELLS_PER_CHUNK))
             _add_terrain_vertex(surface, d, Vector2(float(x + 1) / CELLS_PER_CHUNK, float(z + 1) / CELLS_PER_CHUNK))
+        row_end += 1
+        if Time.get_ticks_usec() - build_started_usec >= TERRAIN_BUILD_BUDGET_USEC:
+            break
     terrain_chunk_build_state.row = row_end
     if row_end < CELLS_PER_CHUNK:
         return
