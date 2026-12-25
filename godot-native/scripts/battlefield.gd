@@ -52,6 +52,9 @@ var terrain_material: StandardMaterial3D
 var stone_material: StandardMaterial3D
 var road_material: StandardMaterial3D
 var building_materials: Array[StandardMaterial3D] = []
+var dirt_albedo_texture: Texture2D
+var dirt_roughness_texture: Texture2D
+var tank_triplanar_shader: Shader
 var ui_label: Label
 var unit_label: Label
 var move_vector := Vector2.ZERO
@@ -173,6 +176,8 @@ func _setup_materials() -> void:
     var dirt := _load_visual_texture("res://assets/textures/dirt_diff_4k.jpg")
     var normal := _load_visual_texture("res://assets/textures/dirt_nor_dx_4k.jpg")
     var rough := _load_visual_texture("res://assets/textures/dirt_rough_4k.jpg")
+    dirt_albedo_texture = dirt
+    dirt_roughness_texture = rough
     if dirt:
         terrain_material.albedo_texture = dirt
         terrain_material.uv1_scale = Vector3(22, 22, 1)
@@ -184,6 +189,39 @@ func _setup_materials() -> void:
         terrain_material.roughness_texture = rough
     terrain_material.roughness = 0.98
     terrain_material.vertex_color_use_as_albedo = true
+    tank_triplanar_shader = Shader.new()
+    tank_triplanar_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D roughness_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 tint : source_color = vec4(0.32, 0.36, 0.25, 1.0);
+uniform float texture_scale = 0.82;
+uniform float roughness_base = 0.72;
+uniform float metallic_base = 0.12;
+varying vec3 world_pos;
+varying vec3 world_nrm;
+void vertex() {
+    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    world_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+void fragment() {
+    vec3 n = normalize(world_nrm);
+    vec3 weights = pow(abs(n), vec3(4.0));
+    weights /= max(weights.x + weights.y + weights.z, 0.0001);
+    vec3 tex_x = texture(albedo_tex, world_pos.zy * texture_scale).rgb;
+    vec3 tex_y = texture(albedo_tex, world_pos.xz * texture_scale).rgb;
+    vec3 tex_z = texture(albedo_tex, world_pos.xy * texture_scale).rgb;
+    vec3 surface_color = tex_x * weights.x + tex_y * weights.y + tex_z * weights.z;
+    float rough_x = texture(roughness_tex, world_pos.zy * texture_scale).r;
+    float rough_y = texture(roughness_tex, world_pos.xz * texture_scale).r;
+    float rough_z = texture(roughness_tex, world_pos.xy * texture_scale).r;
+    float surface_roughness = rough_x * weights.x + rough_y * weights.y + rough_z * weights.z;
+    ALBEDO = tint.rgb * (0.72 + surface_color * 0.45);
+    ROUGHNESS = clamp(roughness_base * (0.80 + surface_roughness * 0.40), 0.28, 1.0);
+    METALLIC = metallic_base;
+}
+"""
     stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
     road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
     var asphalt := _load_visual_texture("res://assets/textures/asphalt_01_diff_4k.jpg")
@@ -2696,12 +2734,50 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     if kind == "INFANTRY":
         _refresh_weapon_visual(actor, "AK-12", [])
 
+func _apply_tank_triplanar_materials(model: Node3D) -> void:
+    if tank_triplanar_shader == null or dirt_albedo_texture == null or dirt_roughness_texture == null:
+        push_error("[MODEL-TEXTURE] Tank PBR textures or triplanar shader are unavailable.")
+        return
+    var mesh_nodes := model.find_children("*", "MeshInstance3D", true, false)
+    var overridden_surfaces := 0
+    for mesh_node in mesh_nodes:
+        var mesh_instance := mesh_node as MeshInstance3D
+        if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
+            continue
+        for surface_index in range(mesh_instance.mesh.get_surface_count()):
+            var original := mesh_instance.mesh.surface_get_material(surface_index)
+            var tint := Color(0.32, 0.36, 0.25, 1.0)
+            var roughness_base := 0.72
+            var metallic_base := 0.12
+            if original is StandardMaterial3D:
+                var source_material := original as StandardMaterial3D
+                tint = source_material.albedo_color
+                roughness_base = source_material.roughness
+                metallic_base = source_material.metallic
+            var textured_material := ShaderMaterial.new()
+            textured_material.shader = tank_triplanar_shader
+            textured_material.set_shader_parameter("albedo_tex", dirt_albedo_texture)
+            textured_material.set_shader_parameter("roughness_tex", dirt_roughness_texture)
+            textured_material.set_shader_parameter("tint", tint)
+            textured_material.set_shader_parameter("roughness_base", roughness_base)
+            textured_material.set_shader_parameter("metallic_base", metallic_base)
+            textured_material.set_shader_parameter("texture_scale", 0.82)
+            mesh_instance.set_surface_override_material(surface_index, textured_material)
+            overridden_surfaces += 1
+    if overridden_surfaces == 0:
+        push_error("[MODEL-TEXTURE] Tank model contains no mesh surfaces to texture.")
+    else:
+        print("[MODEL-TEXTURE] Applied 4K triplanar PBR to tank surfaces: ", overridden_surfaces)
+
+
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
     if packed == null:
         return null
     var model := packed.instantiate() as Node3D
     parent.add_child(model)
+    if kind == "TANK":
+        _apply_tank_triplanar_materials(model)
     var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(3.2, 2.8, 6.8) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
     var combined := AABB()
     var has_bounds := false

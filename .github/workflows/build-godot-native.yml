@@ -68,6 +68,14 @@ jobs:
           sudo install -m 0755 /tmp/meshoptimizer-build/gltfpack /usr/local/bin/gltfpack
           gltfpack -v >/dev/null
 
+      - name: Install KTX2 Basis texture decoder
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 'https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb' -o /tmp/ktx-software.deb
+          sudo apt-get install -y /tmp/ktx-software.deb
+          ktx --version
+
       - name: Download the same battlefield models and PBR textures
         shell: bash
         run: |
@@ -144,6 +152,8 @@ jobs:
               exit 1
             fi
           done
+          # Convert embedded KHR_texture_basisu / KTX2 maps to ordinary PNGs so Godot imports them reliably.
+          python3 godot-native/tools/normalize_gltf_textures.py --ktx-tool "$(command -v ktx)" godot-native/assets/models
           test "$(find godot-native/assets/textures -type f -name '*.jpg' | wc -l)" -eq 9
           test "$(du -sb godot-native/assets/textures | cut -f1)" -gt 10000000
 
