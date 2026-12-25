@@ -1801,9 +1801,9 @@ func _build_roads() -> void:
     for road_x in [-28.0, 31.0]:
         var half_width := 9.0 if road_x < 0.0 else 8.0
         for side in [-1.0, 1.0]:
-            var curb_x := road_x + side * (half_width + 0.16)
-            var walk_x := road_x + side * (half_width + 1.55)
-            var green_x := road_x + side * (half_width + 3.85)
+            var curb_x: float = road_x + side * (half_width + 0.16)
+            var walk_x: float = road_x + side * (half_width + 1.55)
+            var green_x: float = road_x + side * (half_width + 3.85)
             _add_box_mesh(self, Vector3(0.30, 0.20, 620), Vector3(curb_x, 0.10, -40), curb_material)
             _add_box_mesh(self, Vector3(2.45, 0.12, 620), Vector3(walk_x, 0.06, -40), sidewalk_material)
             _add_box_mesh(self, Vector3(2.0, 0.08, 620), Vector3(green_x, 0.04, -40), verge_material)
@@ -1823,7 +1823,7 @@ func _build_roads() -> void:
     # Zebra crossings at the two main junctions.
     for crossing_x in [-28.0, 31.0]:
         for stripe in range(9):
-            var stripe_x := crossing_x - 5.6 + float(stripe) * 1.4
+            var stripe_x: float = crossing_x - 5.6 + float(stripe) * 1.4
             _add_box_mesh(self, Vector3(0.72, 0.028, 7.2), Vector3(stripe_x, 0.19, 0), white_line_material)
     # Low shrubs planted into the green verges; grouped into two MultiMeshes.
     var shrub_mesh := SphereMesh.new()
@@ -1841,7 +1841,7 @@ func _build_roads() -> void:
     for street_x in [-28.0, 31.0]:
         var half_road_width := 9.0 if street_x < 0.0 else 8.0
         for side in [-1.0, 1.0]:
-            var green_x := street_x + side * (half_road_width + 3.85)
+            var green_x: float = street_x + side * (half_road_width + 3.85)
             for z in range(-330, 271, 14):
                 if absf(float(z)) < 24.0:
                     continue
@@ -1863,7 +1863,7 @@ func _build_roads() -> void:
         var half_width := 9.0 if road_x < 0.0 else 8.0
         for z in range(-344, 265, 8):
             for side in [-1.0, 1.0]:
-                var walk_x := road_x + side * (half_width + 1.55)
+                var walk_x: float = road_x + side * (half_width + 1.55)
                 branch_joint_xforms.append(Transform3D(Basis.IDENTITY, Vector3(walk_x, 0.13, float(z))))
     _add_multimesh_batch(branch_joint_mesh, curb_material, branch_joint_xforms, "BranchSidewalkJoints")
     # Asphalt repair plates and worn patches are instanced rather than individual nodes.
@@ -1879,7 +1879,7 @@ func _build_roads() -> void:
         var patch_rotation := rng.randf_range(-0.08, 0.08)
         patch_xforms.append(Transform3D(Basis(Vector3.UP, patch_rotation), Vector3(patch_x, 0.171, patch_z)))
     for patch_index in range(18):
-        var branch_x := [-28.0, 31.0][patch_index % 2] + rng.randf_range(-6.0, 6.0)
+        var branch_x: float = (-28.0 if patch_index % 2 == 0 else 31.0) + rng.randf_range(-6.0, 6.0)
         var branch_z := rng.randf_range(-325.0, 255.0)
         var patch_basis := Basis(Vector3.UP, PI * 0.5 + rng.randf_range(-0.06, 0.06))
         patch_xforms.append(Transform3D(patch_basis, Vector3(branch_x, 0.145, branch_z)))
@@ -1906,7 +1906,7 @@ func _build_roads() -> void:
         for side in [-1.0, 1.0]:
             if absf(float(x) + 28.0) < 25.0 or absf(float(x) - 31.0) < 25.0:
                 continue
-            var lamp_z := side * 13.8
+            var lamp_z: float = side * 13.8
             lamp_poles.append(Transform3D(Basis.IDENTITY, Vector3(float(x), 2.6, lamp_z)))
             lamp_arms.append(Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(float(x) + 0.43, 4.85, lamp_z)))
             lamp_heads.append(Transform3D(Basis.IDENTITY, Vector3(float(x) + 0.82, 5.15, lamp_z)))
