@@ -142,6 +142,8 @@ def main():
     for filename in sorted(os.listdir(args.models_dir)):
         if filename.lower().endswith(".glb"):
             total += normalize_model(os.path.join(args.models_dir, filename), args.ktx_tool)
+    if total < 12:
+        raise SystemExit(f"Expected at least 12 embedded KTX2 maps across the supplied vehicle/building assets, converted {total}")
     print(f"[GLTF-TEXTURE] Completed. Converted {total} KTX2 image(s).")
 
 

@@ -177,8 +177,8 @@ jobs:
           set -o pipefail
           godot --headless --editor --path godot-native --import --quit 2>&1 | tee /tmp/godot-import.log
           godot --headless --path godot-native --editor --quit 2>&1 | tee /tmp/godot-validate.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' /tmp/godot-import.log /tmp/godot-validate.log; then
-            echo 'Godot script validation failed.'
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: Parameter "t" is null|texture_2d_get' /tmp/godot-import.log /tmp/godot-validate.log; then
+            echo 'Godot script or model texture validation failed.'
             exit 1
           fi
           # Run the actual main scene headlessly for several seconds so _ready(),
