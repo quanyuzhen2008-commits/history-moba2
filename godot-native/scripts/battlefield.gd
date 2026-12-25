@@ -76,6 +76,7 @@ var player_sprinting := false
 var player_vertical_speed := 0.0
 var player_jump_requested := false
 var player_recoil := 0.0
+var player_recoil_pitch := 0.0
 var player_base_fov := 78.0
 var weapon_cycle_index := 0
 var mobile_look_sensitivity := 0.0042
@@ -255,23 +256,33 @@ func _setup_ui() -> void:
     utility_row.add_theme_constant_override("separation", 7)
     column.add_child(utility_row)
     var mission_button := Button.new()
-    mission_button.text = "任务部署"
+    mission_button.text = "☰"
+    mission_button.tooltip_text = "任务部署"
+    mission_button.custom_minimum_size = Vector2(52, 48)
     mission_button.pressed.connect(_show_mission_panel)
     utility_row.add_child(mission_button)
     var loadout_button := Button.new()
-    loadout_button.text = "装备配置"
+    loadout_button.text = "⚙"
+    loadout_button.tooltip_text = "装备配置"
+    loadout_button.custom_minimum_size = Vector2(52, 48)
     loadout_button.pressed.connect(_show_loadout_panel)
     utility_row.add_child(loadout_button)
     var garage_button := Button.new()
-    garage_button.text = "载具车库"
+    garage_button.text = "▣"
+    garage_button.tooltip_text = "载具车库"
+    garage_button.custom_minimum_size = Vector2(52, 48)
     garage_button.pressed.connect(_show_garage_panel)
     utility_row.add_child(garage_button)
     var camera_button := Button.new()
-    camera_button.text = "镜头：战术"
+    camera_button.text = "◉"
+    camera_button.tooltip_text = "切换镜头"
+    camera_button.custom_minimum_size = Vector2(52, 48)
     camera_button.pressed.connect(_cycle_camera_mode.bind(camera_button))
     utility_row.add_child(camera_button)
     var stance_button := Button.new()
-    stance_button.text = "小队支援：关"
+    stance_button.text = "✚"
+    stance_button.tooltip_text = "小队支援"
+    stance_button.custom_minimum_size = Vector2(52, 48)
     stance_button.pressed.connect(_toggle_squad_command.bind(stance_button))
     utility_row.add_child(stance_button)
     first_person_reticle = Label.new()
@@ -455,39 +466,46 @@ func _setup_ui() -> void:
     controls.add_theme_constant_override("separation", 7)
     layer.add_child(controls)
     var attack_button := Button.new()
-    attack_button.text = "开火"
-    attack_button.custom_minimum_size = Vector2(100, 60)
+    attack_button.text = "●"
+    attack_button.tooltip_text = "开火"
+    attack_button.custom_minimum_size = Vector2(68, 60)
     attack_button.button_down.connect(_set_fire_held.bind(true))
     attack_button.button_up.connect(_set_fire_held.bind(false))
     controls.add_child(attack_button)
     var reload_button := Button.new()
-    reload_button.text = "装填"
-    reload_button.custom_minimum_size = Vector2(90, 60)
+    reload_button.text = "↻"
+    reload_button.tooltip_text = "装填"
+    reload_button.custom_minimum_size = Vector2(62, 60)
     reload_button.pressed.connect(_reload_selected)
     controls.add_child(reload_button)
     var next_button := Button.new()
-    next_button.text = "切换单位"
-    next_button.custom_minimum_size = Vector2(110, 60)
+    next_button.text = "♙"
+    next_button.tooltip_text = "切换单位"
+    next_button.custom_minimum_size = Vector2(62, 60)
     next_button.pressed.connect(_select_next_unit)
     controls.add_child(next_button)
     var first_person_button := Button.new()
-    first_person_button.text = "退出第一人称"
-    first_person_button.custom_minimum_size = Vector2(105, 60)
+    first_person_button.text = "◎"
+    first_person_button.tooltip_text = "切换第一人称"
+    first_person_button.custom_minimum_size = Vector2(62, 60)
     first_person_button.pressed.connect(_toggle_first_person.bind(first_person_button))
     controls.add_child(first_person_button)
     var crew_button := Button.new()
-    crew_button.text = "进入载具"
-    crew_button.custom_minimum_size = Vector2(110, 60)
+    crew_button.text = "▰"
+    crew_button.tooltip_text = "进入载具"
+    crew_button.custom_minimum_size = Vector2(62, 60)
     crew_button.pressed.connect(_toggle_vehicle_crew.bind(crew_button))
     controls.add_child(crew_button)
     var dismount_button := Button.new()
-    dismount_button.text = "下车"
-    dismount_button.custom_minimum_size = Vector2(78, 60)
+    dismount_button.text = "↓"
+    dismount_button.tooltip_text = "下车"
+    dismount_button.custom_minimum_size = Vector2(56, 60)
     dismount_button.pressed.connect(_dismount_vehicle_from_button)
     controls.add_child(dismount_button)
     var pause_button := Button.new()
-    pause_button.text = "暂停"
-    pause_button.custom_minimum_size = Vector2(90, 60)
+    pause_button.text = "Ⅱ"
+    pause_button.tooltip_text = "暂停"
+    pause_button.custom_minimum_size = Vector2(56, 60)
     pause_button.pressed.connect(_toggle_pause)
     controls.add_child(pause_button)
 
@@ -500,24 +518,27 @@ func _setup_ui() -> void:
     fps_controls.offset_bottom = -86
     fps_controls.add_theme_constant_override("separation", 6)
     layer.add_child(fps_controls)
-    _add_hold_action_button(fps_controls, "冲刺", _set_sprint.bind(true), _set_sprint.bind(false))
-    _add_hold_action_button(fps_controls, "蹲下", _set_crouch.bind(true), _set_crouch.bind(false))
-    _add_hold_action_button(fps_controls, "跳跃", _request_jump, Callable())
+    _add_hold_action_button(fps_controls, "➤", _set_sprint.bind(true), _set_sprint.bind(false), "冲刺")
+    _add_hold_action_button(fps_controls, "▣", _set_crouch.bind(true), _set_crouch.bind(false), "蹲下")
+    _add_hold_action_button(fps_controls, "↑", _request_jump, Callable(), "跳跃")
     var aim_button := Button.new()
-    aim_button.text = "瞄准"
-    aim_button.custom_minimum_size = Vector2(88, 58)
+    aim_button.text = "⌖"
+    aim_button.tooltip_text = "瞄准"
+    aim_button.custom_minimum_size = Vector2(62, 58)
     aim_button.toggled.connect(_set_aiming)
     fps_controls.add_child(aim_button)
     var weapon_button := Button.new()
-    weapon_button.text = "切枪"
-    weapon_button.custom_minimum_size = Vector2(88, 58)
+    weapon_button.text = "⇄"
+    weapon_button.tooltip_text = "切换枪械"
+    weapon_button.custom_minimum_size = Vector2(62, 58)
     weapon_button.pressed.connect(_cycle_player_weapon)
     fps_controls.add_child(weapon_button)
 
-func _add_hold_action_button(parent: HBoxContainer, caption: String, down_action: Callable, up_action: Callable) -> void:
+func _add_hold_action_button(parent: HBoxContainer, caption: String, down_action: Callable, up_action: Callable, hint: String = "") -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(88, 58)
+    button.tooltip_text = hint
+    button.custom_minimum_size = Vector2(62, 58)
     button.button_down.connect(down_action)
     if up_action.is_valid():
         button.button_up.connect(up_action)
@@ -1417,7 +1438,7 @@ func _dispatch_terrain_workers() -> void:
         return
     # Ten cooperative worker lanes share one task queue. Scene nodes are created
     # on the main thread (Godot scene-tree safety); idle lanes steal queued jobs.
-    var jobs_this_frame := mini(2, terrain_chunk_queue.size())
+    var jobs_this_frame := mini(1, terrain_chunk_queue.size())
     for job_index in range(jobs_this_frame):
         var worker_index := terrain_worker_cursor % 10
         terrain_worker_cursor += 1
@@ -1426,8 +1447,8 @@ func _dispatch_terrain_workers() -> void:
         terrain_chunks_built[chunk] = true
         terrain_chunks_completed += 1
         terrain_worker_load[worker_index] += 1
-    if ui_label:
-        ui_label.text = "任务：%s · 地图区块 %d/%d · 10路协作调度" % [mission_phase, terrain_chunks_completed, terrain_chunks_total]
+    if ui_label and not mission_deployment:
+        ui_label.text = "交战中 · 区域已加载"
 
 func _create_terrain_chunk(cx: int, cz: int) -> void:
     var surface := SurfaceTool.new()
@@ -2391,7 +2412,8 @@ func _update_camera() -> void:
             if first_person_reticle:
                 first_person_reticle.visible = true
             camera.global_position = selected_unit.global_position + Vector3(0.0, 1.58 if not player_crouched else 1.12, 0.0)
-            var look_direction := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch))
+            var effective_pitch := clampf(camera_pitch + player_recoil_pitch, -0.65, 0.78)
+            var look_direction := Vector3(sin(camera_yaw) * cos(effective_pitch), sin(effective_pitch), cos(camera_yaw) * cos(effective_pitch))
             camera.look_at(camera.global_position + look_direction * 100.0, Vector3.UP)
             return
     if is_instance_valid(selected_unit):
@@ -2460,13 +2482,11 @@ func _process(delta: float) -> void:
         var weapon_target_pitch := -0.42 if reloading else 0.0
         first_person_weapon_root.position.y = lerpf(first_person_weapon_root.position.y, weapon_target_y, minf(1.0, delta * 9.0))
         first_person_weapon_root.rotation.x = lerpf(first_person_weapon_root.rotation.x, weapon_target_pitch, minf(1.0, delta * 9.0))
-    if player_recoil > 0.0:
-        var recover := minf(player_recoil, delta * 2.8)
-        camera_pitch = maxf(-0.62, camera_pitch - recover)
-        player_recoil = maxf(0.0, player_recoil - recover)
+    if player_recoil_pitch > 0.0:
+        player_recoil_pitch = move_toward(player_recoil_pitch, 0.0, delta * 1.75)
         _update_camera()
     terrain_stream_timer += delta
-    if terrain_stream_timer >= 0.35:
+    if terrain_stream_timer >= 0.45:
         terrain_stream_timer = 0.0
         _queue_visible_terrain_chunks()
     _dispatch_terrain_workers()
@@ -2511,12 +2531,12 @@ func _physics_process(delta: float) -> void:
                     target = squad_focus_target
         var input_direction := Vector3.ZERO
         if direct_control and actor == selected_unit and kind == "INFANTRY":
-            var raw := Vector3(move_vector.x, 0, -move_vector.y)
+            var raw := Vector3(-move_vector.x, 0, -move_vector.y)
             if raw.length() > 0.05:
                 input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
             unit.has_target = false
         elif direct_control and actor == selected_unit and kind != "INFANTRY" and move_vector.length() > 0.05:
-            var raw_vehicle := Vector3(move_vector.x, 0, -move_vector.y)
+            var raw_vehicle := Vector3(-move_vector.x, 0, -move_vector.y)
             input_direction = (Basis(Vector3.UP, camera_yaw) * raw_vehicle).normalized()
             unit.has_target = false
         elif target:
@@ -2896,8 +2916,9 @@ func _fire_selected() -> void:
             })
             fire_cooldown = 0.105 if String(unit.kind) == "INFANTRY" else 1.15
             if String(unit.kind) == "INFANTRY":
-                player_recoil = minf(0.16, player_recoil + (0.035 if aiming_down_sights else 0.065))
-                camera_pitch = clampf(camera_pitch + (0.012 if aiming_down_sights else 0.026), -0.65, 0.65)
+                # Positive camera pitch looks upward in this FPS camera convention.
+                # Recoil is a separate transient offset; it must never drag the view downward.
+                player_recoil_pitch = minf(0.22, player_recoil_pitch + (0.012 if aiming_down_sights else 0.026))
             _refresh_hud()
             return
         var target := _find_enemy_target(selected_unit, int(unit.team), float(unit.get("weapon_range", 90.0)), String(unit.kind))
