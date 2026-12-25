@@ -102,7 +102,7 @@ var ai_scan_interval := 0.35
 var minimap_refresh_timer := 0.0
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
-var prebattle_menu: Node
+var prebattle_menu: CanvasLayer
 var match_config: Dictionary = {}
 var player_team := TEAM_RU
 
@@ -120,9 +120,9 @@ func _ready() -> void:
     prebattle_menu = load("res://scripts/prebattle_menu.gd").new()
     prebattle_menu.name = "PreBattleMenu"
     add_child(prebattle_menu)
-    prebattle_menu.setup_confirmed.connect(_on_prebattle_setup_confirmed)
-    prebattle_menu.faction_selected.connect(_on_prebattle_faction_selected)
-    prebattle_menu.deploy_requested.connect(_on_prebattle_deploy_requested)
+    prebattle_menu.connect("setup_confirmed", Callable(self, "_on_prebattle_setup_confirmed"))
+    prebattle_menu.connect("faction_selected", Callable(self, "_on_prebattle_faction_selected"))
+    prebattle_menu.connect("deploy_requested", Callable(self, "_on_prebattle_deploy_requested"))
 
 
 func _on_prebattle_setup_confirmed(config: Dictionary) -> void:
@@ -135,7 +135,7 @@ func _on_prebattle_setup_confirmed(config: Dictionary) -> void:
     var difficulty_index := int(match_config.get("difficulty_index", 0))
     ai_scan_interval = 0.35 if difficulty_index == 0 else 0.28 if difficulty_index == 1 else 0.20
     if prebattle_menu:
-        prebattle_menu.show_loading("正在生成 " + String(match_config.get("map_name", "东欧城镇")) + " …")
+        prebattle_menu.call("show_loading", "正在生成 " + String(match_config.get("map_name", "东欧城镇")) + " …")
     await _build_terrain()
     _build_roads()
     _build_town()
@@ -147,7 +147,7 @@ func _on_prebattle_setup_confirmed(config: Dictionary) -> void:
     if loadout_panel:
         loadout_panel.visible = false
     if prebattle_menu:
-        prebattle_menu.show_faction_selection()
+        prebattle_menu.call("show_faction_selection")
 
 
 func _on_prebattle_faction_selected(team: int) -> void:
@@ -2695,9 +2695,9 @@ func _spawn_units() -> void:
             _spawn_unit(team, "INFANTRY", Vector3(spawn_x, 0.0, spawn_z), "infantry-soldier.glb")
         for vehicle_index in range(vehicles_per_team):
             var side := -1.0 if vehicle_index % 2 == 0 else 1.0
-            var row := floori(float(vehicle_index) / 2.0)
-            var vehicle_x := side * (28.0 + float(row) * 10.0)
-            var vehicle_z := base_z + inward * (18.0 + float(row) * 9.0)
+            var vehicle_row := floori(float(vehicle_index) / 2.0)
+            var vehicle_x := side * (28.0 + float(vehicle_row) * 10.0)
+            var vehicle_z := base_z + inward * (18.0 + float(vehicle_row) * 9.0)
             var vehicle_kind := "TANK" if vehicle_index % 3 == 0 else "IFV" if vehicle_index % 3 == 1 else "APC"
             var vehicle_model := "main-battle-tank.glb" if vehicle_kind == "TANK" else "tracked-ifv.glb"
             _spawn_unit(team, vehicle_kind, Vector3(vehicle_x, 0.0, vehicle_z), vehicle_model)
