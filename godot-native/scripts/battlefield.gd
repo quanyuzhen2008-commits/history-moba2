@@ -1418,6 +1418,17 @@ func _cycle_player_weapon() -> void:
     if ui_label:
         ui_label.text = "已切换武器：" + profiles[weapon_cycle_index]
 
+func _is_paved_surface(x: float, z: float) -> bool:
+    # Asphalt, curb and pedestrian slab footprints. The adjacent green strips
+    # deliberately remain available for grass, shrubs and small trees.
+    if absf(z) < 12.0 and absf(x) < 360.0:
+        return true
+    if z > -350.0 and z < 270.0 and absf(x + 28.0) < 12.0:
+        return true
+    if z > -336.0 and z < 284.0 and absf(x - 31.0) < 11.0:
+        return true
+    return false
+
 func _terrain_height(x: float, z: float) -> float:
     # Keep the complete street corridor level so asphalt, curbs and sidewalks
     # cannot be pierced by the procedural hills or crater bowls underneath.
@@ -1589,7 +1600,7 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
     for i in range(22):
         var px := origin_x + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
         var pz := origin_z + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
-        if (absf(pz) < 13.0 and absf(px) < 330.0) or _distance_to_trench(px, pz) < 7.0:
+        if _is_paved_surface(px, pz) or _distance_to_trench(px, pz) < 7.0:
             continue
         var is_dry := detail_rng.randf() > 0.55
         for blade in range(3):
@@ -1611,6 +1622,8 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
     for i in range(7):
         var rx := origin_x + detail_rng.randf_range(5.0, CHUNK_SIZE - 5.0)
         var rz := origin_z + detail_rng.randf_range(5.0, CHUNK_SIZE - 5.0)
+        if _is_paved_surface(rx, rz):
+            continue
         var size := detail_rng.randf_range(0.25, 0.85)
         var rock_basis := Basis.from_euler(Vector3(0.0, detail_rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(size, size * 0.45, size * 0.72))
         rock_transforms.append(Transform3D(rock_basis, Vector3(rx, _terrain_height(rx, rz) + size * 0.18, rz)))
@@ -1623,7 +1636,7 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
     for i in range(12):
         var sx := origin_x + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
         var sz := origin_z + detail_rng.randf_range(4.0, CHUNK_SIZE - 4.0)
-        if (absf(sz) < 14.0 and absf(sx) < 330.0) or _distance_to_trench(sx, sz) < 6.5:
+        if _is_paved_surface(sx, sz) or _distance_to_trench(sx, sz) < 6.5:
             continue
         var is_dry := detail_rng.randf() > 0.5
         for branch in range(4):
@@ -1641,7 +1654,7 @@ func _add_chunk_ground_detail(cx: int, cz: int) -> void:
     if detail_rng.randf() > 0.42:
         var rut_x := origin_x + detail_rng.randf_range(12.0, CHUNK_SIZE - 12.0)
         var rut_z := origin_z + detail_rng.randf_range(12.0, CHUNK_SIZE - 12.0)
-        if _distance_to_trench(rut_x, rut_z) > 10.0:
+        if _distance_to_trench(rut_x, rut_z) > 10.0 and not _is_paved_surface(rut_x, rut_z):
             var rut_mesh := BoxMesh.new()
             rut_mesh.size = Vector3(0.42, 0.035, 13.0)
             var rut_transforms: Array[Transform3D] = []
@@ -1686,6 +1699,8 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     for crater in crater_data:
         var px := float(crater.x)
         var pz := float(crater.z)
+        if _is_paved_surface(px, pz):
+            continue
         if px < start_x or px >= start_x + CHUNK_SIZE or pz < start_z or pz >= start_z + CHUNK_SIZE:
             continue
         var radius := float(crater.r)
@@ -1847,21 +1862,28 @@ func _build_roads() -> void:
     lamp_pole_mesh.bottom_radius = 0.095
     lamp_pole_mesh.height = 5.2
     var lamp_material := _make_material(Color(0.19, 0.21, 0.20), 0.72)
+    var lamp_arm_mesh := CylinderMesh.new()
+    lamp_arm_mesh.top_radius = 0.045
+    lamp_arm_mesh.bottom_radius = 0.055
+    lamp_arm_mesh.height = 0.95
     var lamp_head_mesh := BoxMesh.new()
     lamp_head_mesh.size = Vector3(0.32, 0.12, 0.72)
     var lamp_head_material := _make_material(Color(0.72, 0.68, 0.48), 0.48)
     lamp_head_material.emission_enabled = true
     lamp_head_material.emission = Color(0.42, 0.34, 0.18)
     var lamp_poles: Array[Transform3D] = []
+    var lamp_arms: Array[Transform3D] = []
     var lamp_heads: Array[Transform3D] = []
     for x in range(-315, 316, 70):
         for side in [-1.0, 1.0]:
             if absf(float(x) + 28.0) < 25.0 or absf(float(x) - 31.0) < 25.0:
                 continue
             var lamp_z := side * 13.8
-            lamp_poles.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, 1.0, 1.0)), Vector3(float(x), 2.6, lamp_z)))
-            lamp_heads.append(Transform3D(Basis.IDENTITY, Vector3(float(x) + 0.38, 5.15, lamp_z)))
+            lamp_poles.append(Transform3D(Basis.IDENTITY, Vector3(float(x), 2.6, lamp_z)))
+            lamp_arms.append(Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(float(x) + 0.43, 4.85, lamp_z)))
+            lamp_heads.append(Transform3D(Basis.IDENTITY, Vector3(float(x) + 0.82, 5.15, lamp_z)))
     _add_multimesh_batch(lamp_pole_mesh, lamp_material, lamp_poles, "StreetLampPoles")
+    _add_multimesh_batch(lamp_arm_mesh, lamp_material, lamp_arms, "StreetLampArms")
     _add_multimesh_batch(lamp_head_mesh, lamp_head_material, lamp_heads, "StreetLampHeads")
     # Small road-side bollards protect pedestrian edges and make the curb legible.
     var bollard_mesh := CylinderMesh.new()
@@ -2275,7 +2297,7 @@ func _build_vegetation() -> void:
         attempts += 1
         var x := rng.randf_range(-330.0, 330.0)
         var z := rng.randf_range(-330.0, 330.0)
-        if absf(z) < 38.0 or (absf(x) < 62.0 and absf(z) < 92.0) or _distance_to_trench(x, z) < 9.0:
+        if absf(z) < 38.0 or (absf(x) < 62.0 and absf(z) < 92.0) or _is_paved_surface(x, z) or _distance_to_trench(x, z) < 9.0:
             continue
         var ground_y := _terrain_height(x, z)
         var height := rng.randf_range(4.0, 5.8)
@@ -2299,7 +2321,7 @@ func _build_vegetation() -> void:
     for dead_index in range(28):
         var dead_x := rng.randf_range(-320.0, 320.0)
         var dead_z := rng.randf_range(-320.0, 320.0)
-        if absf(dead_z) < 32.0 or _distance_to_trench(dead_x, dead_z) < 7.0:
+        if absf(dead_z) < 32.0 or _is_paved_surface(dead_x, dead_z) or _distance_to_trench(dead_x, dead_z) < 7.0:
             continue
         var ground_y := _terrain_height(dead_x, dead_z)
         var height := rng.randf_range(2.8, 5.2)
