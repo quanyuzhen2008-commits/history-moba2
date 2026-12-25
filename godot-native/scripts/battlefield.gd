@@ -3529,26 +3529,41 @@ func _update_projectiles(delta: float) -> void:
                 _damage_building(obstacle, float(shot.damage), float(shot.radius))
             _spawn_impact_effect(obstacle_hit.position, float(shot.radius))
             impact = true
-        for unit in units:
+        var blast_radius := float(shot.radius)
+        var segment_midpoint := (previous_position + current_position) * 0.5
+        var candidate_radius := travel_segment.length() * 0.5 + maxf(0.8, blast_radius)
+        for unit_index in _nearby_unit_indices(segment_midpoint, candidate_radius):
             if impact:
                 break
-            if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == int(shot.team):
+            if unit_index < 0 or unit_index >= units.size():
                 continue
-            var actor: CharacterBody3D = unit.actor
+            var unit: Dictionary = units[unit_index]
+            if not bool(unit.get("alive", false)) or bool(unit.get("mounted", false)) or int(unit.get("team", -1)) == int(shot.team):
+                continue
+            var actor := unit.get("actor") as CharacterBody3D
+            if not is_instance_valid(actor):
+                continue
             var target_center := actor.global_position + Vector3(0, 1.0, 0)
             var closest_t := clampf((target_center - previous_position).dot(travel_segment) / segment_length_sq, 0.0, 1.0)
             var blast_center := previous_position + travel_segment * closest_t
-            if blast_center.distance_to(target_center) < maxf(0.8, float(shot.radius)):
-                _spawn_impact_effect(blast_center, float(shot.radius))
-                for victim_index in range(units.size()):
+            var hit_radius := maxf(0.8, blast_radius)
+            if blast_center.distance_squared_to(target_center) < hit_radius * hit_radius:
+                _spawn_impact_effect(blast_center, blast_radius)
+                var blast_radius_sq := blast_radius * blast_radius
+                for victim_index in _nearby_unit_indices(blast_center, blast_radius):
+                    if victim_index < 0 or victim_index >= units.size():
+                        continue
                     var victim: Dictionary = units[victim_index]
-                    if not victim.alive or bool(victim.get("mounted", false)) or int(victim.team) == int(shot.team):
+                    if not bool(victim.get("alive", false)) or bool(victim.get("mounted", false)) or int(victim.get("team", -1)) == int(shot.team):
                         continue
-                    var victim_actor: CharacterBody3D = victim.actor
-                    var distance := blast_center.distance_to(victim_actor.global_position + Vector3(0, 1.0, 0))
-                    if distance > float(shot.radius):
+                    var victim_actor := victim.get("actor") as CharacterBody3D
+                    if not is_instance_valid(victim_actor):
                         continue
-                    var falloff := 1.0 - 0.55 * clampf(distance / maxf(float(shot.radius), 0.1), 0.0, 1.0)
+                    var distance_sq := blast_center.distance_squared_to(victim_actor.global_position + Vector3(0, 1.0, 0))
+                    if distance_sq > blast_radius_sq:
+                        continue
+                    var distance := sqrt(distance_sq)
+                    var falloff := 1.0 - 0.55 * clampf(distance / maxf(blast_radius, 0.1), 0.0, 1.0)
                     var remaining_armor := maxf(0.0, float(victim.get("armor", 0.0)) - float(shot.get("penetration", 0.0)))
                     var armor_reduction := clampf(remaining_armor * 0.12, 0.0, 20.0)
                     var final_damage := maxf(1.0, float(shot.damage) * falloff - armor_reduction)
