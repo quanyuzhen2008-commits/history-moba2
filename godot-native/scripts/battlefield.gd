@@ -470,11 +470,6 @@ func _setup_ui() -> void:
     next_button.custom_minimum_size = Vector2(110, 60)
     next_button.pressed.connect(_select_next_unit)
     controls.add_child(next_button)
-    var mode_button := Button.new()
-    mode_button.text = "直接控制：开"
-    mode_button.custom_minimum_size = Vector2(145, 60)
-    mode_button.pressed.connect(_toggle_control_mode.bind(mode_button))
-    controls.add_child(mode_button)
     var first_person_button := Button.new()
     first_person_button.text = "退出第一人称"
     first_person_button.custom_minimum_size = Vector2(105, 60)
