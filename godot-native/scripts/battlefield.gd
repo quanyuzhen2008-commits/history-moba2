@@ -2892,7 +2892,98 @@ func _spawn_impact_effect(position_value: Vector3, radius: float) -> void:
     soot.draw_pass_1 = soot_mesh
     flash.add_child(soot)
     soot.emitting = true
-    impact_effects.append({"node": flash, "age": 0.0, "duration": 1.30, "radius": clampf(radius, 0.6, 4.0)})
+    impact_effects.append({
+        "node": flash,
+        "age": 0.0,
+        "duration": 1.30,
+        "radius": clampf(radius, 0.6, 4.0),
+        "position": position_value,
+        "creates_crater": radius >= 1.6
+    })
+
+func _create_runtime_crater(impact_position: Vector3, blast_radius: float) -> void:
+    # The persistent crater is created only after the flash/debris phase ends.
+    var radius := clampf(blast_radius * 1.75, 3.0, 7.5)
+    var crater := {
+        "x": impact_position.x,
+        "z": impact_position.z,
+        "r": radius,
+        "depth": clampf(blast_radius * 0.38, 0.75, 1.45)
+    }
+    crater_data.append(crater)
+    var reach := radius * 1.28
+    var min_cell := Vector2i(floori((impact_position.x - reach) / 32.0), floori((impact_position.z - reach) / 32.0))
+    var max_cell := Vector2i(floori((impact_position.x + reach) / 32.0), floori((impact_position.z + reach) / 32.0))
+    for cell_z in range(min_cell.y, max_cell.y + 1):
+        for cell_x in range(min_cell.x, max_cell.x + 1):
+            var cell := Vector2i(cell_x, cell_z)
+            if not crater_spatial_index.has(cell):
+                crater_spatial_index[cell] = []
+            crater_spatial_index[cell].append(crater)
+    var chunk_x := clampi(floori((impact_position.x + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
+    var chunk_z := clampi(floori((impact_position.z + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
+    if terrain_chunks_built.has(Vector2i(chunk_x, chunk_z)):
+        _rebuild_terrain_chunk_surface(chunk_x, chunk_z)
+    _add_runtime_crater_visual(impact_position.x, impact_position.z, radius)
+
+func _rebuild_terrain_chunk_surface(cx: int, cz: int) -> void:
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
+    var start_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
+    var step := CHUNK_SIZE / float(CELLS_PER_CHUNK)
+    for z in range(CELLS_PER_CHUNK):
+        for x in range(CELLS_PER_CHUNK):
+            var x0 := start_x + x * step
+            var x1 := x0 + step
+            var z0 := start_z + z * step
+            var z1 := z0 + step
+            var a := Vector3(x0, _terrain_height(x0, z0), z0)
+            var b := Vector3(x1, _terrain_height(x1, z0), z0)
+            var c := Vector3(x0, _terrain_height(x0, z1), z1)
+            var d := Vector3(x1, _terrain_height(x1, z1), z1)
+            _add_terrain_vertex(surface, a, Vector2(float(x) / CELLS_PER_CHUNK, float(z) / CELLS_PER_CHUNK))
+            _add_terrain_vertex(surface, c, Vector2(float(x) / CELLS_PER_CHUNK, float(z + 1) / CELLS_PER_CHUNK))
+            _add_terrain_vertex(surface, b, Vector2(float(x + 1) / CELLS_PER_CHUNK, float(z) / CELLS_PER_CHUNK))
+            _add_terrain_vertex(surface, b, Vector2(float(x + 1) / CELLS_PER_CHUNK, float(z) / CELLS_PER_CHUNK))
+            _add_terrain_vertex(surface, c, Vector2(float(x) / CELLS_PER_CHUNK, float(z + 1) / CELLS_PER_CHUNK))
+            _add_terrain_vertex(surface, d, Vector2(float(x + 1) / CELLS_PER_CHUNK, float(z + 1) / CELLS_PER_CHUNK))
+    surface.generate_normals()
+    var chunk_name := "TerrainChunk_%d_%d" % [cx, cz]
+    var existing := get_node_or_null(NodePath(chunk_name)) as MeshInstance3D
+    if is_instance_valid(existing):
+        existing.mesh = surface.commit()
+
+func _add_runtime_crater_visual(x: float, z: float, radius: float) -> void:
+    var scorched := _make_material(Color(0.13, 0.12, 0.105), 1.0)
+    var rubble := _make_material(Color(0.27, 0.24, 0.19), 1.0)
+    var bowl_surface := SurfaceTool.new()
+    bowl_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var center := Vector3(x, _terrain_height(x, z) + 0.025, z)
+    for segment in range(28):
+        var a0 := TAU * float(segment) / 28.0
+        var a1 := TAU * float(segment + 1) / 28.0
+        var p0x := x + cos(a0) * radius * 0.78
+        var p0z := z + sin(a0) * radius * 0.78
+        var p1x := x + cos(a1) * radius * 0.78
+        var p1z := z + sin(a1) * radius * 0.78
+        bowl_surface.add_vertex(center)
+        bowl_surface.add_vertex(Vector3(p0x, _terrain_height(p0x, p0z) + 0.035, p0z))
+        bowl_surface.add_vertex(Vector3(p1x, _terrain_height(p1x, p1z) + 0.035, p1z))
+    bowl_surface.generate_normals()
+    var bowl := MeshInstance3D.new()
+    bowl.name = "FreshExplosionCraterBowl"
+    bowl.mesh = bowl_surface.commit()
+    bowl.material_override = scorched
+    add_child(bowl)
+    for piece_index in range(10):
+        var angle := TAU * float(piece_index) / 10.0 + rng.randf_range(-0.18, 0.18)
+        var distance := radius * rng.randf_range(0.82, 1.16)
+        var px := x + cos(angle) * distance
+        var pz := z + sin(angle) * distance
+        var size := rng.randf_range(0.35, 0.95)
+        var debris := _add_box_mesh(self, Vector3(size, size * 0.28, size * 0.72), Vector3(px, _terrain_height(px, pz) + 0.10, pz), rubble)
+        debris.rotation.y = angle
 
 func _update_impact_effects(delta: float) -> void:
     for i in range(impact_effects.size() - 1, -1, -1):
@@ -2906,6 +2997,8 @@ func _update_impact_effects(delta: float) -> void:
         if material:
             material.albedo_color.a = 1.0 - progress
         if progress >= 1.0:
+            if bool(effect.get("creates_crater", false)):
+                _create_runtime_crater(effect.get("position", node.global_position), float(effect.radius))
             node.queue_free()
             impact_effects.remove_at(i)
         else:
