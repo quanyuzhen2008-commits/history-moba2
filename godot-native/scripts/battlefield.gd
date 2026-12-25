@@ -2957,7 +2957,7 @@ func _select_next_unit() -> void:
             break
     for offset in range(1, units.size() + 1):
         var candidate: Dictionary = units[(current_index + offset) % units.size()]
-        if candidate.alive and not bool(candidate.get("mounted", false)):
+        if int(candidate.team) == player_team and candidate.alive and not bool(candidate.get("mounted", false)):
             selected_unit = candidate.actor
             _refresh_hud()
             return
@@ -3414,7 +3414,7 @@ func _recall_selected_unit() -> void:
         removed_actor.queue_free()
         selected_unit = null
         for remaining in units:
-            if remaining.alive and not bool(remaining.get("mounted", false)):
+            if int(remaining.team) == player_team and remaining.alive and not bool(remaining.get("mounted", false)):
                 selected_unit = remaining.actor
                 break
         if loadout_status:
@@ -3952,7 +3952,7 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> bool:
     if collider == null:
         return false
     for unit in units:
-        if unit.alive and unit.actor == collider:
+        if int(unit.team) == player_team and unit.alive and unit.actor == collider:
             selected_unit = collider
             _refresh_hud()
             _refresh_loadout_status()
