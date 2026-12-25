@@ -1589,13 +1589,22 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     var scorched_material := _make_material(Color(0.16, 0.145, 0.12), 1.0)
     var rim_material := _make_material(Color(0.31, 0.25, 0.18), 1.0)
     var debris_material := _make_material(Color(0.25, 0.23, 0.19), 1.0)
+    var lip_mesh := BoxMesh.new()
+    lip_mesh.size = Vector3.ONE
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radius = 0.5
+    rock_mesh.height = 0.5
+    var debris_mesh := BoxMesh.new()
+    debris_mesh.size = Vector3.ONE
+    var lip_transforms: Array[Transform3D] = []
+    var rock_transforms: Array[Transform3D] = []
+    var debris_transforms: Array[Transform3D] = []
     for crater in crater_data:
         var px := float(crater.x)
         var pz := float(crater.z)
         if px < start_x or px >= start_x + CHUNK_SIZE or pz < start_z or pz >= start_z + CHUNK_SIZE:
             continue
         var radius := float(crater.r)
-        # Dark soil follows the actual concave heightfield instead of floating as a flat disc.
         var bowl_surface := SurfaceTool.new()
         bowl_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
         var center := Vector3(px, _terrain_height(px, pz) + 0.045, pz)
@@ -1614,38 +1623,36 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
         bowl.mesh = bowl_surface.commit()
         bowl.material_override = scorched_material
         add_child(bowl)
-        # Broken, uneven earth lip and scattered impact debris make the crater readable from above.
         for segment in range(12):
             var angle := TAU * float(segment) / 12.0
             var lip_radius := radius * (0.92 + rng.randf_range(-0.08, 0.12))
             var lip_size := rng.randf_range(0.8, 1.8)
+            var lip_height := rng.randf_range(0.25, 0.65)
             var lip_x := px + cos(angle) * lip_radius
             var lip_z := pz + sin(angle) * lip_radius
-            var lip := _add_box_mesh(self, Vector3(lip_size, rng.randf_range(0.25, 0.65), lip_size * 0.72), Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z), rim_material)
-            lip.rotation.y = angle + rng.randf_range(-0.5, 0.5)
-        # No pre-placed ring/arc effect: the crater remains a concave bowl,
-        # broken earth lip and debris; transient blast effects appear only on impact.
+            var lip_basis := Basis.from_euler(Vector3(0.0, angle + rng.randf_range(-0.5, 0.5), 0.0)).scaled(Vector3(lip_size, lip_height, lip_size * 0.72))
+            lip_transforms.append(Transform3D(lip_basis, Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z)))
         for rock_index in range(14):
-            var rock := MeshInstance3D.new()
-            var rock_mesh := SphereMesh.new()
-            rock_mesh.radius = rng.randf_range(0.22, 0.62)
-            rock_mesh.height = rock_mesh.radius * rng.randf_range(0.65, 1.25)
-            rock.mesh = rock_mesh
-            rock.material_override = debris_material if rock_index % 3 else rim_material
+            var rock_radius := rng.randf_range(0.22, 0.62)
+            var rock_height := rock_radius * rng.randf_range(0.65, 1.25)
             var rock_angle := rng.randf_range(0.0, TAU)
             var rock_distance := rng.randf_range(radius * 0.72, radius * 1.35)
-            rock.position = Vector3(px + cos(rock_angle) * rock_distance, _terrain_height(px + cos(rock_angle) * rock_distance, pz + sin(rock_angle) * rock_distance) + rock_mesh.radius * 0.35, pz + sin(rock_angle) * rock_distance)
-            rock.scale = Vector3(rng.randf_range(0.7, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.7, 1.4))
-            rock.rotation = Vector3(rng.randf_range(-0.5, 0.5), rock_angle, rng.randf_range(-0.5, 0.5))
-            add_child(rock)
+            var rock_x := px + cos(rock_angle) * rock_distance
+            var rock_z := pz + sin(rock_angle) * rock_distance
+            var rock_scale := Vector3(rng.randf_range(0.7, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.7, 1.4))
+            var rock_basis := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rock_angle, rng.randf_range(-0.5, 0.5))).scaled(Vector3(rock_radius * 2.0 * rock_scale.x, rock_height * 2.0 * rock_scale.y, rock_radius * 2.0 * rock_scale.z))
+            rock_transforms.append(Transform3D(rock_basis, Vector3(rock_x, _terrain_height(rock_x, rock_z) + rock_radius * 0.35, rock_z)))
         for debris_index in range(7):
             var debris_angle := rng.randf_range(0.0, TAU)
             var debris_distance := rng.randf_range(radius * 0.55, radius * 1.42)
             var debris_x := px + cos(debris_angle) * debris_distance
             var debris_z := pz + sin(debris_angle) * debris_distance
             var debris_size := rng.randf_range(0.25, 0.9)
-            var debris := _add_box_mesh(self, Vector3(debris_size, debris_size * 0.35, debris_size * 0.8), Vector3(debris_x, _terrain_height(debris_x, debris_z) + 0.12, debris_z), debris_material)
-            debris.rotation.y = debris_angle
+            var debris_basis := Basis.from_euler(Vector3(0.0, debris_angle, 0.0)).scaled(Vector3(debris_size, debris_size * 0.35, debris_size * 0.8))
+            debris_transforms.append(Transform3D(debris_basis, Vector3(debris_x, _terrain_height(debris_x, debris_z) + 0.12, debris_z)))
+    _add_multimesh_batch(lip_mesh, rim_material, lip_transforms, "CraterEarthLips")
+    _add_multimesh_batch(rock_mesh, debris_material, rock_transforms, "CraterRocks")
+    _add_multimesh_batch(debris_mesh, debris_material, debris_transforms, "CraterDebris")
 
 func _build_roads() -> void:
     _add_box_mesh(self, Vector3(720, 0.16, 18), Vector3(0, 0.08, 0), road_material)
