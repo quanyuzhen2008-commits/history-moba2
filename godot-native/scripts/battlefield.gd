@@ -3142,7 +3142,7 @@ func _update_projectiles(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         var viewport_size := get_viewport().get_visible_rect().size
-        var in_move_stick := event.position.x >= 0.0 and event.position.x <= 210.0 and event.position.y >= viewport_size.y - 220.0 and event.position.y <= viewport_size.y - 24.0
+        var in_move_stick: bool = event.position.x >= 0.0 and event.position.x <= 210.0 and event.position.y >= viewport_size.y - 220.0 and event.position.y <= viewport_size.y - 24.0
         if event.pressed:
             if in_move_stick:
                 move_stick_active = true
