@@ -380,14 +380,17 @@ func _setup_ui() -> void:
     panel.position = Vector2(14, 14)
     panel.custom_minimum_size = Vector2(520, 76)
     layer.add_child(panel)
+    _style_tactical_panel(panel)
     var column := VBoxContainer.new()
     panel.add_child(column)
     ui_label = Label.new()
     ui_label.text = "普通前线 · 正在构建原生战场"
     ui_label.add_theme_font_size_override("font_size", 19)
+    ui_label.add_theme_color_override("font_color", Color(0.90, 0.92, 0.86))
     column.add_child(ui_label)
     unit_label = Label.new()
     unit_label.text = "单位：0"
+    unit_label.add_theme_color_override("font_color", Color(0.68, 0.76, 0.69))
     column.add_child(unit_label)
     var utility_row := HBoxContainer.new()
     utility_row.add_theme_constant_override("separation", 7)
@@ -440,6 +443,7 @@ func _setup_ui() -> void:
     minimap_panel.offset_top = 14.0
     minimap_panel.offset_bottom = 174.0
     layer.add_child(minimap_panel)
+    _style_tactical_panel(minimap_panel)
     minimap_canvas = Control.new()
     minimap_canvas.custom_minimum_size = Vector2(150, 150)
     minimap_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -460,6 +464,7 @@ func _setup_ui() -> void:
     loadout_panel.custom_minimum_size = Vector2(330, 250)
     loadout_panel.visible = false
     layer.add_child(loadout_panel)
+    _style_tactical_panel(loadout_panel)
     var loadout_column := VBoxContainer.new()
     loadout_panel.add_child(loadout_column)
     loadout_status = Label.new()
@@ -536,6 +541,7 @@ func _setup_ui() -> void:
     mission_panel.position = Vector2(360, 112)
     mission_panel.custom_minimum_size = Vector2(360, 230)
     layer.add_child(mission_panel)
+    _style_tactical_panel(mission_panel)
     var mission_column := VBoxContainer.new()
     mission_panel.add_child(mission_column)
     var mission_title := Label.new()
@@ -671,6 +677,19 @@ func _setup_ui() -> void:
     weapon_button.pressed.connect(_cycle_player_weapon)
     fps_controls.add_child(weapon_button)
 
+func _style_tactical_panel(panel: PanelContainer) -> void:
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(0.035, 0.052, 0.047, 0.91)
+    style.border_color = Color(0.43, 0.50, 0.43, 0.82)
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(8)
+    style.content_margin_left = 10
+    style.content_margin_right = 10
+    style.content_margin_top = 8
+    style.content_margin_bottom = 8
+    panel.add_theme_stylebox_override("panel", style)
+
+
 func _style_icon_button(button: Button, icon_name: String, hint: String) -> void:
     button.text = ""
     button.tooltip_text = hint
@@ -704,6 +723,19 @@ func _add_panel_button(parent: HBoxContainer, caption: String, action: Callable)
     var button := Button.new()
     button.text = caption
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.add_theme_color_override("font_color", Color(0.88, 0.91, 0.85))
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.09, 0.13, 0.11, 0.96)
+    normal.border_color = Color(0.37, 0.46, 0.38, 0.92)
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(5)
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(0.18, 0.25, 0.19, 1.0)
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = Color(0.34, 0.14, 0.11, 1.0)
+    button.add_theme_stylebox_override("pressed", pressed)
     button.pressed.connect(action)
     parent.add_child(button)
 
