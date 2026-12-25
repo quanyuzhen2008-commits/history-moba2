@@ -1419,6 +1419,14 @@ func _cycle_player_weapon() -> void:
         ui_label.text = "已切换武器：" + profiles[weapon_cycle_index]
 
 func _terrain_height(x: float, z: float) -> float:
+    # Keep the complete street corridor level so asphalt, curbs and sidewalks
+    # cannot be pierced by the procedural hills or crater bowls underneath.
+    if absf(z) < 15.5 and absf(x) < 360.0:
+        return 0.0
+    if absf(x + 28.0) < 44.0 and z > -350.0 and z < 270.0:
+        return 0.0
+    if absf(x - 31.0) < 44.0 and z > -336.0 and z < 284.0:
+        return 0.0
     var height := 0.22 * sin(x * 0.018) * cos(z * 0.021)
     var crater_cell := Vector2i(floori(x / 32.0), floori(z / 32.0))
     var nearby_craters: Array = crater_spatial_index.get(crater_cell, [])
@@ -1737,6 +1745,18 @@ func _build_roads() -> void:
     var lane_material := _make_material(Color(0.72, 0.68, 0.49), 0.92)
     var white_line_material := _make_material(Color(0.72, 0.73, 0.66), 0.88)
     var drain_material := _make_material(Color(0.12, 0.14, 0.13), 0.82)
+    var sidewalk_texture := load("res://assets/textures/concrete_diff_4k.jpg") as Texture2D
+    var sidewalk_normal := load("res://assets/textures/concrete_nor_dx_4k.jpg") as Texture2D
+    var sidewalk_rough := load("res://assets/textures/concrete_rough_4k.jpg") as Texture2D
+    if sidewalk_texture:
+        sidewalk_material.albedo_texture = sidewalk_texture
+        sidewalk_material.uv1_scale = Vector3(5.0, 5.0, 1.0)
+    if sidewalk_normal:
+        sidewalk_material.normal_enabled = true
+        sidewalk_material.normal_texture = sidewalk_normal
+        sidewalk_material.normal_scale = 0.7
+    if sidewalk_rough:
+        sidewalk_material.roughness_texture = sidewalk_rough
     _add_box_mesh(self, Vector3(720, 0.16, 18), Vector3(0, 0.08, 0), road_material)
     _add_box_mesh(self, Vector3(18, 0.13, 620), Vector3(-28, 0.07, -40), road_material)
     _add_box_mesh(self, Vector3(16, 0.13, 620), Vector3(31, 0.07, -26), road_material)
@@ -1785,6 +1805,77 @@ func _build_roads() -> void:
             var shrub_scale := Vector3(1.0, rng.randf_range(0.65, 1.0), rng.randf_range(0.85, 1.2))
             shrub_transforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(shrub_scale), Vector3(float(x), 0.55, side * 13.0)))
     _add_multimesh_batch(shrub_mesh, shrub_material, shrub_transforms, "StreetGreenery")
+    # Concrete expansion joints: one batched mesh for each street direction.
+    var main_joint_mesh := BoxMesh.new()
+    main_joint_mesh.size = Vector3(0.035, 0.014, 2.5)
+    var main_joint_xforms: Array[Transform3D] = []
+    for x in range(-348, 349, 8):
+        main_joint_xforms.append(Transform3D(Basis.IDENTITY, Vector3(float(x), 0.14, 10.62)))
+        main_joint_xforms.append(Transform3D(Basis.IDENTITY, Vector3(float(x), 0.14, -10.62)))
+    _add_multimesh_batch(main_joint_mesh, curb_material, main_joint_xforms, "MainSidewalkJoints")
+    var branch_joint_mesh := BoxMesh.new()
+    branch_joint_mesh.size = Vector3(2.45, 0.014, 0.035)
+    var branch_joint_xforms: Array[Transform3D] = []
+    for road_x in [-28.0, 31.0]:
+        var half_width := 9.0 if road_x < 0.0 else 8.0
+        for z in range(-344, 265, 8):
+            for side in [-1.0, 1.0]:
+                var walk_x := road_x + side * (half_width + 1.55)
+                branch_joint_xforms.append(Transform3D(Basis.IDENTITY, Vector3(walk_x, 0.13, float(z))))
+    _add_multimesh_batch(branch_joint_mesh, curb_material, branch_joint_xforms, "BranchSidewalkJoints")
+    # Asphalt repair plates and worn patches are instanced rather than individual nodes.
+    var patch_mesh := BoxMesh.new()
+    patch_mesh.size = Vector3(2.8, 0.018, 4.6)
+    var patch_material := _make_material(Color(0.13, 0.145, 0.14), 0.99)
+    var patch_xforms: Array[Transform3D] = []
+    for patch_index in range(34):
+        var patch_x := rng.randf_range(-330.0, 330.0)
+        var patch_z := rng.randf_range(-6.5, 6.5)
+        if absf(patch_x + 28.0) < 15.0 or absf(patch_x - 31.0) < 15.0:
+            continue
+        var patch_rotation := rng.randf_range(-0.08, 0.08)
+        patch_xforms.append(Transform3D(Basis(Vector3.UP, patch_rotation), Vector3(patch_x, 0.171, patch_z)))
+    for patch_index in range(18):
+        var branch_x := [-28.0, 31.0][patch_index % 2] + rng.randf_range(-6.0, 6.0)
+        var branch_z := rng.randf_range(-325.0, 255.0)
+        var patch_basis := Basis(Vector3.UP, PI * 0.5 + rng.randf_range(-0.06, 0.06))
+        patch_xforms.append(Transform3D(patch_basis, Vector3(branch_x, 0.145, branch_z)))
+    _add_multimesh_batch(patch_mesh, patch_material, patch_xforms, "AsphaltRepairPatches")
+    # Street lamps: poles and lamp housings are batched; no per-lamp light nodes.
+    var lamp_pole_mesh := CylinderMesh.new()
+    lamp_pole_mesh.top_radius = 0.055
+    lamp_pole_mesh.bottom_radius = 0.095
+    lamp_pole_mesh.height = 5.2
+    var lamp_material := _make_material(Color(0.19, 0.21, 0.20), 0.72)
+    var lamp_head_mesh := BoxMesh.new()
+    lamp_head_mesh.size = Vector3(0.32, 0.12, 0.72)
+    var lamp_head_material := _make_material(Color(0.72, 0.68, 0.48), 0.48)
+    lamp_head_material.emission_enabled = true
+    lamp_head_material.emission = Color(0.42, 0.34, 0.18)
+    var lamp_poles: Array[Transform3D] = []
+    var lamp_heads: Array[Transform3D] = []
+    for x in range(-315, 316, 70):
+        for side in [-1.0, 1.0]:
+            if absf(float(x) + 28.0) < 25.0 or absf(float(x) - 31.0) < 25.0:
+                continue
+            var lamp_z := side * 13.8
+            lamp_poles.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, 1.0, 1.0)), Vector3(float(x), 2.6, lamp_z)))
+            lamp_heads.append(Transform3D(Basis.IDENTITY, Vector3(float(x) + 0.38, 5.15, lamp_z)))
+    _add_multimesh_batch(lamp_pole_mesh, lamp_material, lamp_poles, "StreetLampPoles")
+    _add_multimesh_batch(lamp_head_mesh, lamp_head_material, lamp_heads, "StreetLampHeads")
+    # Small road-side bollards protect pedestrian edges and make the curb legible.
+    var bollard_mesh := CylinderMesh.new()
+    bollard_mesh.top_radius = 0.12
+    bollard_mesh.bottom_radius = 0.16
+    bollard_mesh.height = 0.82
+    var bollard_material := _make_material(Color(0.30, 0.31, 0.28), 0.86)
+    var bollard_xforms: Array[Transform3D] = []
+    for x in range(-330, 331, 22):
+        if absf(float(x) + 28.0) < 20.0 or absf(float(x) - 31.0) < 20.0:
+            continue
+        for side in [-1.0, 1.0]:
+            bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(float(x), 0.41, side * 14.35)))
+    _add_multimesh_batch(bollard_mesh, bollard_material, bollard_xforms, "RoadsideBollards")
     var manhole_material := _make_material(Color(0.25, 0.27, 0.25), 0.72)
     for x in [-270.0, -135.0, 135.0, 270.0]:
         var cover := CylinderMesh.new()
