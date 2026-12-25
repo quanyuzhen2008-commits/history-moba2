@@ -2397,8 +2397,7 @@ func _refresh_hud() -> void:
             mission_phase = "任务完成"
     _refresh_minimap()
     if ui_label:
-        var map_status := "区块 %d/%d" % [terrain_chunks_completed, terrain_chunks_total]
-        ui_label.text = "任务：%s | 俄军 %d : %d 乌军 | %s | %s" % [mission_phase, ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中" if not mission_deployment else "等待部署", map_status]
+        ui_label.text = "⚑ 俄军 %d : %d 乌军   ⚔ %s" % [ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中" if not mission_deployment else "部署中"]
     if unit_label:
         var selected_status := ""
         for unit in units:
@@ -2406,9 +2405,9 @@ func _refresh_hud() -> void:
                 var reload_text := " · 装填中 %.1fs" % float(unit.get("reload_timer", 0.0)) if float(unit.get("reload_timer", 0.0)) > 0.0 else ""
                 var health_ratio := float(unit.hp) / maxf(1.0, float(unit.max_hp))
                 var condition_text := " · 重伤" if health_ratio < 0.3 else " · 受损" if health_ratio < 0.7 else " · 状态良好"
-                selected_status = "   |   HP %.0f/%.0f%s   |   弹药 %d/%d（备弹%d）%s" % [float(unit.hp), float(unit.max_hp), condition_text, int(unit.get("ammo_in_mag", 0)), int(unit.get("magazine_size", 0)), int(unit.get("reserve_ammo", 0)), reload_text]
+                selected_status = "   ♥ %.0f/%.0f%s   ▣ %d/%d +%d%s" % [float(unit.hp), float(unit.max_hp), condition_text, int(unit.get("ammo_in_mag", 0)), int(unit.get("magazine_size", 0)), int(unit.get("reserve_ammo", 0)), reload_text]
                 break
-        unit_label.text = "存活单位：%d / %d   |   当前：%s%s" % [alive_count, units.size(), selected_unit.name if is_instance_valid(selected_unit) else "无", selected_status]
+        unit_label.text = "♟ %d/%d%s" % [alive_count, units.size(), selected_status]
 
 func _refresh_minimap() -> void:
     if minimap_canvas == null:
