@@ -63,6 +63,19 @@ def get_bin_chunk(chunks):
     return b""
 
 
+def ktx2_dimensions(data):
+    if len(data) < 28 or not data.startswith(KTX2_IDENTIFIER):
+        raise RuntimeError("Invalid KTX2 image header")
+    return struct.unpack_from("<II", data, 20)
+
+
+def png_dimensions(path):
+    data = open(path, "rb").read(24)
+    if len(data) < 24 or data[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or data[12:16] != b"IHDR":
+        raise RuntimeError(f"Texture extractor did not produce a valid PNG: {path}")
+    return struct.unpack_from(">II", data, 16)
+
+
 def extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir):
     source = os.path.join(temp_dir, os.path.basename(output_prefix) + ".ktx2")
     with open(source, "wb") as stream:
@@ -97,8 +110,12 @@ def normalize_model(path, ktx_tool):
             if mime != "image/ktx2" and not image_bytes.startswith(KTX2_IDENTIFIER):
                 continue
 
+            source_dimensions = ktx2_dimensions(image_bytes)
             output_prefix = os.path.join(temp_dir, f"image_{image_index}")
             extracted = extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir)
+            output_dimensions = png_dimensions(extracted)
+            if output_dimensions != source_dimensions:
+                raise RuntimeError(f"Texture resolution changed during KTX2 extraction: {source_dimensions} -> {output_dimensions}")
             output_name = os.path.splitext(os.path.basename(path))[0] + f"_texture_{image_index}.png"
             output_path = os.path.join(os.path.dirname(path), output_name)
             shutil.copyfile(extracted, output_path)
