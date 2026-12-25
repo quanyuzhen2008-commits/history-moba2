@@ -1040,6 +1040,16 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
         var optic := _add_box_mesh(detail_root, Vector3(0.22, 0.16, 0.24), Vector3(-0.62 + float(optic_index) * 0.62, 2.42, -0.72), dark_metal)
         optic.rotation.y = float(optic_index) * 0.12
 
+func _aim_vehicle_turret() -> void:
+    if not is_instance_valid(mounted_vehicle):
+        return
+    var parts := mounted_vehicle.find_children("*", "Node3D", true, false)
+    for part in parts:
+        var lower_name := String(part.name).to_lower()
+        if lower_name.contains("turret") or lower_name.contains("炮塔") or lower_name.contains("tower"):
+            part.rotation.y = wrapf(camera_yaw - mounted_vehicle.rotation.y, -PI, PI)
+            return
+
 func _toggle_vehicle_crew(button: Button) -> void:
     if is_instance_valid(mounted_vehicle) and is_instance_valid(mounted_soldier):
         if selected_unit == mounted_vehicle:
@@ -2351,6 +2361,7 @@ func _update_camera() -> void:
             if is_instance_valid(active_model):
                 active_model.visible = true
     if crew_camera and is_instance_valid(mounted_vehicle):
+        _aim_vehicle_turret()
         var crew_look := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch))
         camera.global_position = mounted_vehicle.global_position + Vector3(0.0, 2.35, 0.0) + crew_look * 0.15
         camera.look_at(camera.global_position + crew_look * 100.0, Vector3.UP)
