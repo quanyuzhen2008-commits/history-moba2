@@ -2619,7 +2619,8 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var base_damage := 16.0 if kind == "INFANTRY" else 42.0 if kind == "TANK" else 25.0 if kind == "IFV" else 18.0
     var armor := 8.0 if kind == "INFANTRY" else 70.0 if kind == "TANK" else 42.0
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
+    var scan_phase := fposmod(float(units.size()) * ai_scan_interval / 12.0, ai_scan_interval)
+    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": "AK-12" if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "ai_scan_timer": scan_phase, "cached_target": null, "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
     if kind == "INFANTRY":
         _refresh_weapon_visual(actor, "AK-12", [])
 
@@ -2859,10 +2860,14 @@ func _physics_process(delta: float) -> void:
         if not player_controls_actor:
             var scan_timer := float(unit.get("ai_scan_timer", 0.0)) - delta
             var cached_target := unit.get("cached_target") as CharacterBody3D
-            if scan_timer <= 0.0 or not is_instance_valid(cached_target):
+            # Keep scans staggered across frames. A missing/dead target gets a
+            # short retry delay instead of triggering an expensive scan every frame.
+            if scan_timer <= 0.0:
                 cached_target = _find_enemy_target(actor, team, 42.0, kind)
                 scan_timer = ai_scan_interval
                 unit.cached_target = cached_target
+            elif not is_instance_valid(cached_target):
+                scan_timer = minf(scan_timer, 0.08)
             unit.ai_scan_timer = scan_timer
             target = cached_target
             if squad_command and is_instance_valid(squad_focus_target) and actor != selected_unit:
@@ -3126,24 +3131,25 @@ func _has_line_of_sight(actor: CharacterBody3D, target: CharacterBody3D) -> bool
 
 func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, source_kind: String = "") -> CharacterBody3D:
     var best: CharacterBody3D
-    var best_score := max_distance * 1.5
+    var best_score_sq := pow(max_distance * 1.5, 2.0)
+    var origin := actor.global_position
+    var max_distance_sq := max_distance * max_distance
     for unit in units:
         if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == team:
             continue
         var other: CharacterBody3D = unit.actor
-        var distance_sq := actor.global_position.distance_squared_to(other.global_position)
-        if distance_sq > max_distance * max_distance:
+        var distance_sq := origin.distance_squared_to(other.global_position)
+        if distance_sq > max_distance_sq:
             continue
-        var distance := sqrt(distance_sq)
         var target_kind := String(unit.kind)
         var role_weight := 1.0
         if source_kind == "TANK" or source_kind == "IFV":
             role_weight = 0.78 if target_kind == "TANK" or target_kind == "IFV" or target_kind == "APC" else 1.18
         elif source_kind == "INFANTRY":
             role_weight = 0.82 if target_kind == "INFANTRY" else 1.12
-        var score := distance * role_weight
-        if score < best_score and _has_line_of_sight(actor, other):
-            best_score = score
+        var weighted_distance_sq := distance_sq * role_weight * role_weight
+        if weighted_distance_sq < best_score_sq and _has_line_of_sight(actor, other):
+            best_score_sq = weighted_distance_sq
             best = other
     return best
 
