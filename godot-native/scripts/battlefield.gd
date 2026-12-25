@@ -2950,13 +2950,15 @@ func _create_runtime_crater(impact_position: Vector3, blast_radius: float) -> vo
     var max_chunk_x := clampi(floori((impact_position.x + radius + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
     var min_chunk_z := clampi(floori((impact_position.z - radius + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
     var max_chunk_z := clampi(floori((impact_position.z + radius + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
-    var crater_visible := false
     for chunk_z in range(min_chunk_z, max_chunk_z + 1):
         for chunk_x in range(min_chunk_x, max_chunk_x + 1):
             if terrain_chunks_built.has(Vector2i(chunk_x, chunk_z)):
                 _rebuild_terrain_chunk_surface(chunk_x, chunk_z)
-                crater_visible = true
-    if crater_visible:
+    var center_chunk := Vector2i(
+        clampi(floori((impact_position.x + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1),
+        clampi(floori((impact_position.z + MAP_SIZE * 0.5) / CHUNK_SIZE), 0, CHUNKS_PER_AXIS - 1)
+    )
+    if terrain_chunks_built.has(center_chunk):
         _add_runtime_crater_visual(impact_position.x, impact_position.z, radius)
 
 func _rebuild_terrain_chunk_surface(cx: int, cz: int) -> void:
