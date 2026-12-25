@@ -5,7 +5,7 @@ extends Node3D
 const MAP_SIZE := 720.0
 const CHUNK_SIZE := 90.0
 const CHUNKS_PER_AXIS := 8
-const CELLS_PER_CHUNK := 24
+const CELLS_PER_CHUNK := 48
 const TEAM_RU := 0
 const TEAM_UA := 1
 const UNIT_SPATIAL_CELL_SIZE := 16.0
@@ -1728,9 +1728,9 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
         var bowl_surface := SurfaceTool.new()
         bowl_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
         var center := Vector3(px, _terrain_height(px, pz) + 0.045, pz)
-        for segment in range(24):
-            var a0 := TAU * float(segment) / 24.0
-            var a1 := TAU * float(segment + 1) / 24.0
+        for segment in range(96):
+            var a0 := TAU * float(segment) / 96.0
+            var a1 := TAU * float(segment + 1) / 96.0
             var r0 := radius * (0.42 + 0.035 * sin(float(segment) * 2.7))
             var r1 := radius * (0.42 + 0.035 * sin(float(segment + 1) * 2.7))
             var p0 := Vector3(px + cos(a0) * r0, _terrain_height(px + cos(a0) * r0, pz + sin(a0) * r0) + 0.05, pz + sin(a0) * r0)
@@ -1743,8 +1743,8 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
         bowl.mesh = bowl_surface.commit()
         bowl.material_override = scorched_material
         add_child(bowl)
-        for segment in range(12):
-            var angle := TAU * float(segment) / 12.0
+        for segment in range(48):
+            var angle := TAU * float(segment) / 48.0
             var lip_radius := radius * (0.92 + rng.randf_range(-0.08, 0.12))
             var lip_size := rng.randf_range(0.8, 1.8)
             var lip_height := rng.randf_range(0.25, 0.65)
@@ -1752,7 +1752,7 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var lip_z := pz + sin(angle) * lip_radius
             var lip_basis := Basis.from_euler(Vector3(0.0, angle + rng.randf_range(-0.5, 0.5), 0.0)).scaled(Vector3(lip_size, lip_height, lip_size * 0.72))
             lip_transforms.append(Transform3D(lip_basis, Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z)))
-        for rock_index in range(14):
+        for rock_index in range(20):
             var rock_radius := rng.randf_range(0.22, 0.62)
             var rock_height := rock_radius * rng.randf_range(0.65, 1.25)
             var rock_angle := rng.randf_range(0.0, TAU)
@@ -1762,7 +1762,7 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var rock_scale := Vector3(rng.randf_range(0.7, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.7, 1.4))
             var rock_basis := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rock_angle, rng.randf_range(-0.5, 0.5))).scaled(Vector3(rock_radius * 2.0 * rock_scale.x, rock_height * 2.0 * rock_scale.y, rock_radius * 2.0 * rock_scale.z))
             rock_transforms.append(Transform3D(rock_basis, Vector3(rock_x, _terrain_height(rock_x, rock_z) + rock_radius * 0.35, rock_z)))
-        for debris_index in range(7):
+        for debris_index in range(12):
             var debris_angle := rng.randf_range(0.0, TAU)
             var debris_distance := rng.randf_range(radius * 0.55, radius * 1.42)
             var debris_x := px + cos(debris_angle) * debris_distance
@@ -2299,11 +2299,11 @@ func _build_vegetation() -> void:
     trunk_mesh.bottom_radius = 0.34
     trunk_mesh.height = 5.0
     var crown_meshes: Array[CylinderMesh] = []
-    for crown_index in range(5):
+    for crown_index in range(7):
         var crown_mesh := CylinderMesh.new()
         crown_mesh.top_radius = 0.0
-        crown_mesh.bottom_radius = 1.85 - float(crown_index) * 0.31
-        crown_mesh.height = 2.55
+        crown_mesh.bottom_radius = 1.95 - float(crown_index) * 0.23
+        crown_mesh.height = 2.25
         crown_meshes.append(crown_mesh)
     var root_mesh := CylinderMesh.new()
     root_mesh.top_radius = 0.045
@@ -2324,7 +2324,7 @@ func _build_vegetation() -> void:
     var trunk_xforms: Array[Transform3D] = []
     var root_xforms: Array[Transform3D] = []
     var crown_xforms: Array = []
-    for i in range(5):
+    for i in range(7):
         crown_xforms.append([])
     var attempts := 0
     while trunk_xforms.size() < 68 and attempts < 420:
@@ -2337,18 +2337,18 @@ func _build_vegetation() -> void:
         var height := rng.randf_range(4.0, 5.8)
         var yaw := rng.randf_range(0.0, TAU)
         trunk_xforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.0, height / 5.0, 1.0)), Vector3(x, ground_y + height * 0.5, z)))
-        for root_index in range(4):
+        for root_index in range(6):
             var root_scale := Vector3(1.0, rng.randf_range(0.75, 1.2), 1.0)
             var root_rotation := Vector3(rng.randf_range(-1.1, 1.1), rng.randf_range(0.0, TAU), rng.randf_range(-1.1, 1.1))
             var root_pos := Vector3(x + rng.randf_range(-0.3, 0.3), ground_y + 0.18, z + rng.randf_range(-0.3, 0.3))
             root_xforms.append(Transform3D(Basis.from_euler(root_rotation).scaled(root_scale), root_pos))
-        for crown_index in range(5):
-            var crown_height := 2.55
-            var crown_pos := Vector3(x, ground_y + 2.4 + float(crown_index) * 1.02, z)
+        for crown_index in range(7):
+            var crown_height := 2.25
+            var crown_pos := Vector3(x, ground_y + 2.25 + float(crown_index) * 0.72, z)
             crown_xforms[crown_index].append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), crown_pos))
     _add_multimesh_batch(trunk_mesh, bark, trunk_xforms, "TreeTrunks")
     _add_multimesh_batch(root_mesh, bark, root_xforms, "TreeRoots")
-    for crown_index in range(5):
+    for crown_index in range(7):
         var crown_batch: Array[Transform3D] = []
         for crown_transform in crown_xforms[crown_index]:
             crown_batch.append(crown_transform)
@@ -2363,7 +2363,7 @@ func _build_vegetation() -> void:
         var ground_y := _terrain_height(dead_x, dead_z)
         var height := rng.randf_range(2.8, 5.2)
         dead_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(1.0, height / 4.0, 1.0)), Vector3(dead_x, ground_y + height * 0.5, dead_z)))
-        for branch_index in range(4):
+        for branch_index in range(6):
             var branch_height := rng.randf_range(1.0, 2.1)
             var branch_rot := Vector3(rng.randf_range(-1.1, 1.1), rng.randf_range(0.0, TAU), rng.randf_range(-0.9, 0.9))
             branch_xforms.append(Transform3D(Basis.from_euler(branch_rot).scaled(Vector3(1.0, branch_height / 1.5, 1.0)), Vector3(dead_x + rng.randf_range(-0.45, 0.45), ground_y + height * rng.randf_range(0.48, 0.88), dead_z + rng.randf_range(-0.45, 0.45))))
@@ -2375,7 +2375,7 @@ func _build_vegetation() -> void:
         var patch_z := rng.randf_range(-340.0, 340.0)
         if absf(patch_z) < 24.0 or _distance_to_trench(patch_x, patch_z) < 5.0:
             continue
-        for blade_index in range(5):
+        for blade_index in range(7):
             var blade_height := rng.randf_range(0.35, 0.72)
             var blade_rot := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(0.0, TAU), 0.0)
             grass_xforms.append(Transform3D(Basis.from_euler(blade_rot).scaled(Vector3(1.0, blade_height / 0.55, 1.0)), Vector3(patch_x + rng.randf_range(-0.45, 0.45), _terrain_height(patch_x, patch_z) + blade_height * 0.5, patch_z + rng.randf_range(-0.45, 0.45))))
