@@ -80,11 +80,16 @@ def extract_ktx_image(ktx_tool, image_bytes, output_prefix, temp_dir):
     source = os.path.join(temp_dir, os.path.basename(output_prefix) + ".ktx2")
     with open(source, "wb") as stream:
         stream.write(image_bytes)
-    subprocess.run([ktx_tool, "extract", source, output_prefix], check=True)
-    candidates = sorted(glob.glob(output_prefix + "*.png"))
-    if not candidates:
-        raise RuntimeError(f"KTX extractor did not produce PNG for {source}")
-    return candidates[0]
+    result = subprocess.run([ktx_tool, "extract", "--transcode", "rgba8", source, output_prefix], check=False, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"KTX extraction failed for {source}: {result.stderr or result.stdout}")
+    candidates = sorted(glob.glob(output_prefix + "*"))
+    if os.path.isfile(output_prefix):
+        candidates.append(output_prefix)
+    for candidate in candidates:
+        if os.path.isfile(candidate) and open(candidate, "rb").read(8) == b"\\x89PNG\\r\\n\\x1a\\n":
+            return candidate
+    raise RuntimeError(f"KTX extractor did not produce a PNG for {source}; files={os.listdir(temp_dir)}; stdout={result.stdout}; stderr={result.stderr}")
 
 
 def normalize_model(path, ktx_tool):
