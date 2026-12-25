@@ -258,31 +258,31 @@ func _setup_ui() -> void:
     utility_row.add_theme_constant_override("separation", 7)
     column.add_child(utility_row)
     var mission_button := Button.new()
-    mission_button.text = "☰"
+    _style_icon_button(mission_button, "menu", "任务部署")
     mission_button.tooltip_text = "任务部署"
     mission_button.custom_minimum_size = Vector2(52, 48)
     mission_button.pressed.connect(_show_mission_panel)
     utility_row.add_child(mission_button)
     var loadout_button := Button.new()
-    loadout_button.text = "⚙"
+    _style_icon_button(loadout_button, "loadout", "装备配置")
     loadout_button.tooltip_text = "装备配置"
     loadout_button.custom_minimum_size = Vector2(52, 48)
     loadout_button.pressed.connect(_show_loadout_panel)
     utility_row.add_child(loadout_button)
     var garage_button := Button.new()
-    garage_button.text = "▣"
+    _style_icon_button(garage_button, "garage", "载具车库")
     garage_button.tooltip_text = "载具车库"
     garage_button.custom_minimum_size = Vector2(52, 48)
     garage_button.pressed.connect(_show_garage_panel)
     utility_row.add_child(garage_button)
     var camera_button := Button.new()
-    camera_button.text = "◉"
+    _style_icon_button(camera_button, "camera", "切换镜头")
     camera_button.tooltip_text = "切换镜头"
     camera_button.custom_minimum_size = Vector2(52, 48)
     camera_button.pressed.connect(_cycle_camera_mode.bind(camera_button))
     utility_row.add_child(camera_button)
     var stance_button := Button.new()
-    stance_button.text = "✚"
+    _style_icon_button(stance_button, "squad", "小队支援")
     stance_button.tooltip_text = "小队支援"
     stance_button.custom_minimum_size = Vector2(52, 48)
     stance_button.pressed.connect(_toggle_squad_command.bind(stance_button))
@@ -468,44 +468,44 @@ func _setup_ui() -> void:
     controls.add_theme_constant_override("separation", 7)
     layer.add_child(controls)
     var attack_button := Button.new()
-    attack_button.text = "●"
+    _style_icon_button(attack_button, "fire", "开火")
     attack_button.tooltip_text = "开火"
     attack_button.custom_minimum_size = Vector2(68, 60)
     attack_button.button_down.connect(_set_fire_held.bind(true))
     attack_button.button_up.connect(_set_fire_held.bind(false))
     controls.add_child(attack_button)
     var reload_button := Button.new()
-    reload_button.text = "↻"
+    _style_icon_button(reload_button, "reload", "装填")
     reload_button.tooltip_text = "装填"
     reload_button.custom_minimum_size = Vector2(62, 60)
     reload_button.pressed.connect(_reload_selected)
     controls.add_child(reload_button)
     var next_button := Button.new()
-    next_button.text = "♙"
+    _style_icon_button(next_button, "switch", "切换单位")
     next_button.tooltip_text = "切换单位"
     next_button.custom_minimum_size = Vector2(62, 60)
     next_button.pressed.connect(_select_next_unit)
     controls.add_child(next_button)
     var first_person_button := Button.new()
-    first_person_button.text = "◎"
+    _style_icon_button(first_person_button, "view", "切换第一人称")
     first_person_button.tooltip_text = "切换第一人称"
     first_person_button.custom_minimum_size = Vector2(62, 60)
     first_person_button.pressed.connect(_toggle_first_person.bind(first_person_button))
     controls.add_child(first_person_button)
     var crew_button := Button.new()
-    crew_button.text = "▰"
+    _style_icon_button(crew_button, "vehicle", "进入载具")
     crew_button.tooltip_text = "进入载具"
     crew_button.custom_minimum_size = Vector2(62, 60)
     crew_button.pressed.connect(_toggle_vehicle_crew.bind(crew_button))
     controls.add_child(crew_button)
     var dismount_button := Button.new()
-    dismount_button.text = "↓"
+    _style_icon_button(dismount_button, "exit", "下车")
     dismount_button.tooltip_text = "下车"
     dismount_button.custom_minimum_size = Vector2(56, 60)
     dismount_button.pressed.connect(_dismount_vehicle_from_button)
     controls.add_child(dismount_button)
     var pause_button := Button.new()
-    pause_button.text = "Ⅱ"
+    _style_icon_button(pause_button, "pause", "暂停")
     pause_button.tooltip_text = "暂停"
     pause_button.custom_minimum_size = Vector2(56, 60)
     pause_button.pressed.connect(_toggle_pause)
@@ -524,22 +524,29 @@ func _setup_ui() -> void:
     _add_hold_action_button(fps_controls, "▣", _set_crouch.bind(true), _set_crouch.bind(false), "蹲下")
     _add_hold_action_button(fps_controls, "↑", _request_jump, Callable(), "跳跃")
     var aim_button := Button.new()
-    aim_button.text = "⌖"
+    _style_icon_button(aim_button, "aim", "瞄准")
     aim_button.tooltip_text = "瞄准"
     aim_button.custom_minimum_size = Vector2(62, 58)
     aim_button.toggled.connect(_set_aiming)
     fps_controls.add_child(aim_button)
     var weapon_button := Button.new()
-    weapon_button.text = "⇄"
+    _style_icon_button(weapon_button, "switch", "切换枪械")
     weapon_button.tooltip_text = "切换枪械"
     weapon_button.custom_minimum_size = Vector2(62, 58)
     weapon_button.pressed.connect(_cycle_player_weapon)
     fps_controls.add_child(weapon_button)
 
+func _style_icon_button(button: Button, icon_name: String, hint: String) -> void:
+    button.text = ""
+    button.tooltip_text = hint
+    button.set_script(load("res://scripts/battle_icon_button.gd"))
+    button.set("icon_name", icon_name)
+    button.custom_minimum_size = Vector2(64, 60)
+
+
 func _add_hold_action_button(parent: HBoxContainer, caption: String, down_action: Callable, up_action: Callable, hint: String = "") -> void:
     var button := Button.new()
-    button.text = caption
-    button.tooltip_text = hint
+    _style_icon_button(button, caption, hint)
     button.custom_minimum_size = Vector2(62, 58)
     button.button_down.connect(down_action)
     if up_action.is_valid():
@@ -702,6 +709,19 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
     if attachments.has("bipod"):
         for side in [-1.0, 1.0]:
             _add_box_mesh(first_person_weapon_root, Vector3(0.025, 0.23, 0.035), Vector3(side * 0.07, -0.12, -0.62), metal)
+    # Fine receiver details: ejection port, bolt carrier, charging handle,
+    # trigger guard, magazine ribs, handguard rail slots and sling points.
+    _add_box_mesh(first_person_weapon_root, Vector3(0.012, 0.052, 0.17), Vector3(0.071, 0.055, 0.02), polymer)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.018, 0.026, 0.12), Vector3(0.078, 0.08, -0.02), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.025, 0.025, 0.11), Vector3(-0.082, 0.07, 0.10), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.018, 0.025, 0.16), Vector3(0.0, 0.12, -0.48), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.018, 0.025, 0.16), Vector3(0.0, -0.055, -0.48), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.018, 0.13, 0.025), Vector3(0.0, -0.02, -0.40), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.13, 0.018, 0.025), Vector3(0.0, -0.12, -0.40), metal)
+    for rib_index in range(5):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.145, 0.012, 0.025), Vector3(0.0, 0.09, -0.24 - float(rib_index) * 0.085), metal)
+    for mag_rib in range(3):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.124, 0.012, 0.012), Vector3(0.0, -0.13 - float(mag_rib) * 0.045, -0.185), metal)
 
 func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) -> void:
     if not is_instance_valid(actor):
@@ -2031,105 +2051,114 @@ func _add_box_mesh(parent: Node3D, size_value: Vector3, position_value: Vector3,
     return mesh_instance
 
 func _build_vegetation() -> void:
-    var pine_bark := _make_material(Color(0.22, 0.17, 0.12), 0.96)
-    var pine_needles := _make_material(Color(0.12, 0.20, 0.15), 0.94)
-    var pine_needles_light := _make_material(Color(0.19, 0.27, 0.18), 0.96)
+    # Batch repeated foliage meshes into MultiMesh instances. This preserves
+    # the tree/grass counts while avoiding thousands of individual scene nodes.
+    var bark := _make_material(Color(0.22, 0.17, 0.12), 0.96)
+    var needles := _make_material(Color(0.12, 0.20, 0.15), 0.94)
+    var needles_light := _make_material(Color(0.19, 0.27, 0.18), 0.96)
     var dead_bark := _make_material(Color(0.12, 0.115, 0.10), 1.0)
     var dead_branch := _make_material(Color(0.19, 0.17, 0.14), 1.0)
-    # Tree belts are kept away from the central road, trench lanes and main deployment yard.
-    var placed := 0
+    var grass_material := _make_material(Color(0.28, 0.31, 0.19), 1.0)
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.18
+    trunk_mesh.bottom_radius = 0.34
+    trunk_mesh.height = 5.0
+    var crown_meshes: Array[CylinderMesh] = []
+    for crown_index in range(5):
+        var crown_mesh := CylinderMesh.new()
+        crown_mesh.top_radius = 0.0
+        crown_mesh.bottom_radius = 1.85 - float(crown_index) * 0.31
+        crown_mesh.height = 2.55
+        crown_meshes.append(crown_mesh)
+    var root_mesh := CylinderMesh.new()
+    root_mesh.top_radius = 0.045
+    root_mesh.bottom_radius = 0.13
+    root_mesh.height = 1.2
+    var dead_mesh := CylinderMesh.new()
+    dead_mesh.top_radius = 0.08
+    dead_mesh.bottom_radius = 0.28
+    dead_mesh.height = 4.0
+    var branch_mesh := CylinderMesh.new()
+    branch_mesh.top_radius = 0.025
+    branch_mesh.bottom_radius = 0.095
+    branch_mesh.height = 1.5
+    var grass_mesh := CylinderMesh.new()
+    grass_mesh.top_radius = 0.015
+    grass_mesh.bottom_radius = 0.07
+    grass_mesh.height = 0.55
+    var trunk_xforms: Array[Transform3D] = []
+    var root_xforms: Array[Transform3D] = []
+    var crown_xforms: Array = []
+    for i in range(5):
+        crown_xforms.append([])
     var attempts := 0
-    while placed < 68 and attempts < 420:
+    while trunk_xforms.size() < 68 and attempts < 420:
         attempts += 1
         var x := rng.randf_range(-330.0, 330.0)
         var z := rng.randf_range(-330.0, 330.0)
         if absf(z) < 38.0 or (absf(x) < 62.0 and absf(z) < 92.0) or _distance_to_trench(x, z) < 9.0:
             continue
         var ground_y := _terrain_height(x, z)
-        var trunk := MeshInstance3D.new()
-        var trunk_mesh := CylinderMesh.new()
-        trunk_mesh.top_radius = 0.18
-        trunk_mesh.bottom_radius = 0.34
-        trunk_mesh.height = rng.randf_range(4.0, 5.8)
-        trunk.mesh = trunk_mesh
-        trunk.material_override = pine_bark
-        trunk.position = Vector3(x, ground_y + trunk_mesh.height * 0.5, z)
-        trunk.rotation.z = rng.randf_range(-0.06, 0.06)
-        add_child(trunk)
-        for crown_index in range(5):
-            var crown := MeshInstance3D.new()
-            var crown_mesh := CylinderMesh.new()
-            crown_mesh.top_radius = 0.0
-            crown_mesh.bottom_radius = 1.85 - float(crown_index) * 0.31
-            crown_mesh.height = 2.55
-            crown.mesh = crown_mesh
-            crown.material_override = pine_needles if crown_index % 2 == 0 else pine_needles_light
-            crown.position = Vector3(x, ground_y + 2.4 + float(crown_index) * 1.02, z)
-            crown.rotation.y = rng.randf_range(0.0, TAU)
-            add_child(crown)
-        # Three-dimensional exposed roots and broken lower limbs keep the tree silhouette organic.
+        var height := rng.randf_range(4.0, 5.8)
+        var yaw := rng.randf_range(0.0, TAU)
+        trunk_xforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.0, height / 5.0, 1.0)), Vector3(x, ground_y + height * 0.5, z)))
         for root_index in range(4):
-            var root_limb := MeshInstance3D.new()
-            var root_mesh := CylinderMesh.new()
-            root_mesh.top_radius = 0.045
-            root_mesh.bottom_radius = 0.13
-            root_mesh.height = rng.randf_range(0.9, 1.45)
-            root_limb.mesh = root_mesh
-            root_limb.material_override = pine_bark
-            root_limb.position = Vector3(x + rng.randf_range(-0.35, 0.35), ground_y + 0.22, z + rng.randf_range(-0.35, 0.35))
-            root_limb.rotation.z = rng.randf_range(-1.1, 1.1)
-            root_limb.rotation.x = rng.randf_range(-1.1, 1.1)
-            add_child(root_limb)
-        placed += 1
-    # Scattered blasted trunks and snapped branches create a damaged tree line.
+            var root_scale := Vector3(1.0, rng.randf_range(0.75, 1.2), 1.0)
+            var root_rotation := Vector3(rng.randf_range(-1.1, 1.1), rng.randf_range(0.0, TAU), rng.randf_range(-1.1, 1.1))
+            var root_pos := Vector3(x + rng.randf_range(-0.3, 0.3), ground_y + 0.18, z + rng.randf_range(-0.3, 0.3))
+            root_xforms.append(Transform3D(Basis.from_euler(root_rotation).scaled(root_scale), root_pos))
+        for crown_index in range(5):
+            var crown_height := 2.55
+            var crown_pos := Vector3(x, ground_y + 2.4 + float(crown_index) * 1.02, z)
+            crown_xforms[crown_index].append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), crown_pos))
+    _add_multimesh_batch(trunk_mesh, bark, trunk_xforms, "TreeTrunks")
+    _add_multimesh_batch(root_mesh, bark, root_xforms, "TreeRoots")
+    for crown_index in range(5):
+        _add_multimesh_batch(crown_meshes[crown_index], needles if crown_index % 2 == 0 else needles_light, crown_xforms[crown_index], "TreeCrown_%d" % crown_index)
+    var dead_xforms: Array[Transform3D] = []
+    var branch_xforms: Array[Transform3D] = []
     for dead_index in range(28):
         var dead_x := rng.randf_range(-320.0, 320.0)
         var dead_z := rng.randf_range(-320.0, 320.0)
         if absf(dead_z) < 32.0 or _distance_to_trench(dead_x, dead_z) < 7.0:
             continue
-        var dead_ground_y := _terrain_height(dead_x, dead_z)
-        var dead_trunk_height := rng.randf_range(2.8, 5.2)
-        var dead_trunk := MeshInstance3D.new()
-        var dead_trunk_mesh := CylinderMesh.new()
-        dead_trunk_mesh.top_radius = 0.08
-        dead_trunk_mesh.bottom_radius = 0.28
-        dead_trunk_mesh.height = dead_trunk_height
-        dead_trunk.mesh = dead_trunk_mesh
-        dead_trunk.material_override = dead_bark
-        dead_trunk.position = Vector3(dead_x, dead_ground_y + dead_trunk_height * 0.5, dead_z)
-        dead_trunk.rotation.z = rng.randf_range(-0.24, 0.24)
-        dead_trunk.rotation.x = rng.randf_range(-0.18, 0.18)
-        add_child(dead_trunk)
+        var ground_y := _terrain_height(dead_x, dead_z)
+        var height := rng.randf_range(2.8, 5.2)
+        dead_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(1.0, height / 4.0, 1.0)), Vector3(dead_x, ground_y + height * 0.5, dead_z)))
         for branch_index in range(4):
-            var branch := MeshInstance3D.new()
-            var branch_mesh := CylinderMesh.new()
-            branch_mesh.top_radius = 0.025
-            branch_mesh.bottom_radius = 0.095
-            branch_mesh.height = rng.randf_range(1.0, 2.1)
-            branch.mesh = branch_mesh
-            branch.material_override = dead_branch
-            branch.position = Vector3(dead_x + rng.randf_range(-0.45, 0.45), dead_ground_y + dead_trunk_height * rng.randf_range(0.48, 0.88), dead_z + rng.randf_range(-0.45, 0.45))
-            branch.rotation.z = rng.randf_range(-1.1, 1.1)
-            branch.rotation.x = rng.randf_range(-0.9, 0.9)
-            add_child(branch)
-    # Low vegetation patches break up empty ground without carpeting roads and trenches.
-    var grass_material := _make_material(Color(0.28, 0.31, 0.19), 1.0)
+            var branch_height := rng.randf_range(1.0, 2.1)
+            var branch_rot := Vector3(rng.randf_range(-1.1, 1.1), rng.randf_range(0.0, TAU), rng.randf_range(-0.9, 0.9))
+            branch_xforms.append(Transform3D(Basis.from_euler(branch_rot).scaled(Vector3(1.0, branch_height / 1.5, 1.0)), Vector3(dead_x + rng.randf_range(-0.45, 0.45), ground_y + height * rng.randf_range(0.48, 0.88), dead_z + rng.randf_range(-0.45, 0.45))))
+    _add_multimesh_batch(dead_mesh, dead_bark, dead_xforms, "BlastedTreeTrunks")
+    _add_multimesh_batch(branch_mesh, dead_branch, branch_xforms, "BlastedTreeBranches")
+    var grass_xforms: Array[Transform3D] = []
     for patch_index in range(150):
         var patch_x := rng.randf_range(-340.0, 340.0)
         var patch_z := rng.randf_range(-340.0, 340.0)
         if absf(patch_z) < 24.0 or _distance_to_trench(patch_x, patch_z) < 5.0:
             continue
         for blade_index in range(5):
-            var blade := MeshInstance3D.new()
-            var blade_mesh := CylinderMesh.new()
-            blade_mesh.top_radius = 0.015
-            blade_mesh.bottom_radius = 0.07
-            blade_mesh.height = rng.randf_range(0.35, 0.72)
-            blade.mesh = blade_mesh
-            blade.material_override = grass_material
-            blade.position = Vector3(patch_x + rng.randf_range(-0.45, 0.45), _terrain_height(patch_x, patch_z) + blade_mesh.height * 0.5, patch_z + rng.randf_range(-0.45, 0.45))
-            blade.rotation.z = rng.randf_range(-0.35, 0.35)
-            add_child(blade)
+            var blade_height := rng.randf_range(0.35, 0.72)
+            var blade_rot := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(0.0, TAU), 0.0)
+            grass_xforms.append(Transform3D(Basis.from_euler(blade_rot).scaled(Vector3(1.0, blade_height / 0.55, 1.0)), Vector3(patch_x + rng.randf_range(-0.45, 0.45), _terrain_height(patch_x, patch_z) + blade_height * 0.5, patch_z + rng.randf_range(-0.45, 0.45))))
+    _add_multimesh_batch(grass_mesh, grass_material, grass_xforms, "GrassBatches")
+
+
+func _add_multimesh_batch(mesh: Mesh, material: Material, transforms: Array, batch_name: String) -> void:
+    if transforms.is_empty():
+        return
+    var multimesh := MultiMesh.new()
+    multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    multimesh.mesh = mesh
+    multimesh.instance_count = transforms.size()
+    for i in range(transforms.size()):
+        multimesh.set_instance_transform(i, transforms[i])
+    var instance := MultiMeshInstance3D.new()
+    instance.name = batch_name
+    instance.multimesh = multimesh
+    instance.material_override = material
+    add_child(instance)
+
 
 
 func _build_trench_details() -> void:
