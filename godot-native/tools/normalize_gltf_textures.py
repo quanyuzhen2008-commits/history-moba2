@@ -71,7 +71,7 @@ def ktx2_dimensions(data):
 
 def png_dimensions(path):
     data = open(path, "rb").read(24)
-    if len(data) < 24 or data[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or data[12:16] != b"IHDR":
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
         raise RuntimeError(f"Texture extractor did not produce a valid PNG: {path}")
     return struct.unpack_from(">II", data, 16)
 
