@@ -1,4 +1,4 @@
-name: Build 普通战场 Godot Native APK
+name: Build 普通前线 Godot Native APK
 # Native export writes into the project-relative build/ directory.
 # Temporary FPS branch builds run the same Godot import, runtime smoke test and Android export checks.
 # Latest iteration includes the FPS viewmodel, mobile action row, vehicle crew sightline and traversable stairwell.
@@ -146,16 +146,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p godot-native/build
-          zip -qr godot-native/build/ordinary-battle-project.zip godot-native -x 'godot-native/.godot/*' 'godot-native/build/*'
-          PROJECT_BYTES=$(stat -c%s godot-native/build/ordinary-battle-project.zip)
+          zip -qr godot-native/build/ordinary-frontline-project.zip godot-native -x 'godot-native/.godot/*' 'godot-native/build/*'
+          PROJECT_BYTES=$(stat -c%s godot-native/build/ordinary-frontline-project.zip)
           echo "Project ZIP bytes: $PROJECT_BYTES"
           echo "Project ZIP KB: $((PROJECT_BYTES / 1024))"
 
       - name: Upload native project ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: ordinary-battle-native-project
-          path: godot-native/build/ordinary-battle-project.zip
+          name: ordinary-frontline-v0.101-project
+          path: godot-native/build/ordinary-frontline-project.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -164,20 +164,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p godot-native/build
-          godot --headless --verbose --path godot-native --export-debug Android build/ordinary-battle-native.apk 2>&1 | tee /tmp/godot-export.log
+          godot --headless --verbose --path godot-native --export-debug Android build/ordinary-frontline-v0.101.apk 2>&1 | tee /tmp/godot-export.log
           if grep -E 'Cannot export project|Export:.*(ERROR|Error)|ERROR:.*(Android SDK|JDK|keystore)' /tmp/godot-export.log; then
             echo 'Android export reported configuration errors.'
             exit 1
           fi
-          test -s godot-native/build/ordinary-battle-native.apk
-          APK_BYTES=$(stat -c%s godot-native/build/ordinary-battle-native.apk)
+          test -s godot-native/build/ordinary-frontline-v0.101.apk
+          APK_BYTES=$(stat -c%s godot-native/build/ordinary-frontline-v0.101.apk)
           echo "Native APK bytes: $APK_BYTES"
           test "$APK_BYTES" -gt 500000
 
       - name: Upload native APK
         uses: actions/upload-artifact@v4
         with:
-          name: ordinary-battle-godot-native-apk
-          path: godot-native/build/ordinary-battle-native.apk
+          name: ordinary-frontline-v0.101-apk
+          path: godot-native/build/ordinary-frontline-v0.101.apk
           if-no-files-found: error
           retention-days: 14

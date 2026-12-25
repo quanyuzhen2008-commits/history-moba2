@@ -1,6 +1,6 @@
 extends Node3D
 
-# 普通战场 Godot 原生移植 0.101
+# 普通前线 Godot 原生移植 0.101
 # 地图、单位控制、载具、移动、AI 与交战由本场景统一管理。
 const MAP_SIZE := 720.0
 const CHUNK_SIZE := 90.0
@@ -8,6 +8,7 @@ const CHUNKS_PER_AXIS := 8
 const CELLS_PER_CHUNK := 24
 const TEAM_RU := 0
 const TEAM_UA := 1
+const UNIT_SPATIAL_CELL_SIZE := 16.0
 
 var camera: Camera3D
 var first_person_weapon_root: Node3D
@@ -17,6 +18,8 @@ var mounted_soldier: CharacterBody3D
 var crew_camera := false
 var first_person_camera := true
 var units: Array[Dictionary] = []
+var unit_spatial_grid: Dictionary = {}
+var camera_visibility_signature := ""
 var projectiles: Array[Dictionary] = []
 var impact_effects: Array[Dictionary] = []
 var crater_data: Array[Dictionary] = []
@@ -118,7 +121,7 @@ func _ready() -> void:
     direct_control = true
     first_person_camera = true
     camera.fov = player_base_fov
-    ui_label.text = "普通战场 0.101 · 第一人称战斗中：移动、瞄准、射击"
+    ui_label.text = "普通前线 0.101 · 第一人称战斗中：移动、瞄准、射击"
 
 func _seed_battlefield() -> void:
     for i in range(150):
@@ -248,7 +251,7 @@ func _setup_ui() -> void:
     var column := VBoxContainer.new()
     panel.add_child(column)
     ui_label = Label.new()
-    ui_label.text = "普通战场 · 正在构建原生战场"
+    ui_label.text = "普通前线 · 正在构建原生战场"
     ui_label.add_theme_font_size_override("font_size", 19)
     column.add_child(ui_label)
     unit_label = Label.new()
@@ -1352,7 +1355,7 @@ func _toggle_first_person(button: Button) -> void:
 func _toggle_pause() -> void:
     paused = not paused
     if ui_label:
-        ui_label.text = "演示已暂停" if paused else "普通战场 0.101 · 战场运行中"
+        ui_label.text = "演示已暂停" if paused else "普通前线 0.101 · 战场运行中"
 
 func _update_move_stick(screen_position: Vector2) -> void:
     var offset := screen_position - move_stick_origin
@@ -1495,7 +1498,7 @@ func _build_terrain() -> void:
                 _create_terrain_chunk(x, z)
                 terrain_chunks_built[chunk] = true
                 terrain_chunks_completed += 1
-    ui_label.text = "普通战场 0.101 · 初始视野地形已就绪，远处区块按需生成"
+    ui_label.text = "普通前线 0.101 · 初始视野地形已就绪，远处区块按需生成"
     await get_tree().process_frame
 
 
@@ -2680,7 +2683,6 @@ func _refresh_hud() -> void:
         elif ua_alive == 0:
             battle_result = "俄军获胜"
             mission_phase = "任务完成"
-    _refresh_minimap()
     if ui_label:
         ui_label.text = "⚑ 俄军 %d : %d 乌军   ⚔ %s" % [ru_alive, ua_alive, battle_result if not battle_result.is_empty() else "交战中" if not mission_deployment else "部署中"]
     if unit_label:
@@ -2721,15 +2723,19 @@ func _refresh_minimap() -> void:
 func _update_camera() -> void:
     if camera == null:
         return
-    for unit in units:
-        var unit_model: Node3D = unit.get("model")
-        if is_instance_valid(unit_model):
-            unit_model.visible = true
-        var unit_actor: CharacterBody3D = unit.get("actor")
-        if is_instance_valid(unit_actor):
-            var world_weapon := unit_actor.get_node_or_null("WeaponAttachmentVisual")
-            if world_weapon:
-                world_weapon.visible = not (first_person_camera and unit_actor == selected_unit and String(unit.kind) == "INFANTRY")
+    var selected_id := selected_unit.get_instance_id() if is_instance_valid(selected_unit) else 0
+    var visibility_signature := "%d:%d:%s:%s" % [units.size(), selected_id, str(first_person_camera), str(crew_camera)]
+    if visibility_signature != camera_visibility_signature:
+        camera_visibility_signature = visibility_signature
+        for unit in units:
+            var unit_model: Node3D = unit.get("model")
+            if is_instance_valid(unit_model):
+                unit_model.visible = true
+            var unit_actor: CharacterBody3D = unit.get("actor")
+            if is_instance_valid(unit_actor):
+                var world_weapon := unit_actor.get_node_or_null("WeaponAttachmentVisual")
+                if world_weapon:
+                    world_weapon.visible = not (first_person_camera and unit_actor == selected_unit and String(unit.kind) == "INFANTRY")
     if first_person_reticle:
         first_person_reticle.visible = false
     if is_instance_valid(first_person_weapon_root):
@@ -2847,6 +2853,7 @@ func _physics_process(delta: float) -> void:
         squad_focus_target = _find_squad_focus_target() if squad_command else null
     elapsed += delta
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
+    _rebuild_unit_spatial_grid()
     for unit in units:
         if not unit.alive:
             continue
@@ -3038,13 +3045,48 @@ func _find_squad_focus_target() -> CharacterBody3D:
     return _find_enemy_target(selected_unit, int(leader_record.team), 75.0, String(leader_record.kind))
 
 
+func _rebuild_unit_spatial_grid() -> void:
+    unit_spatial_grid.clear()
+    for unit_index in range(units.size()):
+        var record: Dictionary = units[unit_index]
+        if not bool(record.get("alive", false)) or bool(record.get("mounted", false)):
+            continue
+        var actor := record.get("actor") as CharacterBody3D
+        if not is_instance_valid(actor):
+            continue
+        var position := actor.global_position
+        var cell := Vector2i(floori(position.x / UNIT_SPATIAL_CELL_SIZE), floori(position.z / UNIT_SPATIAL_CELL_SIZE))
+        if not unit_spatial_grid.has(cell):
+            unit_spatial_grid[cell] = []
+        unit_spatial_grid[cell].append(unit_index)
+
+
+func _nearby_unit_indices(center: Vector3, radius: float) -> Array[int]:
+    var result: Array[int] = []
+    var min_cell_x := floori((center.x - radius) / UNIT_SPATIAL_CELL_SIZE)
+    var max_cell_x := floori((center.x + radius) / UNIT_SPATIAL_CELL_SIZE)
+    var min_cell_z := floori((center.z - radius) / UNIT_SPATIAL_CELL_SIZE)
+    var max_cell_z := floori((center.z + radius) / UNIT_SPATIAL_CELL_SIZE)
+    for cell_z in range(min_cell_z, max_cell_z + 1):
+        for cell_x in range(min_cell_x, max_cell_x + 1):
+            var bucket: Array = unit_spatial_grid.get(Vector2i(cell_x, cell_z), [])
+            for unit_index in bucket:
+                result.append(int(unit_index))
+    return result
+
+
 func _apply_unit_avoidance(actor: CharacterBody3D, desired_direction: Vector3, kind: String) -> Vector3:
     var separation := Vector3.ZERO
     var minimum_distance := 7.0 if kind != "INFANTRY" else 2.8
-    for other_record in units:
-        if not other_record.alive or bool(other_record.get("mounted", false)) or other_record.actor == actor:
+    for other_index in _nearby_unit_indices(actor.global_position, minimum_distance):
+        if other_index < 0 or other_index >= units.size():
             continue
-        var other: CharacterBody3D = other_record.actor
+        var other_record: Dictionary = units[other_index]
+        if not bool(other_record.get("alive", false)) or bool(other_record.get("mounted", false)) or other_record.get("actor") == actor:
+            continue
+        var other := other_record.get("actor") as CharacterBody3D
+        if not is_instance_valid(other):
+            continue
         var offset := actor.global_position - other.global_position
         offset.y = 0.0
         var distance_sq := offset.length_squared()
@@ -3140,10 +3182,15 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
     var best_score_sq := pow(max_distance * 1.5, 2.0)
     var origin := actor.global_position
     var max_distance_sq := max_distance * max_distance
-    for unit in units:
-        if not unit.alive or bool(unit.get("mounted", false)) or int(unit.team) == team:
+    for unit_index in _nearby_unit_indices(origin, max_distance):
+        if unit_index < 0 or unit_index >= units.size():
             continue
-        var other: CharacterBody3D = unit.actor
+        var unit: Dictionary = units[unit_index]
+        if not bool(unit.get("alive", false)) or bool(unit.get("mounted", false)) or int(unit.get("team", -1)) == team:
+            continue
+        var other := unit.get("actor") as CharacterBody3D
+        if not is_instance_valid(other):
+            continue
         var distance_sq := origin.distance_squared_to(other.global_position)
         if distance_sq > max_distance_sq:
             continue
@@ -3158,7 +3205,6 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
             best_score_sq = weighted_distance_sq
             best = other
     return best
-
 func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     var actor: CharacterBody3D = source.actor
     var source_index := -1

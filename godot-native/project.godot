@@ -1,12 +1,12 @@
-; Native Android migration of 普通战场. WebView is not used by this project.
+; Native Android migration of 普通前线. WebView is not used by this project.
 config_version=5
 
 [application]
 config/icon="res://icon.svg"
-config/name="普通战场"
+config/name="普通前线"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="Native Godot 3D battlefield migration prototype"
+config/description="普通前线 v0.101 · Native Godot 3D FPS"
 
 [display]
 window/size/viewport_width=1280

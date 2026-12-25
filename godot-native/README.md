@@ -1,4 +1,4 @@
-# 普通战场 — Godot Native Migration
+# 普通前线 v0.101 — Godot Native FPS
 
 This is a separate native-engine migration branch. The existing Three.js/WebView project remains preserved on `frontline3d-prototype`.
 
@@ -22,4 +22,4 @@ The build workflow downloads the same openly credited GLB/PBR source assets as t
 
 ## Version
 
-Keep the migration prototype at 0.10 until an Android APK is installed and verified to launch on-device. Do not replace the preserved WebView branch until the native build reaches feature and visual parity.
+Current test version: v0.101. This branch is an independent native Godot FPS test build; the stable Godot branch remains preserved. A successful CI build is not the same as on-device verification.
