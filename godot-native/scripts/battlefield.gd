@@ -2308,6 +2308,11 @@ func _update_camera() -> void:
         var unit_model: Node3D = unit.get("model")
         if is_instance_valid(unit_model):
             unit_model.visible = true
+        var unit_actor: CharacterBody3D = unit.get("actor")
+        if is_instance_valid(unit_actor):
+            var world_weapon := unit_actor.get_node_or_null("WeaponAttachmentVisual")
+            if world_weapon:
+                world_weapon.visible = not (first_person_camera and unit_actor == selected_unit and String(unit.kind) == "INFANTRY")
     if first_person_reticle:
         first_person_reticle.visible = false
     if is_instance_valid(first_person_weapon_root):
