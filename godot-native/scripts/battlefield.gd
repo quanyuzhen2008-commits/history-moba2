@@ -43,6 +43,9 @@ var ui_label: Label
 var unit_label: Label
 var move_vector := Vector2.ZERO
 var camera_dragging := false
+var move_stick_active := false
+var move_stick_origin := Vector2.ZERO
+var move_stick_knob: Panel
 var touch_moved := false
 var last_pointer := Vector2.ZERO
 var camera_yaw := 0.72
@@ -411,18 +414,46 @@ func _setup_ui() -> void:
     close_button.pressed.connect(func(): loadout_panel.visible = false)
     loadout_column.add_child(close_button)
 
+    var stick_base := Panel.new()
+    stick_base.name = "MobileMoveJoystick"
+    stick_base.anchor_left = 0.0
+    stick_base.anchor_right = 0.0
+    stick_base.anchor_top = 1.0
+    stick_base.anchor_bottom = 1.0
+    stick_base.offset_left = 18
+    stick_base.offset_top = -208
+    stick_base.offset_right = 188
+    stick_base.offset_bottom = -38
+    stick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var stick_style := StyleBoxFlat.new()
+    stick_style.bg_color = Color(0.08, 0.10, 0.09, 0.48)
+    stick_style.corner_radius_top_left = 85
+    stick_style.corner_radius_top_right = 85
+    stick_style.corner_radius_bottom_left = 85
+    stick_style.corner_radius_bottom_right = 85
+    stick_base.add_theme_stylebox_override("panel", stick_style)
+    layer.add_child(stick_base)
+    move_stick_knob = Panel.new()
+    move_stick_knob.position = Vector2(50, 50)
+    move_stick_knob.size = Vector2(70, 70)
+    move_stick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.62, 0.67, 0.61, 0.62)
+    knob_style.corner_radius_top_left = 35
+    knob_style.corner_radius_top_right = 35
+    knob_style.corner_radius_bottom_left = 35
+    knob_style.corner_radius_bottom_right = 35
+    move_stick_knob.add_theme_stylebox_override("panel", knob_style)
+    stick_base.add_child(move_stick_knob)
+
     var controls := HBoxContainer.new()
     controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-    controls.offset_left = 12
+    controls.offset_left = 220
     controls.offset_right = -12
     controls.offset_top = -82
     controls.offset_bottom = -12
     controls.add_theme_constant_override("separation", 7)
     layer.add_child(controls)
-    _add_move_button(controls, "前进", Vector2.UP)
-    _add_move_button(controls, "后退", Vector2.DOWN)
-    _add_move_button(controls, "左移", Vector2.LEFT)
-    _add_move_button(controls, "右移", Vector2.RIGHT)
     var attack_button := Button.new()
     attack_button.text = "开火"
     attack_button.custom_minimum_size = Vector2(100, 60)
@@ -473,7 +504,7 @@ func _setup_ui() -> void:
     # Second touch row keeps core FPS actions reachable on phone screens.
     var fps_controls := HBoxContainer.new()
     fps_controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-    fps_controls.offset_left = 12
+    fps_controls.offset_left = 220
     fps_controls.offset_right = -12
     fps_controls.offset_top = -150
     fps_controls.offset_bottom = -86
@@ -1232,6 +1263,17 @@ func _toggle_pause() -> void:
     paused = not paused
     if ui_label:
         ui_label.text = "演示已暂停" if paused else "普通战场 0.101 · 战场运行中"
+
+func _update_move_stick(screen_position: Vector2) -> void:
+    var offset := screen_position - move_stick_origin
+    var radius := 66.0
+    if offset.length() > radius:
+        offset = offset.normalized() * radius
+    move_vector = offset / radius
+    if move_vector.length() < 0.16:
+        move_vector = Vector2.ZERO
+    if is_instance_valid(move_stick_knob):
+        move_stick_knob.position = Vector2(50, 50) + offset
 
 func _set_fire_held(held: bool) -> void:
     fire_held = held
@@ -3099,15 +3141,30 @@ func _update_projectiles(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
+        var viewport_size := get_viewport().get_visible_rect().size
+        var in_move_stick := event.position.x >= 0.0 and event.position.x <= 210.0 and event.position.y >= viewport_size.y - 220.0 and event.position.y <= viewport_size.y - 24.0
         if event.pressed:
-            camera_dragging = true
-            touch_moved = false
-            last_pointer = event.position
+            if in_move_stick:
+                move_stick_active = true
+                move_stick_origin = Vector2(103.0, viewport_size.y - 123.0)
+                camera_dragging = false
+                _update_move_stick(event.position)
+            else:
+                camera_dragging = true
+                touch_moved = false
+                last_pointer = event.position
         else:
+            if move_stick_active:
+                move_stick_active = false
+                move_vector = Vector2.ZERO
+                if is_instance_valid(move_stick_knob):
+                    move_stick_knob.position = Vector2(50, 50)
             camera_dragging = false
-            if not touch_moved and not first_person_camera:
+            if not touch_moved and not first_person_camera and not in_move_stick:
                 if not _select_unit_at_screen_position(event.position):
                     _issue_move_order(event.position)
+    elif event is InputEventScreenDrag and move_stick_active:
+        _update_move_stick(event.position)
     elif event is InputEventScreenDrag and camera_dragging:
         var drag_delta: Vector2 = event.position - last_pointer
         if drag_delta.length() > 2.0:
