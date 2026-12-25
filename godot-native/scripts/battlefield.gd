@@ -1254,7 +1254,15 @@ func _set_aiming(enabled: bool) -> void:
     aiming_down_sights = enabled
     if enabled:
         player_sprinting = false
-    camera.fov = 48.0 if enabled else player_base_fov
+    var optic_fov := 48.0
+    if enabled and is_instance_valid(selected_unit):
+        var aim_record := _find_unit_record(selected_unit)
+        var attachments: Array = aim_record.get("attachments", [])
+        if attachments.has("optic_4x"):
+            optic_fov = 22.0
+        elif attachments.has("optic_1x"):
+            optic_fov = 38.0
+    camera.fov = optic_fov if enabled else player_base_fov
     if first_person_reticle:
         first_person_reticle.text = "·" if enabled else "＋"
         first_person_reticle.add_theme_font_size_override("font_size", 18 if enabled else 30)
