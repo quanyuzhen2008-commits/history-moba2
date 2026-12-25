@@ -2561,6 +2561,8 @@ func _physics_process(delta: float) -> void:
             var next_animation := "walk" if moving and not String(unit.walk_animation).is_empty() else "idle"
             if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.32 and not String(unit.get("prone_animation", "")).is_empty():
                 next_animation = "prone"
+            elif kind == "INFANTRY" and actor == selected_unit and player_crouched and not String(unit.get("crouch_animation", "")).is_empty():
+                next_animation = "crouch"
             elif not moving and kind == "INFANTRY" and squad_stance == 1 and not String(unit.get("crouch_animation", "")).is_empty():
                 next_animation = "crouch"
             if next_animation != String(unit.animation_state):
