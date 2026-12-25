@@ -64,6 +64,19 @@ var minimap_markers: Array[ColorRect] = []
 var first_person_reticle: Label
 var fire_cooldown := 0.0
 var hud_refresh_timer := 0.0
+# FPS player state: hold-to-fire, aim, stance, sprint and jump.
+var fire_held := false
+var aiming_down_sights := false
+var player_crouched := false
+var player_sprinting := false
+var player_vertical_speed := 0.0
+var player_jump_requested := false
+var player_recoil := 0.0
+var player_base_fov := 78.0
+var weapon_cycle_index := 0
+var mobile_look_sensitivity := 0.0042
+var cover_check_timer := 0.0
+var player_in_cover := false
 var ai_scan_interval := 0.35
 var minimap_refresh_timer := 0.0
 var elapsed := 0.0
@@ -87,8 +100,15 @@ func _ready() -> void:
     _initialize_terrain_workers()
     _update_camera()
     _refresh_hud()
-    mission_panel.visible = true
-    ui_label.text = "普通战场 0.101 · 部署阶段：配置部队后开始任务"
+    mission_deployment = false
+    mission_phase = "交战中"
+    mission_panel.visible = false
+    if not units.is_empty():
+        selected_unit = units[0].actor
+    direct_control = true
+    first_person_camera = true
+    camera.fov = player_base_fov
+    ui_label.text = "普通战场 0.101 · 第一人称战斗中：移动、瞄准、射击"
 
 func _seed_battlefield() -> void:
     for i in range(150):
@@ -199,7 +219,7 @@ func _setup_environment() -> void:
 func _setup_camera() -> void:
     camera = Camera3D.new()
     camera.current = true
-    camera.fov = 78.0
+    camera.fov = player_base_fov
     add_child(camera)
 
 func _setup_ui() -> void:
@@ -386,7 +406,7 @@ func _setup_ui() -> void:
     controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
     controls.offset_left = 12
     controls.offset_right = -12
-    controls.offset_top = -78
+    controls.offset_top = -82
     controls.offset_bottom = -12
     controls.add_theme_constant_override("separation", 7)
     layer.add_child(controls)
@@ -397,7 +417,8 @@ func _setup_ui() -> void:
     var attack_button := Button.new()
     attack_button.text = "开火"
     attack_button.custom_minimum_size = Vector2(100, 60)
-    attack_button.pressed.connect(_fire_selected)
+    attack_button.button_down.connect(_set_fire_held.bind(true))
+    attack_button.button_up.connect(_set_fire_held.bind(false))
     controls.add_child(attack_button)
     var reload_button := Button.new()
     reload_button.text = "装填"
@@ -434,6 +455,38 @@ func _setup_ui() -> void:
     pause_button.custom_minimum_size = Vector2(90, 60)
     pause_button.pressed.connect(_toggle_pause)
     controls.add_child(pause_button)
+
+    # Second touch row keeps core FPS actions reachable on phone screens.
+    var fps_controls := HBoxContainer.new()
+    fps_controls.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+    fps_controls.offset_left = 12
+    fps_controls.offset_right = -12
+    fps_controls.offset_top = -150
+    fps_controls.offset_bottom = -86
+    fps_controls.add_theme_constant_override("separation", 6)
+    layer.add_child(fps_controls)
+    _add_hold_action_button(fps_controls, "冲刺", _set_sprint.bind(true), _set_sprint.bind(false))
+    _add_hold_action_button(fps_controls, "蹲下", _set_crouch.bind(true), _set_crouch.bind(false))
+    _add_hold_action_button(fps_controls, "跳跃", _request_jump, Callable())
+    var aim_button := Button.new()
+    aim_button.text = "瞄准"
+    aim_button.custom_minimum_size = Vector2(88, 58)
+    aim_button.toggled.connect(_set_aiming)
+    fps_controls.add_child(aim_button)
+    var weapon_button := Button.new()
+    weapon_button.text = "切枪"
+    weapon_button.custom_minimum_size = Vector2(88, 58)
+    weapon_button.pressed.connect(_cycle_player_weapon)
+    fps_controls.add_child(weapon_button)
+
+func _add_hold_action_button(parent: HBoxContainer, caption: String, down_action: Callable, up_action: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(88, 58)
+    button.button_down.connect(down_action)
+    if up_action.is_valid():
+        button.button_up.connect(up_action)
+    parent.add_child(button)
 
 func _add_panel_button(parent: HBoxContainer, caption: String, action: Callable) -> void:
     var button := Button.new()
@@ -1089,6 +1142,7 @@ func _toggle_first_person(button: Button) -> void:
             ui_label.text = "第一人称视角需要选择步兵"
         return
     first_person_camera = not first_person_camera
+    direct_control = first_person_camera
     if first_person_reticle:
         first_person_reticle.visible = first_person_camera
     if button:
@@ -1105,6 +1159,42 @@ func _toggle_pause() -> void:
     paused = not paused
     if ui_label:
         ui_label.text = "演示已暂停" if paused else "普通战场 0.101 · 战场运行中"
+
+func _set_fire_held(held: bool) -> void:
+    fire_held = held
+    if held:
+        _fire_selected()
+
+func _set_sprint(enabled: bool) -> void:
+    player_sprinting = enabled and not player_crouched and not aiming_down_sights
+
+func _set_crouch(enabled: bool) -> void:
+    player_crouched = enabled
+    if enabled:
+        player_sprinting = false
+    _update_camera()
+
+func _request_jump() -> void:
+    if not is_instance_valid(selected_unit) or player_crouched or not first_person_camera:
+        return
+    var floor_y := _terrain_height(selected_unit.global_position.x, selected_unit.global_position.z)
+    if selected_unit.global_position.y <= floor_y + 0.12:
+        player_vertical_speed = 7.2
+
+func _set_aiming(enabled: bool) -> void:
+    aiming_down_sights = enabled
+    if enabled:
+        player_sprinting = false
+    camera.fov = 48.0 if enabled else player_base_fov
+
+func _cycle_player_weapon() -> void:
+    if not is_instance_valid(selected_unit):
+        return
+    var profiles := ["AK-12", "M4A1", "HK416", "SCAR-L", "SVD", "MP5"]
+    weapon_cycle_index = (weapon_cycle_index + 1) % profiles.size()
+    _set_weapon_profile(profiles[weapon_cycle_index])
+    if ui_label:
+        ui_label.text = "已切换武器：" + profiles[weapon_cycle_index]
 
 func _terrain_height(x: float, z: float) -> float:
     var height := 0.22 * sin(x * 0.018) * cos(z * 0.021)
@@ -2116,7 +2206,7 @@ func _update_camera() -> void:
                 model_node.visible = false
             if first_person_reticle:
                 first_person_reticle.visible = true
-            camera.global_position = selected_unit.global_position + Vector3(0.0, 1.58, 0.0)
+            camera.global_position = selected_unit.global_position + Vector3(0.0, 1.58 if not player_crouched else 1.12, 0.0)
             var look_direction := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch))
             camera.look_at(camera.global_position + look_direction * 100.0, Vector3.UP)
             return
@@ -2169,6 +2259,13 @@ func _update_reload_timers(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+    if fire_held and not paused and not mission_deployment:
+        _fire_selected()
+    if player_recoil > 0.0:
+        var recover := minf(player_recoil, delta * 2.8)
+        camera_pitch = maxf(-0.62, camera_pitch - recover)
+        player_recoil = maxf(0.0, player_recoil - recover)
+        _update_camera()
     terrain_stream_timer += delta
     if terrain_stream_timer >= 0.35:
         terrain_stream_timer = 0.0
@@ -2214,9 +2311,14 @@ func _physics_process(delta: float) -> void:
                 if focus_distance_sq < 58.0 * 58.0 and _has_line_of_sight(actor, squad_focus_target):
                     target = squad_focus_target
         var input_direction := Vector3.ZERO
-        if direct_control and (actor == selected_unit or (is_instance_valid(mounted_vehicle) and actor == mounted_vehicle)) and move_vector.length() > 0.05:
+        if direct_control and actor == selected_unit and kind == "INFANTRY":
             var raw := Vector3(move_vector.x, 0, move_vector.y)
-            input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
+            if raw.length() > 0.05:
+                input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
+            unit.has_target = false
+        elif direct_control and actor == selected_unit and kind != "INFANTRY" and move_vector.length() > 0.05:
+            var raw_vehicle := Vector3(move_vector.x, 0, move_vector.y)
+            input_direction = (Basis(Vector3.UP, camera_yaw) * raw_vehicle).normalized()
             unit.has_target = false
         elif target:
             var distance := actor.global_position.distance_to(target.global_position)
@@ -2261,8 +2363,14 @@ func _physics_process(delta: float) -> void:
         if moving:
             if kind == "INFANTRY":
                 actor.rotation.y = lerp_angle(actor.rotation.y, atan2(input_direction.x, input_direction.z), minf(1.0, delta * 7.0))
-                actor.velocity.x = input_direction.x * float(unit.speed)
-                actor.velocity.z = input_direction.z * float(unit.speed)
+                var player_speed := float(unit.speed)
+                if actor == selected_unit:
+                    if player_crouched:
+                        player_speed *= 0.48
+                    elif player_sprinting and not aiming_down_sights:
+                        player_speed *= 1.55
+                actor.velocity.x = input_direction.x * player_speed
+                actor.velocity.z = input_direction.z * player_speed
             else:
                 var desired_yaw := atan2(input_direction.x, input_direction.z)
                 var turn_rate := 1.15 if kind == "TANK" else 1.65
@@ -2272,7 +2380,15 @@ func _physics_process(delta: float) -> void:
                 var target_velocity := vehicle_forward * float(unit.speed) * alignment
                 actor.velocity.x = move_toward(actor.velocity.x, target_velocity.x, float(unit.speed) * delta * 1.8)
                 actor.velocity.z = move_toward(actor.velocity.z, target_velocity.z, float(unit.speed) * delta * 1.8)
+            if kind == "INFANTRY" and actor == selected_unit:
+                player_vertical_speed -= 22.0 * delta
+                actor.velocity.y = player_vertical_speed
             actor.move_and_slide()
+            if kind == "INFANTRY" and actor == selected_unit:
+                var floor_y := _terrain_height(actor.global_position.x, actor.global_position.z)
+                if actor.global_position.y <= floor_y + 0.04:
+                    actor.global_position.y = floor_y
+                    player_vertical_speed = 0.0
             if kind != "INFANTRY" and actor.get_slide_collision_count() > 0:
                 actor.velocity.x *= 0.35
                 actor.velocity.z *= 0.35
@@ -2321,7 +2437,8 @@ func _physics_process(delta: float) -> void:
             if health_material:
                 health_material.albedo_color = Color(0.24, 0.78, 0.32) if health_ratio > 0.65 else Color(0.95, 0.68, 0.18) if health_ratio > 0.3 else Color(0.92, 0.20, 0.16)
         var ground_y := _terrain_height(actor.position.x, actor.position.z)
-        actor.position.y = lerpf(actor.position.y, ground_y, minf(1.0, delta * 8.0))
+        if not (actor == selected_unit and kind == "INFANTRY"):
+            actor.position.y = lerpf(actor.position.y, ground_y, minf(1.0, delta * 8.0))
         actor.position.x = clampf(actor.position.x, -350, 350)
         actor.position.z = clampf(actor.position.z, -350, 350)
     _update_projectiles(delta)
@@ -2568,6 +2685,8 @@ func _fire_selected() -> void:
                 "radius": 0.58
             })
             fire_cooldown = 0.105
+            player_recoil = minf(0.16, player_recoil + (0.035 if aiming_down_sights else 0.065))
+            camera_pitch = clampf(camera_pitch + (0.012 if aiming_down_sights else 0.026), -0.65, 0.65)
             _refresh_hud()
             return
         var target := _find_enemy_target(selected_unit, int(unit.team), float(unit.get("weapon_range", 90.0)), String(unit.kind))
@@ -2730,8 +2849,8 @@ func _unhandled_input(event: InputEvent) -> void:
         if drag_delta.length() > 2.0:
             touch_moved = true
         last_pointer = event.position
-        camera_yaw -= drag_delta.x * 0.004
-        camera_pitch = clampf(camera_pitch - drag_delta.y * 0.003, -0.65, 0.65)
+        camera_yaw -= drag_delta.x * mobile_look_sensitivity
+        camera_pitch = clampf(camera_pitch - drag_delta.y * mobile_look_sensitivity * 0.78, -0.65, 0.65)
     elif event is InputEventMouseButton and event.pressed:
         if event.button_index == MOUSE_BUTTON_WHEEL_UP:
             camera_distance = maxf(35.0, camera_distance - 18.0)
@@ -2743,8 +2862,22 @@ func _unhandled_input(event: InputEvent) -> void:
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         camera_yaw -= event.relative.x * 0.004
         camera_pitch = clampf(camera_pitch - event.relative.y * 0.003, -0.65, 0.65)
-    elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-        _toggle_pause()
+    elif event is InputEventKey and event.pressed:
+        match event.keycode:
+            KEY_ESCAPE:
+                _toggle_pause()
+            KEY_SPACE:
+                _request_jump()
+            KEY_SHIFT:
+                _set_sprint(true)
+            KEY_CTRL:
+                _set_crouch(not player_crouched)
+            KEY_R:
+                _reload_selected()
+            KEY_1, KEY_2, KEY_3, KEY_4:
+                _cycle_player_weapon()
+    elif event is InputEventKey and not event.pressed and event.keycode == KEY_SHIFT:
+        _set_sprint(false)
 
 func _select_unit_at_screen_position(screen_position: Vector2) -> bool:
     if camera == null:
