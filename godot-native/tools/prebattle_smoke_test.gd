@@ -22,7 +22,8 @@ func _run_prebattle_test() -> void:
         "difficulty_name": "极难"
     }
     await battlefield.call("_on_prebattle_setup_confirmed", config)
-    battlefield.call("_on_prebattle_faction_selected", 0)
+    var menu := battlefield.get_node("PreBattleMenu") as CanvasLayer
+    menu.call("_choose_russian")
     await process_frame
 
     var spawned_units: Array = battlefield.get("units")
@@ -54,7 +55,10 @@ func _run_prebattle_test() -> void:
         push_error("[PREBATTLE-SMOKE] Russian faction selection did not select a Russian unit")
         quit(1)
         return
-    battlefield.call("_on_prebattle_deploy_requested", "AK-12", ["optic_1x", "vertical_grip"])
+    menu.call("_select_weapon", "AK-12")
+    menu.call("_toggle_attachment", true, "optic_1x")
+    menu.call("_toggle_attachment", true, "vertical_grip")
+    menu.call("_confirm_deploy")
     var selected_record: Dictionary = battlefield.call("_find_unit_record", selected)
     if String(selected_record.get("weapon_name", "")) != "AK-12":
         push_error("[PREBATTLE-SMOKE] Faction weapon was not applied")
@@ -71,6 +75,14 @@ func _run_prebattle_test() -> void:
         return
     if not battlefield.call("_allowed_weapons_for_team", 0).has("AK-12") or battlefield.call("_allowed_weapons_for_team", 0).has("M4A1"):
         push_error("[PREBATTLE-SMOKE] Russian faction weapon restrictions are incorrect")
+        quit(1)
+        return
+    if not battlefield.call("_allowed_weapons_for_team", 1).has("M4A1") or battlefield.call("_allowed_weapons_for_team", 1).has("AK-12"):
+        push_error("[PREBATTLE-SMOKE] Ukrainian faction weapon restrictions are incorrect")
+        quit(1)
+        return
+    if menu.visible:
+        push_error("[PREBATTLE-SMOKE] Pre-battle menu remained visible after deployment")
         quit(1)
         return
 
