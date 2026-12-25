@@ -10,6 +10,7 @@ const TEAM_RU := 0
 const TEAM_UA := 1
 
 var camera: Camera3D
+var first_person_weapon_root: Node3D
 var selected_unit: CharacterBody3D
 var mounted_vehicle: CharacterBody3D
 var mounted_soldier: CharacterBody3D
@@ -97,6 +98,10 @@ func _ready() -> void:
     _build_trench_details()
     _spawn_landmark_models()
     _spawn_units()
+    if is_instance_valid(selected_unit):
+        var initial_record := _find_unit_record(selected_unit)
+        if not initial_record.is_empty():
+            _refresh_first_person_weapon(String(initial_record.get("weapon_name", "AK-12")), initial_record.get("attachments", []))
     _initialize_terrain_workers()
     _update_camera()
     _refresh_hud()
@@ -221,6 +226,10 @@ func _setup_camera() -> void:
     camera.current = true
     camera.fov = player_base_fov
     add_child(camera)
+    first_person_weapon_root = Node3D.new()
+    first_person_weapon_root.name = "FirstPersonWeaponViewModel"
+    first_person_weapon_root.position = Vector3(0.34, -0.30, -0.62)
+    camera.add_child(first_person_weapon_root)
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
@@ -570,6 +579,41 @@ func _refresh_loadout_status() -> void:
             return
 
 
+func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
+    if not is_instance_valid(first_person_weapon_root):
+        return
+    for child in first_person_weapon_root.get_children():
+        child.queue_free()
+    var metal := _make_material(Color(0.065, 0.075, 0.072), 0.62)
+    var polymer := _make_material(Color(0.13, 0.145, 0.13), 0.88)
+    var glass := _make_material(Color(0.10, 0.24, 0.22, 0.78), 0.18)
+    var length := 0.92
+    if profile in ["PKM", "M249", "MG3", "SVD", "M110"]:
+        length = 1.12
+    elif profile == "MP5":
+        length = 0.68
+    _add_box_mesh(first_person_weapon_root, Vector3(0.13, 0.14, 0.34), Vector3(0.0, 0.0, 0.12), polymer)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.12, length * 0.56), Vector3(0.0, 0.015, -0.27), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.055, 0.055, length * 0.52), Vector3(0.0, 0.025, -0.73), metal)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.20, 0.15), Vector3(0.0, -0.16, -0.10), polymer)
+    _add_box_mesh(first_person_weapon_root, Vector3(0.14, 0.035, length * 0.74), Vector3(0.0, 0.105, -0.35), metal)
+    if attachments.has("optic_1x"):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.16, 0.11, 0.22), Vector3(0.0, 0.19, -0.31), metal)
+        _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.085, 0.035), Vector3(0.0, 0.20, -0.42), glass)
+    elif attachments.has("optic_4x"):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.14, 0.13, 0.36), Vector3(0.0, 0.20, -0.34), metal)
+        _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.12, 0.035), Vector3(0.0, 0.20, -0.53), glass)
+        _add_box_mesh(first_person_weapon_root, Vector3(0.12, 0.12, 0.035), Vector3(0.0, 0.20, -0.15), glass)
+    if attachments.has("suppressor"):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.09, 0.09, 0.25), Vector3(0.0, 0.025, -1.08), metal)
+    if attachments.has("vertical_grip"):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.075, 0.19, 0.10), Vector3(0.0, -0.105, -0.48), polymer)
+    if attachments.has("laser"):
+        _add_box_mesh(first_person_weapon_root, Vector3(0.09, 0.07, 0.12), Vector3(0.10, -0.025, -0.43), metal)
+    if attachments.has("bipod"):
+        for side in [-1.0, 1.0]:
+            _add_box_mesh(first_person_weapon_root, Vector3(0.025, 0.23, 0.035), Vector3(side * 0.07, -0.12, -0.62), metal)
+
 func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) -> void:
     if not is_instance_valid(actor):
         return
@@ -731,6 +775,7 @@ func _set_weapon_profile(profile: String) -> void:
         unit.attachments = []
         units[i] = unit
         _refresh_weapon_visual(selected_unit, profile, [])
+        _refresh_first_person_weapon(profile, [])
         _refresh_loadout_status()
         _refresh_hud()
         return
@@ -784,6 +829,7 @@ func _toggle_attachment(attachment: String) -> void:
         unit.attachments = attachments
         units[i] = unit
         _refresh_weapon_visual(selected_unit, String(unit.get("weapon_name", "AK-12")), attachments)
+        _refresh_first_person_weapon(String(unit.get("weapon_name", "AK-12")), attachments)
         _refresh_loadout_status()
         _refresh_hud()
         return
@@ -2220,6 +2266,8 @@ func _update_camera() -> void:
             unit_model.visible = true
     if first_person_reticle:
         first_person_reticle.visible = false
+    if is_instance_valid(first_person_weapon_root):
+        first_person_weapon_root.visible = first_person_camera and not crew_camera
     var target := Vector3.ZERO
     if is_instance_valid(selected_unit):
         target = selected_unit.global_position
