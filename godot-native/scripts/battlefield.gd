@@ -1076,7 +1076,7 @@ func _aim_vehicle_turret() -> void:
         var lower_name := String(part.name).to_lower()
         if lower_name.contains("turret") or lower_name.contains("炮塔") or lower_name.contains("tower"):
             part.rotation.y = wrapf(camera_yaw - mounted_vehicle.rotation.y, -PI, PI)
-            part.rotation.x = -camera_pitch
+            part.rotation.x = camera_pitch
             return
 
 func _toggle_vehicle_crew(button: Button) -> void:
