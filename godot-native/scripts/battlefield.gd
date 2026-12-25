@@ -271,8 +271,8 @@ func _setup_ui() -> void:
     camera_button.pressed.connect(_cycle_camera_mode.bind(camera_button))
     utility_row.add_child(camera_button)
     var stance_button := Button.new()
-    stance_button.text = "战术：推进"
-    stance_button.pressed.connect(_cycle_squad_stance.bind(stance_button))
+    stance_button.text = "小队支援：关"
+    stance_button.pressed.connect(_toggle_squad_command.bind(stance_button))
     utility_row.add_child(stance_button)
     first_person_reticle = Label.new()
     first_person_reticle.text = "＋"
@@ -470,11 +470,6 @@ func _setup_ui() -> void:
     next_button.custom_minimum_size = Vector2(110, 60)
     next_button.pressed.connect(_select_next_unit)
     controls.add_child(next_button)
-    var squad_button := Button.new()
-    squad_button.text = "小队命令：关"
-    squad_button.custom_minimum_size = Vector2(125, 60)
-    squad_button.pressed.connect(_toggle_squad_command.bind(squad_button))
-    controls.add_child(squad_button)
     var mode_button := Button.new()
     mode_button.text = "直接控制：开"
     mode_button.custom_minimum_size = Vector2(145, 60)
