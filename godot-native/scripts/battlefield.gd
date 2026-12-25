@@ -31,6 +31,7 @@ var terrain_chunks_built: Dictionary = {}
 var terrain_worker_load: Array[int] = []
 var terrain_worker_cursor := 0
 var terrain_stream_timer := 0.0
+var terrain_chunk_build_timer := 0.0
 var terrain_chunks_total := CHUNKS_PER_AXIS * CHUNKS_PER_AXIS
 var terrain_chunks_completed := 0
 var squad_focus_target: CharacterBody3D
@@ -2580,7 +2581,10 @@ func _process(delta: float) -> void:
     if terrain_stream_timer >= 0.45:
         terrain_stream_timer = 0.0
         _queue_visible_terrain_chunks()
-    _dispatch_terrain_workers()
+    terrain_chunk_build_timer += delta
+    if terrain_chunk_build_timer >= 0.18:
+        terrain_chunk_build_timer = 0.0
+        _dispatch_terrain_workers()
     minimap_refresh_timer -= delta
     if minimap_refresh_timer <= 0.0:
         minimap_refresh_timer = 0.16
