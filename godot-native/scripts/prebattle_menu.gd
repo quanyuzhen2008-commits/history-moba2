@@ -72,9 +72,14 @@ func _create_shell(title_text: String, subtitle_text: String) -> void:
     panel.add_theme_stylebox_override("panel", panel_style)
     add_child(panel)
 
+    var panel_content := VBoxContainer.new()
+    panel_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    panel_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    panel_content.add_theme_constant_override("separation", 8)
+    panel.add_child(panel_content)
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    panel.add_child(scroll)
+    panel_content.add_child(scroll)
     page_root = VBoxContainer.new()
     page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     page_root.add_theme_constant_override("separation", 12)
@@ -82,7 +87,7 @@ func _create_shell(title_text: String, subtitle_text: String) -> void:
     footer_root = VBoxContainer.new()
     footer_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     footer_root.add_theme_constant_override("separation", 6)
-    panel.add_child(footer_root)
+    panel_content.add_child(footer_root)
 
     var title := Label.new()
     title.text = title_text
