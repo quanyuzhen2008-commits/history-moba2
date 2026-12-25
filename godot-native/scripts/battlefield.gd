@@ -1945,15 +1945,18 @@ func _build_town() -> void:
         var x := -300.0 + float(i) * 37.0
         var house_x := x
         if absf(x + 28.0) < 19.0:
-            house_x -= 20.0
+            house_x -= 24.0
         elif absf(x - 31.0) < 19.0:
-            house_x += 20.0
+            house_x += 24.0
         _create_building(Vector3(house_x, _terrain_height(house_x, 29.0), 29.0), Vector3(12.0 + float(i % 3) * 2.0, 6.2 + float(i % 3) * 3.1, 10.0), 0.18 + float(i % 4) * 0.16, 0.0)
         _create_building(Vector3(house_x, _terrain_height(house_x, -29.0), -29.0), Vector3(13.0 + float(i % 2) * 2.0, 6.2 + float(i % 2) * 3.1, 11.0), 0.22 + float(i % 3) * 0.18, 0.0)
         if i % 4 == 0:
             await get_tree().process_frame
     for i in range(8):
         var z := -280.0 + float(i) * 78.0
+        # Leave a clear building-free zone around the east-west junction.
+        if absf(z) < 65.0:
+            z = -90.0 if z < 0.0 else 90.0
         var left_x := -53.0
         var right_x := 56.0
         _create_building(Vector3(left_x, _terrain_height(left_x, z), z), Vector3(13, 6.2 + float(i % 2) * 3.1, 10), 0.35, 0.08)
