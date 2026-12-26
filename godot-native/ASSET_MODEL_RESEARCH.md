@@ -74,7 +74,7 @@ The following imported weapon models are now selected by the live infantry weapo
 
 | In-game profiles | Imported model | Calibration |
 |---|---|---|
-| AK-12, AK-74M, M4A1, HK416, SCAR-L, RPK-16, VSS, G36, AUG, PKM, M249, MG3 | `weapon-assault-rifle.glb` | 1.00×; right grip near (0, 0.12, -0.075); support near (0, 0.22, 0.28) |
+| AK-12, AK-74M, M4A1, HK416, SCAR-L, RPK-16, VSS, G36, AUG | `weapon-assault-rifle.glb` | 1.00×; right grip near (0, 0.12, -0.075); support near (0, 0.22, 0.28) |
 | MP5 | `weapon-submachine-gun.glb` | 1.00×; right grip near (0, 0.105, -0.065); support near (0, 0.17, 0.17) |
 | SVD, M110 | `weapon-sniper-rifle.glb` | 0.86×; right grip near (0, 0.075, -0.18); support near (0, 0.17, 0.30) |
 
@@ -83,4 +83,5 @@ The following imported weapon models are now selected by the live infantry weapo
 - First-person viewmodels now instantiate the same imported GLBs and include matching right/left hands and forearms.
 - The smoke test now requires the imported model, right-hand grip anchor, closed-grip metadata, active left-arm IK and first-person two-hand viewmodel nodes.
 - This is a structural and coordinate-calibration pass. Headless tests cannot prove pixel-perfect hand/mesh clearance on a physical phone; final visual confirmation still requires an in-game screenshot or device capture.
+- PKM, M249 and MG3 still use the generic assault-rifle GLB as a temporary visual placeholder; the current asset set has no dedicated LMG model, so these profiles are not yet visually accurate machine guns.
 - Pistol, pump shotgun, rocket launcher, grenade and knife GLBs remain packaged library assets; the current faction loadout does not yet expose those as selectable profiles.
