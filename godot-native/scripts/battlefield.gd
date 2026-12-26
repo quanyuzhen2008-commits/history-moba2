@@ -1110,6 +1110,17 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     weapon_root.position = Vector3(0.02, 0.015, -0.035)
     weapon_root.rotation = Vector3(0.0, PI, 0.0)
     weapon_root.scale = Vector3.ONE
+    # The right palm/fingers are placed from the actual pistol-grip anchor,
+    # so the hand follows the weapon grip rather than floating beside it.
+    var right_grip_anchor := Node3D.new()
+    right_grip_anchor.name = "WeaponRightGripAnchor"
+    right_grip_anchor.position = Vector3(0.0, -0.16, 0.17)
+    weapon_root.add_child(right_grip_anchor)
+    var right_hand_detail := right_attachment.get_node_or_null("FingerDetail_Right") as Node3D
+    if right_hand_detail != null:
+        right_hand_detail.transform = weapon_root.transform * right_grip_anchor.transform
+        right_hand_detail.set_meta("aligned_to_weapon_grip", true)
+    weapon_root.set_meta("right_hand_aligned_to_grip", right_hand_detail != null)
     var left_target := Node3D.new()
     left_target.name = "WeaponLeftGripTarget"
     weapon_root.add_child(left_target)
