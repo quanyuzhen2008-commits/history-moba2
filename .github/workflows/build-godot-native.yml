@@ -11,6 +11,7 @@ on:
     branches: [godot-native-prototype, godot-native-wip-0.10, fps-complete-rework-0.101-test]
     paths:
       - 'godot-native/**'
+      - 'godot-native/tools/**'
       - '.github/workflows/build-godot-native.yml'
       - 'frontline3d/ASSET_CREDITS.md'
   workflow_dispatch:
