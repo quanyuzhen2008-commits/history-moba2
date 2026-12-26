@@ -50,6 +50,7 @@ func _run_prebattle_test() -> void:
         quit(1)
         return
     var checked_grips := 0
+    var checked_skeleton_rigs := 0
     var checked_tanks := {}
     for record in spawned_units:
         var actor := record.get("actor") as Node3D
@@ -70,6 +71,13 @@ func _run_prebattle_test() -> void:
                     push_error("[PREBATTLE-SMOKE] Skeleton-bound weapon or left-arm IK node is missing")
                     quit(1)
                     return
+                var right_socket := skeletons[0].get_node("WeaponRightHandAttachment") as BoneAttachment3D
+                var left_ik := skeletons[0].get_node("WeaponLeftArmSkeletonIK") as SkeletonIK3D
+                if right_socket.bone_name.is_empty() or not left_ik.is_running() or rifle_visual.find_child("WeaponLeftGripTarget", true, false) == null:
+                    push_error("[PREBATTLE-SMOKE] Hand socket, active support-arm IK, or weapon grip target is not connected")
+                    quit(1)
+                    return
+                checked_skeleton_rigs += 1
             else:
                 if rifle_visual.get_node_or_null("LeftGlovedHand") == null or rifle_visual.get_node_or_null("RightGlovedHand") == null:
                     push_error("[PREBATTLE-SMOKE] Fallback rifle grip is missing visible hands")
@@ -95,6 +103,10 @@ func _run_prebattle_test() -> void:
             checked_tanks[variant] = true
     if checked_grips != 8:
         push_error("[PREBATTLE-SMOKE] Expected two-hand grip visuals on all 8 AI infantry, got %d" % checked_grips)
+        quit(1)
+        return
+    if checked_skeleton_rigs == 0:
+        push_error("[PREBATTLE-SMOKE] No AI soldier was bound to the actual humanoid skeleton IK rig")
         quit(1)
         return
 
