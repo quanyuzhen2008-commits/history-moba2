@@ -64,6 +64,10 @@ func _run_prebattle_test() -> void:
                 push_error("[PREBATTLE-SMOKE] AI infantry rifle is missing its two-hand grip rig")
                 quit(1)
                 return
+            if rifle_visual.get_node_or_null("ImportedWeaponModel") == null or not bool(rifle_visual.get_meta("uses_imported_weapon_model", false)):
+                push_error("[PREBATTLE-SMOKE] AI infantry is not using its imported weapon GLB")
+                quit(1)
+                return
             for trigger_node in ["PistolGrip", "TriggerGuardLeft", "TriggerGuardRight", "TriggerGuardBottom", "TriggerBlade"]:
                 if rifle_visual.find_child(trigger_node, true, false) == null:
                     push_error("[PREBATTLE-SMOKE] Rifle is missing detailed trigger component: " + trigger_node)
@@ -87,7 +91,7 @@ func _run_prebattle_test() -> void:
                     push_error("[PREBATTLE-SMOKE] Right hand is not using the closed, weapon-grip-aligned pose")
                     quit(1)
                     return
-                if rifle_visual.get_node_or_null("WeaponRightGripAnchor") == null:
+                if rifle_visual.find_child("WeaponRightGripAnchor", true, false) == null:
                     push_error("[PREBATTLE-SMOKE] Weapon is missing its authored right-hand grip anchor")
                     quit(1)
                     return
@@ -147,12 +151,12 @@ func _run_prebattle_test() -> void:
         return
 
     var fp_weapon_root := battlefield.get("first_person_weapon_root") as Node3D
-    if fp_weapon_root == null or not bool(fp_weapon_root.get_meta("has_two_hand_viewmodel_grip", false)):
-        push_error("[PREBATTLE-SMOKE] First-person weapon is missing its two-hand viewmodel grip")
+    if fp_weapon_root == null or not bool(fp_weapon_root.get_meta("has_two_hand_viewmodel_grip", false)) or not bool(fp_weapon_root.get_meta("uses_imported_weapon_model", false)):
+        push_error("[PREBATTLE-SMOKE] First-person weapon is missing its imported two-hand viewmodel grip")
         quit(1)
         return
     for fp_node in ["FP_RightHand", "FP_LeftHand", "FP_RightForearm", "FP_LeftForearm"]:
-        if fp_weapon_root.get_node_or_null(fp_node) == null:
+        if fp_weapon_root.find_child(fp_node, true, false) == null:
             push_error("[PREBATTLE-SMOKE] First-person grip component missing: " + fp_node)
             quit(1)
             return
