@@ -114,13 +114,16 @@ func _run_prebattle_test() -> void:
             checked_grips += 1
         elif String(record.get("kind", "")) == "TANK":
             var variant := String(record.get("vehicle_variant", ""))
-            var variant_root := actor.get_node_or_null("VehicleVariant_" + variant) as Node3D
-            if variant.is_empty() or variant_root == null:
-                push_error("[PREBATTLE-SMOKE] Battlefield tank is missing its dedicated vehicle variant")
+            if not ["T-72B3", "T-90M", "M1A1", "豹2A6"].has(variant):
+                push_error("[PREBATTLE-SMOKE] Battlefield tank has an unknown vehicle profile")
                 quit(1)
                 return
-            if not variant_root.scale.is_equal_approx(Vector3.ONE * 1.5):
-                push_error("[PREBATTLE-SMOKE] Tank variant detail kit is not at 1.5x scale")
+            # The current imported generic MBT is intentionally not decorated
+            # with procedural per-variant geometry. Verify the external model
+            # is present and renderable, and keep variant identity in gameplay data.
+            var tank_model := record.get("model") as Node3D
+            if tank_model == null or tank_model.find_children("*", "MeshInstance3D", true, false).is_empty():
+                push_error("[PREBATTLE-SMOKE] Tank is missing its imported external GLB mesh")
                 quit(1)
                 return
             var tank_collision := actor.get_node_or_null("VehicleCollisionShape3D") as CollisionShape3D
