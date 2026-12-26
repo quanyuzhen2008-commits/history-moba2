@@ -1039,10 +1039,6 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
         push_warning("[WEAPON-RIG] Required hand/arm bones not found. Bones: " + ", ".join(discovered))
         return false
 
-    var left_target := Node3D.new()
-    left_target.name = "WeaponLeftGripTarget"
-    actor.add_child(left_target)
-    left_target.global_position = weapon_root.to_global(Vector3(0.07, 0.0, -0.76))
     var left_pole := Node3D.new()
     left_pole.name = "WeaponLeftElbowPole"
     actor.add_child(left_pole)
@@ -1056,6 +1052,10 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     weapon_root.position = Vector3(0.02, 0.015, -0.035)
     weapon_root.rotation = Vector3(0.0, PI, 0.0)
     weapon_root.scale = Vector3.ONE
+    var left_target := Node3D.new()
+    left_target.name = "WeaponLeftGripTarget"
+    weapon_root.add_child(left_target)
+    left_target.position = Vector3(0.07, 0.0, -0.76)
 
     var left_ik := TwoBoneIK3D.new()
     left_ik.name = "WeaponLeftArmTwoBoneIK"
