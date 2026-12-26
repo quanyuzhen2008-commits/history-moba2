@@ -2109,7 +2109,7 @@ func _cached_unit_ground_height(unit: Dictionary, actor: Node3D, delta: float) -
         unit.ground_sample_timer = 0.08
         return sampled_height
     unit.ground_sample_timer = timer
-    return float(unit.get("ground_sample_y", _terrain_height(sample_position.x, sample_position.y)))
+    return float(unit.get("ground_sample_y", 0.0))
 
 
 func _terrain_height(x: float, z: float) -> float:
