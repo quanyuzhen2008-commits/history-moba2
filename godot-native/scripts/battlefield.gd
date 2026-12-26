@@ -776,7 +776,7 @@ func _deploy_mission_unit(kind: String) -> void:
     if is_instance_valid(selected_unit):
         origin = selected_unit.global_position
     var offset := Vector3(7.0 + float(units.size() % 3) * 2.8, 0.0, 8.0 + float(units.size() % 4) * 2.5)
-    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "tracked-ifv.glb"
+    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "armored-carrier-8x8.glb" if kind == "APC" else "tracked-ifv.glb"
     _spawn_unit(TEAM_RU, kind, origin + offset, model_file)
     selected_unit = units[-1].actor
     _refresh_hud()
@@ -1394,7 +1394,7 @@ func _spawn_garage_unit(kind: String) -> void:
                 break
     var origin := selected_unit.global_position if is_instance_valid(selected_unit) else Vector3(-12, 0, -12)
     var offset := Vector3(8.0 + float(units.size() % 3) * 3.0, 0, 8.0 + float(units.size() % 4) * 2.0)
-    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "tracked-ifv.glb"
+    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "armored-carrier-8x8.glb" if kind == "APC" else "tracked-ifv.glb"
     _spawn_unit(team, kind, origin + offset, model_file)
     selected_unit = units[-1].actor
     _refresh_hud()
@@ -3074,7 +3074,7 @@ func _spawn_units() -> void:
             var vehicle_x := side * (28.0 + float(vehicle_row) * 10.0)
             var vehicle_z := base_z + inward * (18.0 + float(vehicle_row) * 9.0)
             var vehicle_kind := "TANK" if vehicle_index % 3 == 0 else "IFV" if vehicle_index % 3 == 1 else "APC"
-            var vehicle_model := "main-battle-tank.glb" if vehicle_kind == "TANK" else "tracked-ifv.glb"
+            var vehicle_model := "main-battle-tank.glb" if vehicle_kind == "TANK" else "armored-carrier-8x8.glb" if vehicle_kind == "APC" else "tracked-ifv.glb"
             _spawn_unit(team, vehicle_kind, Vector3(vehicle_x, 0.0, vehicle_z), vehicle_model)
 
     var difficulty_index := int(match_config.get("difficulty_index", 0))
