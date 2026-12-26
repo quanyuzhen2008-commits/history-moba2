@@ -881,8 +881,7 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
     muzzle.position = Vector3(0.0, 0.025, -1.12)
     muzzle.material_override = metal
     first_person_weapon_root.add_child(muzzle)
-    _add_box_mesh(first_person_weapon_root, Vector3(0.10, 0.17, 0.12), Vector3(0.0, -0.16, 0.10), polymer)
-    _add_box_mesh(first_person_weapon_root, Vector3(0.045, 0.12, 0.05), Vector3(0.0, -0.10, -0.02), metal)
+    _add_rifle_trigger_detail(first_person_weapon_root, metal, polymer)
     _add_box_mesh(first_person_weapon_root, Vector3(0.045, 0.045, 0.12), Vector3(0.0, 0.035, -0.17), metal)
     var magazine_height := 0.30 if attachments.has("extended_mag") else 0.20
     _add_box_mesh(first_person_weapon_root, Vector3(0.12, magazine_height, 0.15), Vector3(0.0, -0.12 - magazine_height * 0.20, -0.10), polymer)
@@ -964,6 +963,7 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
     var magazine_length := 0.24 if profile in ["PKM", "M249", "MG3"] else 0.30 if profile in ["SVD", "M110"] else 0.23
     _add_box_mesh(visual, Vector3(0.095, magazine_length, 0.13), Vector3(0, -0.17, -0.12), wood if profile in ["AK-74M"] else polymer)
     _add_box_mesh(visual, Vector3(0.10, 0.13, 0.12), Vector3(0, -0.12, 0.20), polymer)
+    _add_rifle_trigger_detail(visual, metal, polymer)
     if attachments.has("optic_1x"):
         _add_box_mesh(visual, Vector3(0.16, 0.10, 0.22), Vector3(0, 0.20, -0.34), metal)
         _add_box_mesh(visual, Vector3(0.12, 0.12, 0.10), Vector3(0, 0.23, -0.34), _make_material(Color(0.12, 0.24, 0.20), 0.25))
@@ -1025,6 +1025,46 @@ func _find_skeleton_bone(skeleton: Skeleton3D, candidates: Array[String]) -> Str
     return ""
 
 
+func _add_soldier_hand_fingers(hand_attachment: BoneAttachment3D, side: String) -> void:
+    # Glove/palm silhouette and individually modeled finger joints follow each hand bone.
+    if hand_attachment.get_node_or_null("FingerDetail_" + side) != null:
+        return
+    var detail := Node3D.new()
+    detail.name = "FingerDetail_" + side
+    hand_attachment.add_child(detail)
+    var glove := _make_material(Color(0.075, 0.085, 0.073), 0.94)
+    var seam := _make_material(Color(0.12, 0.135, 0.11), 0.96)
+    var palm := _add_box_mesh(detail, Vector3(0.075, 0.025, 0.095), Vector3(0.0, -0.005, 0.018), glove)
+    palm.name = side + "GlovePalm"
+    for finger_index in range(4):
+        var x := -0.029 + float(finger_index) * 0.019
+        var spread := (float(finger_index) - 1.5) * 0.004
+        var proximal_start := Vector3(x, -0.018, 0.055 + spread)
+        var proximal_end := Vector3(x + spread, -0.052, 0.063 + spread)
+        var distal_end := Vector3(x + spread * 1.4, -0.079, 0.055 + spread)
+        _add_arm_segment(detail, proximal_start, proximal_end, 0.0085, glove, side + "Finger%d_Proximal" % finger_index)
+        _add_arm_segment(detail, proximal_end, distal_end, 0.0075, seam, side + "Finger%d_Distal" % finger_index)
+    _add_arm_segment(detail, Vector3(0.034, -0.012, 0.015), Vector3(0.052, -0.039, 0.043), 0.010, glove, side + "Thumb_Proximal")
+    _add_arm_segment(detail, Vector3(0.052, -0.039, 0.043), Vector3(0.043, -0.060, 0.065), 0.0085, seam, side + "Thumb_Distal")
+    hand_attachment.set_meta("has_individual_fingers", true)
+
+
+func _add_rifle_trigger_detail(parent: Node3D, metal: Material, polymer: Material) -> void:
+    # Separate pistol grip, U-shaped trigger guard and trigger blade.
+    var grip := _add_box_mesh(parent, Vector3(0.105, 0.19, 0.12), Vector3(0.0, -0.16, 0.17), polymer)
+    grip.name = "PistolGrip"
+    grip.rotation.x = -0.22
+    var guard_left := _add_box_mesh(parent, Vector3(0.012, 0.095, 0.012), Vector3(-0.045, -0.15, 0.075), metal)
+    guard_left.name = "TriggerGuardLeft"
+    var guard_right := _add_box_mesh(parent, Vector3(0.012, 0.095, 0.012), Vector3(0.045, -0.15, 0.075), metal)
+    guard_right.name = "TriggerGuardRight"
+    var guard_bottom := _add_box_mesh(parent, Vector3(0.09, 0.012, 0.012), Vector3(0.0, -0.198, 0.075), metal)
+    guard_bottom.name = "TriggerGuardBottom"
+    var trigger := _add_box_mesh(parent, Vector3(0.014, 0.055, 0.012), Vector3(0.0, -0.155, 0.065), metal)
+    trigger.name = "TriggerBlade"
+    trigger.rotation.z = -0.16
+
+
 func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     var skeleton_nodes := actor.find_children("*", "Skeleton3D", true, false)
     if skeleton_nodes.is_empty():
@@ -1051,6 +1091,12 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     right_attachment.name = "WeaponRightHandAttachment"
     right_attachment.bone_name = right_hand_name
     skeleton.add_child(right_attachment)
+    _add_soldier_hand_fingers(right_attachment, "Right")
+    var left_hand_attachment := BoneAttachment3D.new()
+    left_hand_attachment.name = "WeaponLeftHandFingerAttachment"
+    left_hand_attachment.bone_name = left_hand_name
+    skeleton.add_child(left_hand_attachment)
+    _add_soldier_hand_fingers(left_hand_attachment, "Left")
     # A Node can have only one parent. Detach the rifle from the actor before
     # moving it beneath the hand socket; otherwise it silently stays on the torso
     # and the IK target path resolves through the wrong hierarchy.
