@@ -3573,10 +3573,10 @@ func _physics_process(delta: float) -> void:
         var input_direction := Vector3.ZERO
         if direct_control and actor == selected_unit and kind == "INFANTRY":
             var raw := Vector3(-move_vector.x, 0, -move_vector.y)
-            if raw.length() > 0.05:
+            if raw.length_squared() > 0.0025:
                 input_direction = (Basis(Vector3.UP, camera_yaw) * raw).normalized()
             unit.has_target = false
-        elif direct_control and actor == selected_unit and kind != "INFANTRY" and move_vector.length() > 0.05:
+        elif direct_control and actor == selected_unit and kind != "INFANTRY" and move_vector.length_squared() > 0.0025:
             var raw_vehicle := Vector3(-move_vector.x, 0, -move_vector.y)
             input_direction = (Basis(Vector3.UP, camera_yaw) * raw_vehicle).normalized()
             unit.has_target = false
@@ -3616,13 +3616,13 @@ func _physics_process(delta: float) -> void:
         elif bool(unit.has_target):
             var to_goal: Vector3 = unit.target - actor.global_position
             to_goal.y = 0
-            if to_goal.length() > 1.0:
+            if to_goal.length_squared() > 1.0:
                 input_direction = to_goal.normalized()
             else:
                 unit.has_target = false
-        if input_direction.length() > 0.01:
+        if input_direction.length_squared() > 0.0001:
             input_direction = _apply_unit_avoidance(actor, input_direction, kind)
-        var moving := input_direction.length() > 0.01
+        var moving := input_direction.length_squared() > 0.0001
         if moving:
             if kind == "INFANTRY":
                 actor.rotation.y = lerp_angle(actor.rotation.y, atan2(input_direction.x, input_direction.z), minf(1.0, delta * 7.0))
@@ -3658,7 +3658,7 @@ func _physics_process(delta: float) -> void:
         else:
             actor.velocity.x = move_toward(actor.velocity.x, 0.0, float(unit.speed) * delta * 2.5)
             actor.velocity.z = move_toward(actor.velocity.z, 0.0, float(unit.speed) * delta * 2.5)
-            if actor.velocity.length() < 0.08:
+            if actor.velocity.length_squared() < 0.0064:
                 actor.velocity.x = 0.0
                 actor.velocity.z = 0.0
             if kind == "INFANTRY" and actor == selected_unit:
