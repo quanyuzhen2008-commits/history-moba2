@@ -48,7 +48,7 @@ var terrain_chunks_total := CHUNKS_PER_AXIS * CHUNKS_PER_AXIS
 var terrain_chunks_completed := 0
 var squad_focus_target: CharacterBody3D
 var squad_support_timer := 0.0
-var terrain_material: StandardMaterial3D
+var terrain_material: ShaderMaterial
 var stone_material: StandardMaterial3D
 var road_material: StandardMaterial3D
 var building_materials: Array[StandardMaterial3D] = []
@@ -239,24 +239,72 @@ func _load_visual_texture(resource_path: String) -> Texture2D:
 
 
 func _setup_materials() -> void:
-    terrain_material = StandardMaterial3D.new()
-    terrain_material.albedo_color = Color(1.0, 1.0, 1.0)
+    # Fully offline procedural soil shader: the native project does not ship
+    # the optional external dirt image set, so the battlefield must never fall
+    # back to a pale untextured plane.
+    terrain_material = ShaderMaterial.new()
+    var ground_shader := Shader.new()
+    ground_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec3 world_pos;
+varying vec3 ground_tint;
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+float value_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p) {
+    float value = 0.0;
+    float amplitude = 0.55;
+    for (int i = 0; i < 4; i++) {
+        value += value_noise(p) * amplitude;
+        p *= 2.03;
+        amplitude *= 0.48;
+    }
+    return value;
+}
+void vertex() {
+    vec4 wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
+    world_pos = wp.xyz;
+    ground_tint = COLOR.rgb;
+}
+void fragment() {
+    vec2 p = world_pos.xz;
+    float broad = fbm(p * 0.075);
+    float medium = fbm(p * 0.72);
+    float grain = value_noise(p * 7.5);
+    float fine = value_noise(p * 24.0);
+    float soil_mask = smoothstep(-0.035, 0.085, ground_tint.r - ground_tint.g);
+    vec3 grass_base = vec3(0.19, 0.245, 0.125);
+    vec3 soil_base = vec3(0.30, 0.205, 0.125);
+    vec3 base = mix(grass_base, soil_base, soil_mask);
+    base = mix(base * 0.78, base * 1.22, broad);
+    base *= 0.82 + medium * 0.34;
+    base *= 0.91 + grain * 0.18;
+    base += vec3(0.035, 0.026, 0.016) * (fine - 0.5);
+    base = mix(base, ground_tint, 0.20);
+    ALBEDO = clamp(base, vec3(0.035), vec3(0.62));
+    ROUGHNESS = 0.97;
+    METALLIC = 0.0;
+}
+"""
+    terrain_material.shader = ground_shader
     var dirt := _load_visual_texture("res://assets/textures/dirt_diff_4k.jpg")
-    var normal := _load_visual_texture("res://assets/textures/dirt_nor_dx_4k.jpg")
     var rough := _load_visual_texture("res://assets/textures/dirt_rough_4k.jpg")
     dirt_albedo_texture = dirt
     dirt_roughness_texture = rough
-    if dirt:
-        terrain_material.albedo_texture = dirt
-        terrain_material.uv1_scale = Vector3(22, 22, 1)
-    if normal:
-        terrain_material.normal_enabled = true
-        terrain_material.normal_texture = normal
-        terrain_material.normal_scale = 1.35
-    if rough:
-        terrain_material.roughness_texture = rough
-    terrain_material.roughness = 0.98
-    terrain_material.vertex_color_use_as_albedo = true
     tank_triplanar_shader = Shader.new()
     tank_triplanar_shader.code = """
 shader_type spatial;
@@ -2185,7 +2233,9 @@ func _build_terrain() -> void:
     slab_mesh.size = Vector3(MAP_SIZE, 5.0, MAP_SIZE)
     slab.mesh = slab_mesh
     slab.position.y = -4.0
-    slab.material_override = stone_material
+    # Soil-colored foundation prevents any unloaded terrain chunk from
+    # exposing a flat light-grey concrete plate during streaming.
+    slab.material_override = _make_material(Color(0.27, 0.185, 0.115), 0.99)
     add_child(slab)
     terrain_worker_load.clear()
     for worker_index in range(10):
