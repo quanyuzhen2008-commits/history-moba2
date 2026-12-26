@@ -42,7 +42,7 @@
       "label": "assault rifle",
       "source": "https://models.vinish.dev/weapons/assault-rifle.glb",
       "license": "CC-BY-4.0",
-      "runtime": "active third-person and first-person model for AK/M4/HK416/SCAR/G36/AUG/LMG/VSS profiles; right-hand grip and left-arm IK anchors"
+      "runtime": "active third-person and first-person model for AK/M4/HK416/SCAR/G36/AUG/RPK/VSS profiles; temporary generic placeholder for PKM/M249/MG3 until a dedicated LMG is added; right-hand grip and left-arm IK anchors"
     },
     {
       "file": "weapon-submachine-gun.glb",
