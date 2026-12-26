@@ -22,6 +22,8 @@ var mounted_soldier: CharacterBody3D
 var crew_camera := false
 var first_person_camera := true
 var units: Array[Dictionary] = []
+# Stable actor-ID lookup avoids repeated full-array scans in per-frame and combat paths.
+var unit_index_by_actor_id: Dictionary = {}
 var unit_spatial_grid: Dictionary = {}
 var camera_visibility_signature := ""
 var projectiles: Array[Dictionary] = []
@@ -1729,10 +1731,17 @@ func _dismount_vehicle() -> void:
     move_vector = Vector2.ZERO
 
 func _find_unit_record(actor: CharacterBody3D) -> Dictionary:
-    for unit in units:
-        if unit.actor == actor:
-            return unit
-    return {}
+    if not is_instance_valid(actor):
+        return {}
+    var actor_id := actor.get_instance_id()
+    var unit_index := int(unit_index_by_actor_id.get(actor_id, -1))
+    if unit_index < 0 or unit_index >= units.size():
+        return {}
+    var record: Dictionary = units[unit_index]
+    if record.get("actor") != actor:
+        unit_index_by_actor_id.erase(actor_id)
+        return {}
+    return record
 
 func _cycle_camera_mode(button: Button) -> void:
     camera_mode = (camera_mode + 1) % 3
@@ -3078,6 +3087,7 @@ func _create_landmark_fallback(file_name: String, position_value: Vector3, desir
 
 func _spawn_units() -> void:
     units.clear()
+    unit_index_by_actor_id.clear()
     var infantry_per_team := clampi(int(match_config.get("players_per_team", 8)), 4, 16)
     var vehicles_per_team := clampi(int(match_config.get("vehicles_per_team", 2)), 0, 4)
     for team in [TEAM_RU, TEAM_UA]:
@@ -3270,6 +3280,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
             variant = "M1A1" if allied_tank_count % 2 == 0 else "豹2A6"
         unit_record.vehicle_variant = variant
     units.append(unit_record)
+    unit_index_by_actor_id[actor.get_instance_id()] = units.size() - 1
     if kind == "INFANTRY":
         _refresh_weapon_visual(actor, default_infantry_weapon, [])
 
@@ -3791,7 +3802,13 @@ func _recall_selected_unit() -> void:
         if record.actor != selected_unit:
             continue
         var removed_actor: CharacterBody3D = record.actor
+        unit_index_by_actor_id.erase(removed_actor.get_instance_id())
         units.remove_at(i)
+        # Array indices after the removed slot shift left by one; keep the lookup exact.
+        for shifted_index in range(i, units.size()):
+            var shifted_actor := units[shifted_index].get("actor") as CharacterBody3D
+            if is_instance_valid(shifted_actor):
+                unit_index_by_actor_id[shifted_actor.get_instance_id()] = shifted_index
         removed_actor.queue_free()
         selected_unit = null
         for remaining in units:
@@ -3924,12 +3941,8 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
     return best
 func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     var actor: CharacterBody3D = source.actor
-    var source_index := -1
-    for unit_index in range(units.size()):
-        if units[unit_index].actor == actor:
-            source_index = unit_index
-            break
-    if source_index < 0:
+    var source_index := int(unit_index_by_actor_id.get(actor.get_instance_id(), -1))
+    if source_index < 0 or source_index >= units.size() or units[source_index].get("actor") != actor:
         return
     var source_record: Dictionary = units[source_index]
     if float(source_record.get("reload_timer", 0.0)) > 0.0:
