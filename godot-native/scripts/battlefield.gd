@@ -1290,6 +1290,10 @@ func _spawn_garage_vehicle_variant(variant: String) -> void:
     _refresh_loadout_status()
 
 func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
+    # Replacing a garage vehicle's variant must not stack duplicate armor kits.
+    for existing_detail in actor.get_children():
+        if String(existing_detail.name).begins_with("VehicleVariant_"):
+            existing_detail.queue_free()
     var detail_root := Node3D.new()
     detail_root.name = "VehicleVariant_" + variant
     actor.add_child(detail_root)
@@ -2956,9 +2960,21 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
     var scan_phase := fposmod(float(units.size()) * ai_scan_interval / 12.0, ai_scan_interval)
     var default_infantry_weapon := "AK-12" if team == TEAM_RU else "M4A1"
-    units.append({"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": default_infantry_weapon if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "ai_scan_timer": scan_phase, "cached_target": null, "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true})
+    var unit_record := {"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": default_infantry_weapon if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "ai_scan_timer": scan_phase, "cached_target": null, "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true}
+    if kind == "TANK":
+        var variant := "T-90M" if team == TEAM_RU else "M1A1"
+        if team == TEAM_UA:
+            var allied_tank_count := 0
+            for existing_unit in units:
+                if int(existing_unit.team) == TEAM_UA and String(existing_unit.kind) == "TANK":
+                    allied_tank_count += 1
+            variant = "M1A1" if allied_tank_count % 2 == 0 else "豹2A6"
+        unit_record.vehicle_variant = variant
+    units.append(unit_record)
     if kind == "INFANTRY":
         _refresh_weapon_visual(actor, default_infantry_weapon, [])
+    elif kind == "TANK":
+        _decorate_tank_variant(actor, String(unit_record.vehicle_variant))
 
 func _apply_tank_triplanar_materials(model: Node3D) -> void:
     if tank_triplanar_shader == null or dirt_albedo_texture == null or dirt_roughness_texture == null:
