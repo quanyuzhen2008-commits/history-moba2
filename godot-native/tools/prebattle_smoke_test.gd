@@ -64,6 +64,11 @@ func _run_prebattle_test() -> void:
                 push_error("[PREBATTLE-SMOKE] AI infantry rifle is missing its two-hand grip rig")
                 quit(1)
                 return
+            for trigger_node in ["PistolGrip", "TriggerGuardLeft", "TriggerGuardRight", "TriggerGuardBottom", "TriggerBlade"]:
+                if rifle_visual.find_child(trigger_node, true, false) == null:
+                    push_error("[PREBATTLE-SMOKE] Rifle is missing detailed trigger component: " + trigger_node)
+                    quit(1)
+                    return
             var rig_mode := String(actor.get_meta("weapon_rig_mode", ""))
             if rig_mode == "bone_attachment_skeleton_ik":
                 var skeletons := actor.find_children("*", "Skeleton3D", true, false)
@@ -72,6 +77,12 @@ func _run_prebattle_test() -> void:
                     quit(1)
                     return
                 var right_socket := skeletons[0].get_node("WeaponRightHandAttachment") as BoneAttachment3D
+                var left_finger_socket := skeletons[0].get_node_or_null("WeaponLeftHandFingerAttachment") as BoneAttachment3D
+                if right_socket.get_node_or_null("FingerDetail_Right") == null or left_finger_socket == null or left_finger_socket.get_node_or_null("FingerDetail_Left") == null:
+                    push_error("[PREBATTLE-SMOKE] Rigged soldier is missing individual fingers on one or both hands")
+                    quit(1)
+                    return
+                var right_ik := skeletons[0].get_node("WeaponRightHandAttachment") as BoneAttachment3D
                 var left_ik := skeletons[0].get_node("WeaponLeftArmSkeletonIK") as SkeletonIK3D
                 if right_socket.bone_name.is_empty() or not left_ik.is_running() or rifle_visual.find_child("WeaponLeftGripTarget", true, false) == null:
                     push_error("[PREBATTLE-SMOKE] Hand socket, active support-arm IK, or weapon grip target is not connected")
@@ -81,6 +92,10 @@ func _run_prebattle_test() -> void:
             else:
                 if rifle_visual.get_node_or_null("LeftGlovedHand") == null or rifle_visual.get_node_or_null("RightGlovedHand") == null:
                     push_error("[PREBATTLE-SMOKE] Fallback rifle grip is missing visible hands")
+                    quit(1)
+                    return
+                if rifle_visual.get_node_or_null("LeftFallbackFingerAnchor/FingerDetail_LeftFallback") == null or rifle_visual.get_node_or_null("RightFallbackFingerAnchor/FingerDetail_RightFallback") == null:
+                    push_error("[PREBATTLE-SMOKE] Fallback soldier is missing individual fingers")
                     quit(1)
                     return
             checked_grips += 1
