@@ -1025,7 +1025,10 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
         return
     var old_visual := actor.find_child("WeaponAttachmentVisual", true, false)
     if old_visual != null:
-        old_visual.queue_free()
+        var old_visual_parent := old_visual.get_parent()
+        if old_visual_parent != null:
+            old_visual_parent.remove_child(old_visual)
+        old_visual.free()
     var visual := Node3D.new()
     visual.name = "WeaponAttachmentVisual"
     # A compact procedural rifle sits in the soldier's hands; attachment pieces
