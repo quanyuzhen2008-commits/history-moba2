@@ -1199,6 +1199,19 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
         push_warning("[WEAPON-RIG] No Skeleton3D found; using fallback grip mesh.")
         return false
     var skeleton := skeleton_nodes[0] as Skeleton3D
+    # Remove the previous weapon rig before rebuilding it. Without this, every
+    # weapon switch leaves another hand socket and active support-arm IK behind.
+    for stale_name in ["WeaponRightHandAttachment", "WeaponLeftHandFingerAttachment", "WeaponLeftArmSkeletonIK"]:
+        var stale_node := skeleton.get_node_or_null(stale_name)
+        if stale_node != null:
+            if stale_node is SkeletonIK3D:
+                (stale_node as SkeletonIK3D).stop()
+            skeleton.remove_child(stale_node)
+            stale_node.free()
+    var stale_pole := actor.get_node_or_null("WeaponLeftElbowPole")
+    if stale_pole != null:
+        actor.remove_child(stale_pole)
+        stale_pole.free()
     var right_hand_name := _find_skeleton_bone(skeleton, ["RightHand", "hand_r", "Hand_R", "mixamorig:RightHand", "right_hand", "handright", "righthand", "bip01_r_hand", "r_hand"])
     var left_upper_name := _find_skeleton_bone(skeleton, ["LeftArm", "upperarm_l", "UpperArm_L", "mixamorig:LeftArm", "left_upper_arm", "upperarmleft", "leftupperarm", "bip01_l_upperarm", "l_upperarm"])
     var left_lower_name := _find_skeleton_bone(skeleton, ["LeftForeArm", "lowerarm_l", "LowerArm_L", "mixamorig:LeftForeArm", "left_forearm", "forearmleft", "leftforearm", "bip01_l_forearm", "l_forearm"])
