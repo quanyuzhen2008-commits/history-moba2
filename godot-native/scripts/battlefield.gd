@@ -2431,8 +2431,13 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     var start_x := -MAP_SIZE * 0.5 + float(cx) * CHUNK_SIZE
     var start_z := -MAP_SIZE * 0.5 + float(cz) * CHUNK_SIZE
     var scorched_material := _cached_detail_material("crater_scorch", Color(0.16, 0.145, 0.12), 1.0)
+    var scorch_edge_material := _cached_detail_material("crater_scorch_edge", Color(0.22, 0.19, 0.15), 1.0)
     var rim_material := _cached_detail_material("crater_rim", Color(0.31, 0.25, 0.18), 1.0)
     var debris_material := _cached_detail_material("crater_debris", Color(0.25, 0.23, 0.19), 1.0)
+    var bowl_surface := SurfaceTool.new()
+    bowl_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var edge_surface := SurfaceTool.new()
+    edge_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
     var lip_mesh := BoxMesh.new()
     lip_mesh.size = Vector3.ONE
     var rock_mesh := SphereMesh.new()
@@ -2443,6 +2448,7 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
     var lip_transforms: Array[Transform3D] = []
     var rock_transforms: Array[Transform3D] = []
     var debris_transforms: Array[Transform3D] = []
+    var has_crater := false
     for crater in crater_data:
         var px := float(crater.x)
         var pz := float(crater.z)
@@ -2450,35 +2456,53 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             continue
         if px < start_x or px >= start_x + CHUNK_SIZE or pz < start_z or pz >= start_z + CHUNK_SIZE:
             continue
+        has_crater = true
         var radius := float(crater.r)
-        var bowl_surface := SurfaceTool.new()
-        bowl_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
         var center := Vector3(px, _terrain_height(px, pz) + 0.045, pz)
-        for segment in range(96):
-            var a0 := TAU * float(segment) / 96.0
-            var a1 := TAU * float(segment + 1) / 96.0
-            var r0 := radius * (0.42 + 0.035 * sin(float(segment) * 2.7))
-            var r1 := radius * (0.42 + 0.035 * sin(float(segment + 1) * 2.7))
-            var p0 := Vector3(px + cos(a0) * r0, _terrain_height(px + cos(a0) * r0, pz + sin(a0) * r0) + 0.05, pz + sin(a0) * r0)
-            var p1 := Vector3(px + cos(a1) * r1, _terrain_height(px + cos(a1) * r1, pz + sin(a1) * r1) + 0.05, pz + sin(a1) * r1)
+        # Dark impact bowl follows the actual deformed terrain rather than
+        # appearing as a flat decal floating above the crater.
+        for segment in range(48):
+            var a0 := TAU * float(segment) / 48.0
+            var a1 := TAU * float(segment + 1) / 48.0
+            var r0 := radius * (0.62 + 0.018 * sin(float(segment) * 2.7))
+            var r1 := radius * (0.62 + 0.018 * sin(float(segment + 1) * 2.7))
+            var p0 := Vector3(px + cos(a0) * r0, 0.0, pz + sin(a0) * r0)
+            var p1 := Vector3(px + cos(a1) * r1, 0.0, pz + sin(a1) * r1)
+            p0.y = _terrain_height(p0.x, p0.z) + 0.055
+            p1.y = _terrain_height(p1.x, p1.z) + 0.055
             bowl_surface.add_vertex(center)
             bowl_surface.add_vertex(p1)
             bowl_surface.add_vertex(p0)
-        bowl_surface.generate_normals()
-        var bowl := MeshInstance3D.new()
-        bowl.mesh = bowl_surface.commit()
-        bowl.material_override = scorched_material
-        add_child(bowl)
-        for segment in range(48):
-            var angle := TAU * float(segment) / 48.0
-            var lip_radius := radius * (0.92 + rng.randf_range(-0.08, 0.12))
+            # Irregular darkened soil halo around the lip, built into one mesh
+            # per terrain chunk to avoid hundreds of extra scene nodes.
+            var inner0 := radius * (0.76 + 0.025 * sin(float(segment) * 1.9))
+            var inner1 := radius * (0.76 + 0.025 * sin(float(segment + 1) * 1.9))
+            var outer0 := radius * (1.08 + 0.035 * sin(float(segment) * 1.3))
+            var outer1 := radius * (1.08 + 0.035 * sin(float(segment + 1) * 1.3))
+            var q0 := Vector3(px + cos(a0) * inner0, 0.0, pz + sin(a0) * inner0)
+            var q1 := Vector3(px + cos(a1) * inner1, 0.0, pz + sin(a1) * inner1)
+            var r_out0 := Vector3(px + cos(a0) * outer0, 0.0, pz + sin(a0) * outer0)
+            var r_out1 := Vector3(px + cos(a1) * outer1, 0.0, pz + sin(a1) * outer1)
+            q0.y = _terrain_height(q0.x, q0.z) + 0.035
+            q1.y = _terrain_height(q1.x, q1.z) + 0.035
+            r_out0.y = _terrain_height(r_out0.x, r_out0.z) + 0.028
+            r_out1.y = _terrain_height(r_out1.x, r_out1.z) + 0.028
+            edge_surface.add_vertex(q0)
+            edge_surface.add_vertex(q1)
+            edge_surface.add_vertex(r_out0)
+            edge_surface.add_vertex(q1)
+            edge_surface.add_vertex(r_out1)
+            edge_surface.add_vertex(r_out0)
+        for segment in range(36):
+            var angle := TAU * float(segment) / 36.0
+            var lip_radius := radius * (0.94 + rng.randf_range(-0.07, 0.10))
             var lip_size := rng.randf_range(0.8, 1.8)
             var lip_height := rng.randf_range(0.25, 0.65)
             var lip_x := px + cos(angle) * lip_radius
             var lip_z := pz + sin(angle) * lip_radius
             var lip_basis := Basis.from_euler(Vector3(0.0, angle + rng.randf_range(-0.5, 0.5), 0.0)).scaled(Vector3(lip_size, lip_height, lip_size * 0.72))
             lip_transforms.append(Transform3D(lip_basis, Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z)))
-        for rock_index in range(20):
+        for rock_index in range(16):
             var rock_radius := rng.randf_range(0.22, 0.62)
             var rock_height := rock_radius * rng.randf_range(0.65, 1.25)
             var rock_angle := rng.randf_range(0.0, TAU)
@@ -2488,7 +2512,7 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var rock_scale := Vector3(rng.randf_range(0.7, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.7, 1.4))
             var rock_basis := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rock_angle, rng.randf_range(-0.5, 0.5))).scaled(Vector3(rock_radius * 2.0 * rock_scale.x, rock_height * 2.0 * rock_scale.y, rock_radius * 2.0 * rock_scale.z))
             rock_transforms.append(Transform3D(rock_basis, Vector3(rock_x, _terrain_height(rock_x, rock_z) + rock_radius * 0.35, rock_z)))
-        for debris_index in range(12):
+        for debris_index in range(10):
             var debris_angle := rng.randf_range(0.0, TAU)
             var debris_distance := rng.randf_range(radius * 0.55, radius * 1.42)
             var debris_x := px + cos(debris_angle) * debris_distance
@@ -2496,6 +2520,19 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var debris_size := rng.randf_range(0.25, 0.9)
             var debris_basis := Basis.from_euler(Vector3(0.0, debris_angle, 0.0)).scaled(Vector3(debris_size, debris_size * 0.35, debris_size * 0.8))
             debris_transforms.append(Transform3D(debris_basis, Vector3(debris_x, _terrain_height(debris_x, debris_z) + 0.12, debris_z)))
+    if has_crater:
+        bowl_surface.generate_normals()
+        var bowls := MeshInstance3D.new()
+        bowls.name = "CraterBowlBatch_%d_%d" % [cx, cz]
+        bowls.mesh = bowl_surface.commit()
+        bowls.material_override = scorched_material
+        add_child(bowls)
+        edge_surface.generate_normals()
+        var scorch_edges := MeshInstance3D.new()
+        scorch_edges.name = "CraterScorchEdgeBatch_%d_%d" % [cx, cz]
+        scorch_edges.mesh = edge_surface.commit()
+        scorch_edges.material_override = scorch_edge_material
+        add_child(scorch_edges)
     _add_multimesh_batch(lip_mesh, rim_material, lip_transforms, "CraterEarthLips")
     _add_multimesh_batch(rock_mesh, debris_material, rock_transforms, "CraterRocks")
     _add_multimesh_batch(debris_mesh, debris_material, debris_transforms, "CraterDebris")
