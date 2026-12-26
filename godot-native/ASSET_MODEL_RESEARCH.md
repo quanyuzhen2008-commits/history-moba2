@@ -1,31 +1,47 @@
-# Vehicle model asset research — 2026-12-26
+# Vehicle and weapon model assets — 2026-12-26
 
-This is a candidate list, not a claim that these files have already been imported into the game. Verify the current download, license, texture package, hierarchy, pivot/origin, and Android performance before replacing runtime assets.
+This file distinguishes models now included in the Android build pipeline from real-world vehicle candidates that remain pending. The asset downloader runs on GitHub Actions; binary models are included in generated project ZIP/APK artifacts rather than committed directly to Git.
 
-## M1A1 Abrams
+## Integrated in the build pipeline
 
-- Sketchfab: https://sketchfab.com/3d-models/abrams-m1a1-free-1b4a0b196df14e67bce38ed6fef7d944
-- Creator: Quasar.
-- Search listing reports 29k triangles and a Creative Commons Attribution license.
-- This is the first low-cost candidate to inspect. Download/import is still pending; preserve creator attribution in ASSET_CREDITS.md if used.
-- Alternative: https://www.artstation.com/marketplace/p/Bn9Mx/tank-m1a1-base-mesh-free-free-low-poly-3d-model (FBX/OBJ listed; standard-use license terms apply).
+### Active tank visual
+- Generic modern MBT by tevy.dev — pinned GLB LOD0, 2,059,476 bytes, 63,420 triangles, CC0 1.0.
+- Direct source: https://tevy.dev/models/main-battle-tank/v1/lod0.glb
+- Source dimensions: 3.784 × 4.449 × 9.680 m; +Y up, +Z forward.
+- Independent nodes: turret, gun, weapon station, three hatches, road wheels, sprockets and idlers.
+- SHA-256 is checked in CI against the publisher's metadata.
+- Used as the runtime main-battle-tank visual. This is a generic MBT, not an M1A1 or Leopard 2A6.
 
-## Leopard 2A6
+### Additional vehicle library
+- Vinish.dev 8x8 armoured carrier, 4x4 patrol vehicle and 6x6 cargo truck.
+- Original generic designs, not replicas of real military models.
+- CC BY 4.0; attribution is recorded in assets/ASSET_CREDITS.md.
+- The 8x8 carrier is assigned to APC deployment; the patrol vehicle and truck are packaged as additional assets.
 
-- Sketchfab: https://sketchfab.com/3d-models/leopard-2-a6-7cb23d5322df4b409a880de635826067
-- Creator: buh.
-- Search listing reports 119.8k triangles and a Creative Commons Attribution license; creator notes game optimization and recommends reducing textures to 2048px.
-- Free itch.io candidate: https://nekis5-3d.itch.io/leopard-2a6-3d-model
-- The itch.io package is listed as a 3.9 MB ZIP containing Blender and FBX files, optimized geometry, but no textures; its page states personal and commercial use allowed.
-- Download/import is still pending. The no-texture model needs project PBR materials before it can replace the current vehicle.
+### Weapon library
+- Vinish.dev pistol, assault rifle, submachine gun, pump shotgun, sniper rifle, rocket launcher, hand grenade and combat knife.
+- Generic original designs, not copies of named real firearms.
+- CC BY 4.0; attribution is recorded in assets/ASSET_CREDITS.md.
+- Included in the project asset library and imported by Godot CI. Existing faction weapon profiles and procedural first-person viewmodels remain active until each GLB has passed hand alignment, animation, sight alignment and firing/reload visual tests.
+
+## Real-world tank candidates still pending
+
+### M1A1 Abrams
+- User emailed abrams_m1a1_free.glb; Gmail attachment existence was confirmed, but the connector cannot extract this GLB attachment.
+- Public candidate: https://sketchfab.com/3d-models/abrams-m1a1-free-1b4a0b196df14e67bce38ed6fef7d944 (Quasar, about 29k triangles, CC BY).
+- Not yet obtained or imported.
+
+### Leopard 2A6
+- User emailed leopard_2_a6 (1).glb; Gmail attachment existence was confirmed, but the connector cannot extract this GLB attachment.
+- Public candidate: https://sketchfab.com/3d-models/leopard-2-a6-7cb23d5322df4b409a880de635826067 (buh, about 119.8k triangles, CC BY).
+- Alternative download page: https://aizity.com/assets/free-3d-model-download/leopard-2-a-6-3d-model (GLB advertised at 14 MB; page notes editorial/personal use and separate brand permission for commercial games).
+- Alternative FBX/Blender package: https://nekis5-3d.itch.io/leopard-2a6-3d-model (3.9 MB ZIP, no textures; page states personal and commercial use allowed).
+- Not yet obtained or imported.
 
 ## Integration gates
-
-1. Keep the current runtime GLB as a fallback until each candidate passes import.
-2. Check hull, turret, gun, tracks, road wheels, hatches, optics, and all material slots separately.
-3. Confirm turret and gun pivots are independent and animate correctly.
-4. Normalize model units/origin and keep the requested 3x prototype size consistent with collision and crew attachment points.
-5. Verify infantry hand sockets and support-hand IK on the imported soldier skeleton.
-6. Run Godot headless import/runtime smoke tests and Android export before shipping.
-
-No third-party model is copied into the repository by this research note. Attribution and the exact license text must be included before any asset is shipped.
+1. Keep the current tank collision shape independent from imported visual meshes.
+2. Validate hull bounds, node names, pivots, orientation and scale after Godot import.
+3. Test turret traverse, gun elevation, tracks/wheels, hatches and crew camera separately.
+4. Preserve the requested moderate 1.5x visual scale; do not apply the earlier rejected 3x enlargement.
+5. Run Godot headless import/runtime tests and Android export before distributing a new APK.
+6. Do not claim an emailed or public model has been integrated until its binary file is downloaded, validated and present in the build artifact.
