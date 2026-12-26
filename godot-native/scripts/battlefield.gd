@@ -3027,7 +3027,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
                 animation_player.play(idle_animation)
     var damage_visual := Node3D.new()
     damage_visual.name = "DamageState"
-    damage_visual.position = Vector3(0, 2.4, 0)
+    damage_visual.position = Vector3(0, 7.2 if kind == "TANK" else 2.4, 0)
     damage_visual.visible = false
     actor.add_child(damage_visual)
     var smoke_particles := GPUParticles3D.new()
@@ -3057,7 +3057,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     damage_visual.add_child(fire_light)
     var health_bar := Node3D.new()
     health_bar.name = "HealthBar"
-    health_bar.position = Vector3(0, 2.65 if kind == "INFANTRY" else 3.15, 0)
+    health_bar.position = Vector3(0, 2.65 if kind == "INFANTRY" else 9.45 if kind == "TANK" else 3.15, 0)
     actor.add_child(health_bar)
     var health_back := MeshInstance3D.new()
     var health_back_mesh := BoxMesh.new()
@@ -3278,7 +3278,7 @@ func _update_camera() -> void:
     if crew_camera and is_instance_valid(mounted_vehicle):
         _aim_vehicle_turret()
         var crew_look := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch))
-        camera.global_position = mounted_vehicle.global_position + Vector3(0.0, 2.35, 0.0) + crew_look * 0.15
+        camera.global_position = mounted_vehicle.global_position + Vector3(0.0, 7.05, 0.0) + crew_look * 0.45
         camera.look_at(camera.global_position + crew_look * 100.0, Vector3.UP)
         return
     if crew_camera:
