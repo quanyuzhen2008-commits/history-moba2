@@ -278,7 +278,9 @@ jobs:
           echo "Native APK bytes: $APK_BYTES"
           echo "Native APK MiB: $(awk -v n="$APK_BYTES" 'BEGIN {printf "%.2f", n/1048576}')"
           echo "Largest APK entries (uncompressed bytes):"
-          unzip -l godot-native/build/ordinary-frontline-v0.101.apk | sort -nr | head -n 18
+          unzip -l godot-native/build/ordinary-frontline-v0.101.apk > /tmp/apk-entries.txt
+          sort -nr /tmp/apk-entries.txt > /tmp/apk-entries-sorted.txt
+          head -n 18 /tmp/apk-entries-sorted.txt
           test "$APK_BYTES" -gt 500000
 
       - name: Upload native APK
