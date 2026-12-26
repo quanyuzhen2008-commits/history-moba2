@@ -3587,6 +3587,7 @@ func _physics_process(delta: float) -> void:
             if squad_stance == 1:
                 engage_distance = 26.0 if kind == "INFANTRY" else 42.0
             var engage_distance_sq := engage_distance * engage_distance
+            var fallback_distance_sq := 576.0 if kind == "INFANTRY" else 1764.0
             var cover_target := Vector3.ZERO
             if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.72:
                 var cover_scan_timer := float(unit.get("cover_scan_timer", 0.0)) - delta
@@ -3600,7 +3601,7 @@ func _physics_process(delta: float) -> void:
             if cover_target != Vector3.ZERO and actor.global_position.distance_squared_to(cover_target) > 4.0:
                 input_direction = (cover_target - actor.global_position).normalized()
                 input_direction.y = 0
-            elif squad_stance == 2 and distance_sq < pow(24.0 if kind == "INFANTRY" else 42.0, 2.0):
+            elif squad_stance == 2 and distance_sq < fallback_distance_sq:
                 input_direction = (actor.global_position - target.global_position).normalized()
                 input_direction.y = 0
             elif distance_sq > engage_distance_sq:
