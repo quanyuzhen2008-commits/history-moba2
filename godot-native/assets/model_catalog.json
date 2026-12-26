@@ -42,14 +42,14 @@
       "label": "assault rifle",
       "source": "https://models.vinish.dev/weapons/assault-rifle.glb",
       "license": "CC-BY-4.0",
-      "runtime": "asset library; not yet bound to active weapon viewmodel"
+      "runtime": "active third-person and first-person model for AK/M4/HK416/SCAR/G36/AUG/LMG/VSS profiles; right-hand grip and left-arm IK anchors"
     },
     {
       "file": "weapon-submachine-gun.glb",
       "label": "submachine gun",
       "source": "https://models.vinish.dev/weapons/submachine-gun.glb",
       "license": "CC-BY-4.0",
-      "runtime": "asset library; not yet bound to active weapon viewmodel"
+      "runtime": "active third-person and first-person model for MP5; calibrated right-hand grip and left-arm IK anchors"
     },
     {
       "file": "weapon-pump-shotgun.glb",
@@ -63,7 +63,7 @@
       "label": "sniper rifle",
       "source": "https://models.vinish.dev/weapons/sniper-rifle.glb",
       "license": "CC-BY-4.0",
-      "runtime": "asset library; not yet bound to active weapon viewmodel"
+      "runtime": "active third-person and first-person model for SVD/M110; 0.86x scale with calibrated grip and support anchors"
     },
     {
       "file": "weapon-rocket-launcher.glb",
