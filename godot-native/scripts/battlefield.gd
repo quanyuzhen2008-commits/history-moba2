@@ -3712,8 +3712,20 @@ func _physics_process(delta: float) -> void:
             target = cached_target
             if squad_command and is_instance_valid(squad_focus_target) and actor != selected_unit:
                 var focus_distance_sq := actor.global_position.distance_squared_to(squad_focus_target.global_position)
-                if focus_distance_sq < 58.0 * 58.0 and _has_line_of_sight(actor, squad_focus_target):
-                    target = squad_focus_target
+                if focus_distance_sq < 58.0 * 58.0:
+                    # Cache the expensive physics ray test briefly per soldier.
+                    # Squad focus remains responsive while avoiding one LOS ray per
+                    # soldier on every physics tick.
+                    var focus_los_timer := float(unit.get("squad_focus_los_timer", 0.0)) - delta
+                    var focus_has_los := bool(unit.get("squad_focus_has_los", false))
+                    if focus_los_timer <= 0.0 or unit.get("squad_focus_target_id", 0) != squad_focus_target.get_instance_id():
+                        focus_has_los = _has_line_of_sight(actor, squad_focus_target)
+                        focus_los_timer = 0.22
+                        unit.squad_focus_has_los = focus_has_los
+                        unit.squad_focus_target_id = squad_focus_target.get_instance_id()
+                    unit.squad_focus_los_timer = focus_los_timer
+                    if focus_has_los:
+                        target = squad_focus_target
         var input_direction := Vector3.ZERO
         if direct_control and actor == selected_unit and kind == "INFANTRY":
             var raw := Vector3(-move_vector.x, 0, -move_vector.y)
