@@ -4134,6 +4134,45 @@ func _has_line_of_sight(actor: CharacterBody3D, target: CharacterBody3D) -> bool
     return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
+func _cached_target_line_of_sight(actor: CharacterBody3D, target: CharacterBody3D) -> bool:
+    if not is_instance_valid(actor) or not is_instance_valid(target):
+        return false
+    var cache: Dictionary = actor.get_meta("target_los_cache", {})
+    var target_id := target.get_instance_id()
+    var now := elapsed
+    var source_position := actor.global_position
+    var target_position := target.global_position
+    var cached: Dictionary = cache.get(target_id, {})
+    if not cached.is_empty():
+        var age := now - float(cached.get("checked_at", -1.0))
+        var source_delta: Vector3 = source_position - cached.get("source_position", source_position)
+        var target_delta: Vector3 = target_position - cached.get("target_position", target_position)
+        # Recheck frequently, and immediately when either actor moves enough
+        # to plausibly change whether nearby cover blocks the shot.
+        if age < 0.28 and source_delta.length_squared() < 2.25 and target_delta.length_squared() < 2.25:
+            return bool(cached.get("visible", false))
+    var visible := _has_line_of_sight(actor, target)
+    cache[target_id] = {
+        "visible": visible,
+        "checked_at": now,
+        "source_position": source_position,
+        "target_position": target_position
+    }
+    # Keep the per-actor cache bounded as units and targets are removed.
+    if cache.size() > 24:
+        var oldest_id = null
+        var oldest_time := INF
+        for key in cache:
+            var checked := float(cache[key].get("checked_at", -1.0))
+            if checked < oldest_time:
+                oldest_time = checked
+                oldest_id = key
+        if oldest_id != null:
+            cache.erase(oldest_id)
+    actor.set_meta("target_los_cache", cache)
+    return visible
+
+
 func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, source_kind: String = "") -> CharacterBody3D:
     var best: CharacterBody3D
     var best_score_sq := pow(max_distance * 1.5, 2.0)
@@ -4158,7 +4197,7 @@ func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, 
         elif source_kind == "INFANTRY":
             role_weight = 0.82 if target_kind == "INFANTRY" else 1.12
         var weighted_distance_sq := distance_sq * role_weight * role_weight
-        if weighted_distance_sq < best_score_sq and _has_line_of_sight(actor, other):
+        if weighted_distance_sq < best_score_sq and _cached_target_line_of_sight(actor, other):
             best_score_sq = weighted_distance_sq
             best = other
     return best
