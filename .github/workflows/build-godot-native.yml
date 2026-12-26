@@ -155,6 +155,7 @@ jobs:
           PY
           # Explicit inventory check: all selected third-party GLBs must be real binary glTF files.
           python3 - <<'PY'
+          import hashlib
           from pathlib import Path
           required = [
               "main-battle-tank.glb", "armored-carrier-8x8.glb", "patrol-vehicle-4x4.glb", "cargo-truck-6x6.glb",
@@ -167,7 +168,12 @@ jobs:
               data = path.read_bytes()
               if len(data) < 50000 or data[:4] != b"glTF":
                   raise SystemExit(f"Invalid or truncated GLB: {name} ({len(data)} bytes)")
-              print(f"[MODEL-GLB] {name}: {len(data)} bytes")
+              if name == "main-battle-tank.glb":
+                  digest = hashlib.sha256(data).hexdigest()
+                  expected = "4040547a72700da85c00e046328aa1def6b01dee4a2086df9d33867686936fb8"
+                  if len(data) != 2059476 or digest != expected:
+                      raise SystemExit(f"Tevy MBT integrity check failed: {len(data)} bytes sha256={digest}")
+              print(f"[MODEL-GLB] {name}: {len(data)} bytes sha256={hashlib.sha256(data).hexdigest()}")
           PY
           # Godot's built-in glTF importer does not accept Meshopt compression or KHR mesh quantization.
           # Decode those source models to ordinary GLB while retaining mesh names/materials.
