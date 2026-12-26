@@ -338,13 +338,16 @@ func _setup_environment() -> void:
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.tonemap_exposure = 1.0
     env.ambient_light_energy = 0.82
-    env.ssao_enabled = true
-    env.ssao_radius = 2.4
-    env.ssao_intensity = 1.35
-    env.ssao_power = 1.45
-    env.ssil_enabled = true
-    env.ssil_radius = 5.0
-    env.ssil_intensity = 0.55
+    # SSAO/SSIL are only supported by Forward+; Android Mobile renderer ignores them.
+    # Keep the high-quality path on desktop without generating unsupported-feature warnings on mobile.
+    if RenderingServer.get_current_rendering_method() == "forward_plus":
+        env.ssao_enabled = true
+        env.ssao_radius = 2.4
+        env.ssao_intensity = 1.35
+        env.ssao_power = 1.45
+        env.ssil_enabled = true
+        env.ssil_radius = 5.0
+        env.ssil_intensity = 0.55
     env.glow_enabled = true
     env.glow_intensity = 0.32
     env.glow_strength = 0.72
@@ -1069,12 +1072,14 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     left_ik.name = "WeaponLeftArmSkeletonIK"
     left_ik.root_bone = left_upper_name
     left_ik.tip_bone = left_hand_name
-    left_ik.target_node = skeleton.get_path_to(left_target)
     left_ik.magnet = skeleton.to_local(left_pole.global_position)
     left_ik.use_magnet = true
     left_ik.max_iterations = 16
     left_ik.min_distance = 0.008
     skeleton.add_child(left_ik)
+    # SkeletonIK3D resolves target_node relative to the IK node, not the Skeleton3D.
+    # Build the path after parenting so the left hand target resolves correctly.
+    left_ik.target_node = left_ik.get_path_to(left_target)
     left_ik.start()
     weapon_root.set_meta("two_hand_grip", true)
     weapon_root.set_meta("rig_mode", "bone_attachment_skeleton_ik")
@@ -3056,10 +3061,10 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
         collision.position.y = 0.95
     else:
         var box_shape := BoxShape3D.new()
-        # Main battle tanks are intentionally 3x the previous prototype scale.
-        # Collision, visuals and crew camera are kept on the same world scale.
+        # Tank gameplay envelope is set to the requested 1.5x prototype scale.
+        # Collision, visuals and crew camera must use the same world scale.
         var vehicle_scale := 1.5 if kind == "TANK" else 1.0
-        # Keep the collider aligned with the enlarged 3x tank visual envelope.
+        # Keep the collider aligned with the 1.5x tank visual envelope.
         box_shape.size = Vector3(3.2, 2.8, 6.8) * vehicle_scale
         collision.shape = box_shape
         collision.position.y = 1.4 * vehicle_scale
