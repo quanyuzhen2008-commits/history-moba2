@@ -150,6 +150,49 @@ func _run_prebattle_test() -> void:
         quit(1)
         return
 
+    # Exercise all three imported long-gun families on one live rig and ensure
+    # switching models does not accumulate duplicate hand sockets or IK solvers.
+    var rig_test_actor: Node3D = null
+    for record in spawned_units:
+        if int(record.get("team", -1)) == 0 and String(record.get("kind", "")) == "INFANTRY":
+            rig_test_actor = record.get("actor") as Node3D
+            break
+    if rig_test_actor == null:
+        push_error("[PREBATTLE-SMOKE] No Russian infantry actor available for weapon-family test")
+        quit(1)
+        return
+    for test_profile in ["AK-12", "MP5", "SVD", "M110"]:
+        battlefield.call("_refresh_weapon_visual", rig_test_actor, test_profile, [])
+        battlefield.call("_refresh_first_person_weapon", test_profile, [])
+        await process_frame
+        var test_visual := rig_test_actor.get_node_or_null("WeaponAttachmentVisual") as Node3D
+        var test_model := test_visual.get_node_or_null("ImportedWeaponModel") as Node3D if test_visual != null else null
+        if test_model == null:
+            push_error("[PREBATTLE-SMOKE] Imported GLB missing for profile: " + test_profile)
+            quit(1)
+            return
+        var expected_scale := float(battlefield.call("_weapon_model_scale_for_profile", test_profile))
+        if not test_model.scale.is_equal_approx(Vector3.ONE * expected_scale):
+            push_error("[PREBATTLE-SMOKE] Imported weapon scale mismatch for profile: " + test_profile)
+            quit(1)
+            return
+        var test_skeletons := rig_test_actor.find_children("*", "Skeleton3D", true, false)
+        if test_skeletons.is_empty():
+            push_error("[PREBATTLE-SMOKE] Weapon-family test actor lost its Skeleton3D")
+            quit(1)
+            return
+        var right_sockets := test_skeletons[0].find_children("WeaponRightHandAttachment", "BoneAttachment3D", true, false)
+        var left_solvers := test_skeletons[0].find_children("WeaponLeftArmSkeletonIK", "SkeletonIK3D", true, false)
+        if right_sockets.size() != 1 or left_solvers.size() != 1:
+            push_error("[PREBATTLE-SMOKE] Weapon switching accumulated duplicate hand sockets or IK solvers")
+            quit(1)
+            return
+        var test_fp_root := battlefield.get("first_person_weapon_root") as Node3D
+        if not bool(test_fp_root.get_meta("uses_imported_weapon_model", false)) or test_fp_root.find_child("FP_RightHand", true, false) == null or test_fp_root.find_child("FP_LeftHand", true, false) == null:
+            push_error("[PREBATTLE-SMOKE] First-person weapon-family viewmodel is missing its imported model or hands")
+            quit(1)
+            return
+
     var fp_weapon_root := battlefield.get("first_person_weapon_root") as Node3D
     if fp_weapon_root == null or not bool(fp_weapon_root.get_meta("has_two_hand_viewmodel_grip", false)) or not bool(fp_weapon_root.get_meta("uses_imported_weapon_model", false)):
         push_error("[PREBATTLE-SMOKE] First-person weapon is missing its imported two-hand viewmodel grip")
