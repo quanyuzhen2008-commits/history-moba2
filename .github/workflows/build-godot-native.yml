@@ -83,7 +83,21 @@ jobs:
           set -euo pipefail
           mkdir -p godot-native/assets/models godot-native/assets/textures
           curl --fail --location --retry 3 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o godot-native/assets/models/infantry-soldier.glb
-          curl --fail --location --retry 3 'https://cdn.3dassets.dev/assets/23667/v1/model.glb' -o godot-native/assets/models/main-battle-tank.glb
+          # Tevy generic MBT: CC0 1.0, pinned LOD0, named turret/gun/hatches/wheels.
+          curl --fail --location --retry 3 'https://tevy.dev/models/main-battle-tank/v1/lod0.glb' -o godot-native/assets/models/main-battle-tank.glb
+          # Additional CC BY 4.0 vehicle models by vinish.dev (original designs, not real-world replicas).
+          curl --fail --location --retry 3 'https://models.vinish.dev/military/apc-8x8.glb' -o godot-native/assets/models/armored-carrier-8x8.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/military/mrap-4x4.glb' -o godot-native/assets/models/patrol-vehicle-4x4.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/military/cargo-truck-6x6.glb' -o godot-native/assets/models/cargo-truck-6x6.glb
+          # CC BY 4.0 generic game-ready weapon models by vinish.dev.
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/pistol.glb' -o godot-native/assets/models/weapon-pistol.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/assault-rifle.glb' -o godot-native/assets/models/weapon-assault-rifle.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/submachine-gun.glb' -o godot-native/assets/models/weapon-submachine-gun.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/pump-shotgun.glb' -o godot-native/assets/models/weapon-pump-shotgun.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/sniper-rifle.glb' -o godot-native/assets/models/weapon-sniper-rifle.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/rocket-launcher.glb' -o godot-native/assets/models/weapon-rocket-launcher.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/hand-grenade.glb' -o godot-native/assets/models/weapon-hand-grenade.glb
+          curl --fail --location --retry 3 'https://models.vinish.dev/weapons/combat-knife.glb' -o godot-native/assets/models/weapon-combat-knife.glb
           curl --fail --location --retry 3 'https://tevy.dev/models/tracked-infantry-fighting-vehicle/v1/lod0.glb' -o godot-native/assets/models/tracked-ifv.glb
           curl --fail --location --retry 3 'https://tevy.dev/models/ruined-apartment-shell/v2/lod0.glb' -o godot-native/assets/models/ruined-apartment-shell.glb
           curl --fail --location --retry 3 'https://tevy.dev/models/military-guard-tower/v1/lod0.glb' -o godot-native/assets/models/military-guard-tower.glb
@@ -138,6 +152,22 @@ jobs:
               if dimensions is None or min(dimensions) < 4096:
                   raise SystemExit(f"Texture failed 4K validation: {path} {dimensions}")
               print(f"[TEXTURE-4K] {os.path.basename(path)} {dimensions[0]}x{dimensions[1]} {len(data)} bytes")
+          PY
+          # Explicit inventory check: all selected third-party GLBs must be real binary glTF files.
+          python3 - <<'PY'
+          from pathlib import Path
+          required = [
+              "main-battle-tank.glb", "armored-carrier-8x8.glb", "patrol-vehicle-4x4.glb", "cargo-truck-6x6.glb",
+              "weapon-pistol.glb", "weapon-assault-rifle.glb", "weapon-submachine-gun.glb", "weapon-pump-shotgun.glb",
+              "weapon-sniper-rifle.glb", "weapon-rocket-launcher.glb", "weapon-hand-grenade.glb", "weapon-combat-knife.glb",
+          ]
+          root = Path("godot-native/assets/models")
+          for name in required:
+              path = root / name
+              data = path.read_bytes()
+              if len(data) < 50000 or data[:4] != b"glTF":
+                  raise SystemExit(f"Invalid or truncated GLB: {name} ({len(data)} bytes)")
+              print(f"[MODEL-GLB] {name}: {len(data)} bytes")
           PY
           # Godot's built-in glTF importer does not accept Meshopt compression or KHR mesh quantization.
           # Decode those source models to ordinary GLB while retaining mesh names/materials.
