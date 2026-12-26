@@ -1533,6 +1533,57 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
         _add_box_mesh(detail_root, Vector3(0.42, 0.18, 0.62), Vector3(exhaust_side * 0.92, 1.48, 2.36), rubber)
         _add_box_mesh(detail_root, Vector3(0.12, 0.12, 0.72), Vector3(exhaust_side * 1.92, 0.82, 2.48), edge_metal)
 
+    # Model-specific sighting and weapon fittings. These are separate meshes so
+    # the Abrams and Leopard silhouettes do not collapse into a recolored generic tank.
+    var glass_lens := _make_material(Color(0.12, 0.28, 0.24), 0.18)
+    var barrel_sleeve := _make_material(Color(0.24, 0.25, 0.22), 0.76)
+    var coax_barrel := MeshInstance3D.new()
+    var coax_mesh := CylinderMesh.new()
+    coax_mesh.top_radius = 0.035
+    coax_mesh.bottom_radius = 0.035
+    coax_mesh.height = 1.28
+    coax_barrel.mesh = coax_mesh
+    coax_barrel.rotation.x = PI * 0.5
+    coax_barrel.position = Vector3(-0.36, 2.12, -1.78)
+    coax_barrel.material_override = dark_metal
+    detail_root.add_child(coax_barrel)
+    if variant == "M1A1":
+        # Abrams: angular bustle, thermal sleeve, commander's cupola and CITV-style optic.
+        _add_box_mesh(detail_root, Vector3(1.72, 0.48, 1.52), Vector3(0.0, 2.12, 1.52), armor)
+        _add_box_mesh(detail_root, Vector3(0.56, 0.18, 0.64), Vector3(-0.62, 2.57, -0.32), dark_metal)
+        _add_box_mesh(detail_root, Vector3(0.34, 0.28, 0.32), Vector3(0.76, 2.66, -0.62), glass_lens)
+        var sleeve := MeshInstance3D.new()
+        var sleeve_mesh := CylinderMesh.new()
+        sleeve_mesh.top_radius = 0.19
+        sleeve_mesh.bottom_radius = 0.19
+        sleeve_mesh.height = 0.78
+        sleeve.mesh = sleeve_mesh
+        sleeve.rotation.x = PI * 0.5
+        sleeve.position = Vector3(0.0, 2.15, -1.20)
+        sleeve.material_override = barrel_sleeve
+        detail_root.add_child(sleeve)
+        for antenna_side in [-1.0, 1.0]:
+            var antenna := _add_box_mesh(detail_root, Vector3(0.025, 1.18, 0.025), Vector3(antenna_side * 0.82, 3.12, 0.62), dark_metal)
+            antenna.rotation.z = antenna_side * -0.035
+    elif variant == "豹2A6":
+        # Leopard 2A6: longer L/55 gun profile, wedge-shaped cheeks and rear bustle.
+        _add_box_mesh(detail_root, Vector3(1.96, 0.42, 1.72), Vector3(0.0, 2.08, 1.62), armor)
+        _add_box_mesh(detail_root, Vector3(0.46, 0.24, 0.46), Vector3(0.88, 2.56, -0.54), glass_lens)
+        _add_box_mesh(detail_root, Vector3(0.48, 0.20, 0.52), Vector3(-0.84, 2.52, -0.42), dark_metal)
+        var muzzle_ring := MeshInstance3D.new()
+        var ring_mesh := CylinderMesh.new()
+        ring_mesh.top_radius = 0.15
+        ring_mesh.bottom_radius = 0.15
+        ring_mesh.height = 0.16
+        muzzle_ring.mesh = ring_mesh
+        muzzle_ring.rotation.x = PI * 0.5
+        muzzle_ring.position = Vector3(0.0, 2.15, -3.22)
+        muzzle_ring.material_override = edge_metal
+        detail_root.add_child(muzzle_ring)
+        for antenna_side in [-1.0, 1.0]:
+            var antenna := _add_box_mesh(detail_root, Vector3(0.025, 1.10, 0.025), Vector3(antenna_side * 0.96, 3.05, 0.58), dark_metal)
+            antenna.rotation.z = antenna_side * -0.03
+
 func _aim_vehicle_turret() -> void:
     if not is_instance_valid(mounted_vehicle):
         return
@@ -3002,9 +3053,10 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
         # Main battle tanks are intentionally 3x the previous prototype scale.
         # Collision, visuals and crew camera are kept on the same world scale.
         var vehicle_scale := 3.0 if kind == "TANK" else 1.0
-        box_shape.size = Vector3(2.8, 2.5, 6.0) * vehicle_scale
+        # Keep the collider aligned with the enlarged 3x tank visual envelope.
+        box_shape.size = Vector3(3.2, 2.8, 6.8) * vehicle_scale
         collision.shape = box_shape
-        collision.position.y = 1.25 * vehicle_scale
+        collision.position.y = 1.4 * vehicle_scale
     actor.add_child(collision)
     var model := _load_child_model(actor, model_file, kind)
     if model == null:
@@ -3151,6 +3203,7 @@ func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3
     if kind == "TANK":
         _apply_tank_triplanar_materials(model)
     # Tank visual bounds are tripled relative to the old 3.2 x 2.8 x 6.8 prototype.
+    # Tank dimensions remain at least 3x the former 3.2 x 2.8 x 6.8 prototype.
     var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(9.6, 8.4, 20.4) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
     var combined := AABB()
     var has_bounds := false
