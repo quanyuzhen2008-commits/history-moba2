@@ -871,6 +871,58 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
     var metal := _make_material(Color(0.065, 0.075, 0.072), 0.62)
     var polymer := _make_material(Color(0.13, 0.145, 0.13), 0.88)
     var glass := _make_material(Color(0.10, 0.24, 0.22, 0.78), 0.18)
+    # Use the imported low-poly GLB as the real viewmodel. All selected assets
+    # share a +Z barrel axis; rotate once so the muzzle points down camera -Z.
+    var imported_path := _weapon_model_path_for_profile(profile)
+    if ResourceLoader.exists(imported_path):
+        var imported_packed := load(imported_path) as PackedScene
+        if imported_packed != null:
+            var imported_model := imported_packed.instantiate() as Node3D
+            if imported_model != null:
+                imported_model.name = "ImportedWeaponViewModel"
+                imported_model.rotation.y = PI
+                imported_model.scale = Vector3.ONE * _weapon_model_scale_for_profile(profile)
+                imported_model.position = Vector3(0.0, -0.16, 0.0)
+                first_person_weapon_root.add_child(imported_model)
+                var sleeve := _make_material(Color(0.19, 0.22, 0.18), 0.96)
+                var grip_anchor := _weapon_grip_anchor_for_profile(profile)
+                var support_anchor := _weapon_support_anchor_for_profile(profile)
+                _add_arm_segment(imported_model, Vector3(0.34, -0.28, 0.02), grip_anchor, 0.075, sleeve, "FP_RightForearm")
+                var right_hand := Node3D.new()
+                right_hand.name = "FP_RightHand"
+                imported_model.add_child(right_hand)
+                _add_soldier_hand_fingers(right_hand, "FP_Right")
+                right_hand.position = grip_anchor
+                _add_arm_segment(imported_model, Vector3(-0.32, -0.30, 0.04), support_anchor, 0.073, sleeve, "FP_LeftForearm")
+                var left_hand := Node3D.new()
+                left_hand.name = "FP_LeftHand"
+                imported_model.add_child(left_hand)
+                _add_soldier_hand_fingers(left_hand, "FP_Left")
+                left_hand.position = support_anchor
+                if attachments.has("optic_1x"):
+                    _add_box_mesh(imported_model, Vector3(0.10, 0.055, 0.12), Vector3(0.0, 0.30, 0.06), metal)
+                    _add_box_mesh(imported_model, Vector3(0.075, 0.045, 0.018), Vector3(0.0, 0.31, 0.12), glass)
+                elif attachments.has("optic_4x"):
+                    _add_box_mesh(imported_model, Vector3(0.09, 0.075, 0.24), Vector3(0.0, 0.31, 0.06), metal)
+                    _add_box_mesh(imported_model, Vector3(0.07, 0.055, 0.02), Vector3(0.0, 0.31, 0.18), glass)
+                if attachments.has("suppressor"):
+                    var suppressor := MeshInstance3D.new()
+                    var suppressor_mesh := CylinderMesh.new()
+                    suppressor_mesh.top_radius = 0.035
+                    suppressor_mesh.bottom_radius = 0.035
+                    suppressor_mesh.height = 0.18
+                    suppressor.mesh = suppressor_mesh
+                    suppressor.rotation.x = PI * 0.5
+                    suppressor.position = Vector3(0.0, 0.22, 0.53)
+                    suppressor.material_override = metal
+                    imported_model.add_child(suppressor)
+                elif attachments.has("compensator"):
+                    _add_box_mesh(imported_model, Vector3(0.07, 0.06, 0.08), Vector3(0.0, 0.22, 0.48), metal)
+                if attachments.has("laser"):
+                    _add_box_mesh(imported_model, Vector3(0.045, 0.04, 0.09), Vector3(0.065, 0.12, 0.20), metal)
+                first_person_weapon_root.set_meta("has_two_hand_viewmodel_grip", true)
+                first_person_weapon_root.set_meta("uses_imported_weapon_model", true)
+                return
     var length := 0.92
     if profile in ["PKM", "M249", "MG3", "SVD", "M110"]:
         length = 1.12
