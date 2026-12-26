@@ -932,7 +932,6 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
     visual.position = Vector3(0.10, 1.22, -0.28)
     visual.rotation.x = -0.08
     actor.add_child(visual)
-    _build_two_hand_weapon_grip(visual, actor)
     var metal := _make_material(Color(0.075, 0.085, 0.082), 0.66)
     var polymer := _make_material(Color(0.16, 0.17, 0.15), 0.9)
     var rail := _make_material(Color(0.045, 0.05, 0.048), 0.72)
@@ -994,6 +993,77 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
         for side in [-1.0, 1.0]:
             var leg := _add_box_mesh(visual, Vector3(0.035, 0.28, 0.04), Vector3(side * 0.07, -0.14, -0.78), metal)
             leg.rotation.x = -0.24
+    if not _setup_soldier_weapon_skeleton(actor, visual):
+        # Keep a visible two-arm grip only for rigs whose source skeleton lacks
+        # usable upper-arm / forearm / hand bones.
+        _build_two_hand_weapon_grip(visual, actor)
+
+
+func _find_skeleton_bone(skeleton: Skeleton3D, candidates: Array[String]) -> String:
+    for candidate in candidates:
+        var index := skeleton.find_bone(candidate)
+        if index >= 0:
+            return candidate
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := String(skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("mixamorig_", "")
+        for candidate in candidates:
+            var normalized := candidate.to_lower().replace("mixamorig:", "").replace("mixamorig_", "")
+            if bone_name == normalized or bone_name.ends_with(normalized):
+                return String(skeleton.get_bone_name(bone_index))
+    return ""
+
+
+func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
+    var skeleton_nodes := actor.find_children("*", "Skeleton3D", true, false)
+    if skeleton_nodes.is_empty():
+        push_warning("[WEAPON-RIG] No Skeleton3D found; using fallback grip mesh.")
+        return false
+    var skeleton := skeleton_nodes[0] as Skeleton3D
+    var right_hand_name := _find_skeleton_bone(skeleton, ["RightHand", "hand_r", "Hand_R", "mixamorig:RightHand", "right_hand"])
+    var left_upper_name := _find_skeleton_bone(skeleton, ["LeftArm", "upperarm_l", "UpperArm_L", "mixamorig:LeftArm", "left_upper_arm"])
+    var left_lower_name := _find_skeleton_bone(skeleton, ["LeftForeArm", "lowerarm_l", "LowerArm_L", "mixamorig:LeftForeArm", "left_forearm"])
+    var left_hand_name := _find_skeleton_bone(skeleton, ["LeftHand", "hand_l", "Hand_L", "mixamorig:LeftHand", "left_hand"])
+    if right_hand_name.is_empty() or left_upper_name.is_empty() or left_lower_name.is_empty() or left_hand_name.is_empty():
+        var discovered: Array[String] = []
+        for bone_index in range(skeleton.get_bone_count()):
+            discovered.append(String(skeleton.get_bone_name(bone_index)))
+        push_warning("[WEAPON-RIG] Required hand/arm bones not found. Bones: " + ", ".join(discovered))
+        return false
+
+    var left_target := Node3D.new()
+    left_target.name = "WeaponLeftGripTarget"
+    actor.add_child(left_target)
+    left_target.global_position = weapon_root.to_global(Vector3(0.07, 0.0, -0.76))
+    var left_pole := Node3D.new()
+    left_pole.name = "WeaponLeftElbowPole"
+    actor.add_child(left_pole)
+    left_pole.global_position = actor.global_position + Vector3(-0.42, 1.18, 0.28)
+
+    var right_attachment := BoneAttachment3D.new()
+    right_attachment.name = "WeaponRightHandAttachment"
+    right_attachment.bone_name = right_hand_name
+    skeleton.add_child(right_attachment)
+    right_attachment.add_child(weapon_root)
+    weapon_root.position = Vector3(0.02, 0.015, -0.035)
+    weapon_root.rotation = Vector3(0.0, PI, 0.0)
+    weapon_root.scale = Vector3.ONE
+
+    var left_ik := TwoBoneIK3D.new()
+    left_ik.name = "WeaponLeftArmTwoBoneIK"
+    left_ik.set_setting_count(1)
+    left_ik.set_root_bone_name(0, left_upper_name)
+    left_ik.set_middle_bone_name(0, left_lower_name)
+    left_ik.set_end_bone_name(0, left_hand_name)
+    left_ik.set_target_node(0, skeleton.get_path_to(left_target))
+    left_ik.set_pole_node(0, skeleton.get_path_to(left_pole))
+    left_ik.set_pole_direction_vector(0, Vector3(0.0, 0.0, 1.0))
+    skeleton.add_child(left_ik)
+    left_ik.set("influence", 1.0)
+    weapon_root.set_meta("two_hand_grip", true)
+    weapon_root.set_meta("rig_mode", "bone_attachment_two_bone_ik")
+    actor.set_meta("weapon_rig_mode", "bone_attachment_two_bone_ik")
+    print("[WEAPON-RIG] Weapon attached to ", right_hand_name, "; left arm IK ", left_upper_name, " -> ", left_lower_name, " -> ", left_hand_name)
+    return true
 
 
 func _add_arm_segment(parent: Node3D, start_point: Vector3, end_point: Vector3, radius: float, material: Material, node_name: String) -> MeshInstance3D:
