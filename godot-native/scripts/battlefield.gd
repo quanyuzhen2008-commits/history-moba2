@@ -1034,6 +1034,30 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
     visual.position = Vector3(0.10, 1.22, -0.28)
     visual.rotation.x = -0.08
     actor.add_child(visual)
+    visual.set_meta("weapon_profile", profile)
+    # Bind the imported GLB to the soldier's actual hand skeleton. The profile
+    # table supplies separate grip/support points for rifle, SMG and marksman rifle.
+    var imported_path := _weapon_model_path_for_profile(profile)
+    if ResourceLoader.exists(imported_path):
+        var imported_packed := load(imported_path) as PackedScene
+        if imported_packed != null:
+            var imported_model := imported_packed.instantiate() as Node3D
+            if imported_model != null:
+                imported_model.name = "ImportedWeaponModel"
+                imported_model.scale = Vector3.ONE * _weapon_model_scale_for_profile(profile)
+                visual.add_child(imported_model)
+                var imported_metal := _make_material(Color(0.075, 0.085, 0.082), 0.66)
+                if attachments.has("optic_1x"):
+                    _add_box_mesh(imported_model, Vector3(0.10, 0.055, 0.12), Vector3(0.0, 0.30, 0.06), imported_metal)
+                elif attachments.has("optic_4x"):
+                    _add_box_mesh(imported_model, Vector3(0.09, 0.075, 0.24), Vector3(0.0, 0.31, 0.06), imported_metal)
+                if attachments.has("suppressor"):
+                    _add_box_mesh(imported_model, Vector3(0.07, 0.07, 0.18), Vector3(0.0, 0.22, 0.55), imported_metal)
+                if attachments.has("laser"):
+                    _add_box_mesh(imported_model, Vector3(0.045, 0.04, 0.09), Vector3(0.065, 0.12, 0.20), imported_metal)
+                visual.set_meta("uses_imported_weapon_model", true)
+                _setup_soldier_weapon_skeleton(actor, visual)
+                return
     var metal := _make_material(Color(0.075, 0.085, 0.082), 0.66)
     var polymer := _make_material(Color(0.16, 0.17, 0.15), 0.9)
     var rail := _make_material(Color(0.045, 0.05, 0.048), 0.72)
