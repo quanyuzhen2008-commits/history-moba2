@@ -1064,7 +1064,7 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     left_ik.root_bone = left_upper_name
     left_ik.tip_bone = left_hand_name
     left_ik.target_node = skeleton.get_path_to(left_target)
-    left_ik.magnet = left_pole.global_position - skeleton.global_position
+    left_ik.magnet = skeleton.to_local(left_pole.global_position)
     left_ik.use_magnet = true
     left_ik.max_iterations = 16
     left_ik.min_distance = 0.008
