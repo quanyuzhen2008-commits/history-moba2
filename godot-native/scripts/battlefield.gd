@@ -1255,7 +1255,10 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
         weapon_root.add_child(left_target)
     var right_hand_detail := right_attachment.get_node_or_null("FingerDetail_Right") as Node3D
     if right_hand_detail != null:
-        right_hand_detail.transform = weapon_root.transform * right_grip_anchor.transform
+        var grip_frame := weapon_root.transform
+        if imported_model != null:
+            grip_frame = weapon_root.transform * imported_model.transform
+        right_hand_detail.transform = grip_frame * right_grip_anchor.transform
         right_hand_detail.set_meta("aligned_to_weapon_grip", true)
     weapon_root.set_meta("right_hand_aligned_to_grip", right_hand_detail != null)
 
