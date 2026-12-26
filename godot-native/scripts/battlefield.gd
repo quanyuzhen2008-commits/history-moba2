@@ -833,6 +833,36 @@ func _refresh_loadout_status() -> void:
             return
 
 
+func _weapon_model_path_for_profile(profile: String) -> String:
+    if profile == "MP5":
+        return "res://assets/models/weapon-submachine-gun.glb"
+    if profile in ["SVD", "M110"]:
+        return "res://assets/models/weapon-sniper-rifle.glb"
+    return "res://assets/models/weapon-assault-rifle.glb"
+
+
+func _weapon_model_scale_for_profile(profile: String) -> float:
+    if profile in ["SVD", "M110"]:
+        return 0.86
+    return 1.0
+
+
+func _weapon_grip_anchor_for_profile(profile: String) -> Vector3:
+    if profile in ["SVD", "M110"]:
+        return Vector3(0.0, 0.075, -0.18)
+    if profile == "MP5":
+        return Vector3(0.0, 0.105, -0.065)
+    return Vector3(0.0, 0.12, -0.075)
+
+
+func _weapon_support_anchor_for_profile(profile: String) -> Vector3:
+    if profile in ["SVD", "M110"]:
+        return Vector3(0.0, 0.17, 0.30)
+    if profile == "MP5":
+        return Vector3(0.0, 0.17, 0.17)
+    return Vector3(0.0, 0.22, 0.28)
+
+
 func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
     if not is_instance_valid(first_person_weapon_root):
         return
