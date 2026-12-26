@@ -1385,7 +1385,7 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
     detail_root.name = "VehicleVariant_" + variant
     actor.add_child(detail_root)
     # Variant kit follows the same 3x scale as the imported tank hull.
-    detail_root.scale = Vector3.ONE * 3.0
+    detail_root.scale = Vector3.ONE * 1.5
     var armor_color := Color(0.30, 0.34, 0.27)
     var accent_color := Color(0.20, 0.23, 0.19)
     if variant == "M1A1":
@@ -3058,7 +3058,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
         var box_shape := BoxShape3D.new()
         # Main battle tanks are intentionally 3x the previous prototype scale.
         # Collision, visuals and crew camera are kept on the same world scale.
-        var vehicle_scale := 3.0 if kind == "TANK" else 1.0
+        var vehicle_scale := 1.5 if kind == "TANK" else 1.0
         # Keep the collider aligned with the enlarged 3x tank visual envelope.
         box_shape.size = Vector3(3.2, 2.8, 6.8) * vehicle_scale
         collision.shape = box_shape
@@ -3209,8 +3209,8 @@ func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3
     if kind == "TANK":
         _apply_tank_triplanar_materials(model)
     # Tank visual bounds are tripled relative to the old 3.2 x 2.8 x 6.8 prototype.
-    # Tank dimensions remain at least 3x the former 3.2 x 2.8 x 6.8 prototype.
-    var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(9.6, 8.4, 20.4) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
+    # Tank dimensions use a moderate 1.5x visual enlargement over the former prototype.
+    var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(4.8, 4.2, 10.2) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
     var combined := AABB()
     var has_bounds := false
     for visual in model.find_children("*", "VisualInstance3D", true, false):
