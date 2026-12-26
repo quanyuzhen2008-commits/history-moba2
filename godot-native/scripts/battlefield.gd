@@ -3581,10 +3581,12 @@ func _physics_process(delta: float) -> void:
             input_direction = (Basis(Vector3.UP, camera_yaw) * raw_vehicle).normalized()
             unit.has_target = false
         elif target:
-            var distance := actor.global_position.distance_to(target.global_position)
+            # Squared distances avoid a square-root for every AI unit on each physics tick.
+            var distance_sq := actor.global_position.distance_squared_to(target.global_position)
             var engage_distance := 18.0 if kind == "TANK" else 13.0
             if squad_stance == 1:
                 engage_distance = 26.0 if kind == "INFANTRY" else 42.0
+            var engage_distance_sq := engage_distance * engage_distance
             var cover_target := Vector3.ZERO
             if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.72:
                 var cover_scan_timer := float(unit.get("cover_scan_timer", 0.0)) - delta
@@ -3595,13 +3597,13 @@ func _physics_process(delta: float) -> void:
                 else:
                     cover_target = unit.get("cover_target", Vector3.ZERO)
                 unit.cover_scan_timer = cover_scan_timer
-            if cover_target != Vector3.ZERO and actor.global_position.distance_to(cover_target) > 2.0:
+            if cover_target != Vector3.ZERO and actor.global_position.distance_squared_to(cover_target) > 4.0:
                 input_direction = (cover_target - actor.global_position).normalized()
                 input_direction.y = 0
-            elif squad_stance == 2 and distance < (24.0 if kind == "INFANTRY" else 42.0):
+            elif squad_stance == 2 and distance_sq < pow(24.0 if kind == "INFANTRY" else 42.0, 2.0):
                 input_direction = (actor.global_position - target.global_position).normalized()
                 input_direction.y = 0
-            elif distance > engage_distance:
+            elif distance_sq > engage_distance_sq:
                 if squad_stance != 1:
                     input_direction = (target.global_position - actor.global_position).normalized()
                     input_direction.y = 0
