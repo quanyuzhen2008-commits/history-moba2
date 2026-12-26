@@ -82,6 +82,15 @@ func _run_prebattle_test() -> void:
                     push_error("[PREBATTLE-SMOKE] Rigged soldier is missing individual fingers on one or both hands")
                     quit(1)
                     return
+                var right_fingers := right_socket.get_node("FingerDetail_Right") as Node3D
+                if not bool(right_fingers.get_meta("has_closed_grip_pose", false)) or not bool(right_fingers.get_meta("aligned_to_weapon_grip", false)) or not bool(rifle_visual.get_meta("right_hand_aligned_to_grip", false)):
+                    push_error("[PREBATTLE-SMOKE] Right hand is not using the closed, weapon-grip-aligned pose")
+                    quit(1)
+                    return
+                if rifle_visual.get_node_or_null("WeaponRightGripAnchor") == null:
+                    push_error("[PREBATTLE-SMOKE] Weapon is missing its authored right-hand grip anchor")
+                    quit(1)
+                    return
                 var right_ik := skeletons[0].get_node("WeaponRightHandAttachment") as BoneAttachment3D
                 var left_ik := skeletons[0].get_node("WeaponLeftArmSkeletonIK") as SkeletonIK3D
                 if right_socket.bone_name.is_empty() or not left_ik.is_running() or rifle_visual.find_child("WeaponLeftGripTarget", true, false) == null:
@@ -136,6 +145,17 @@ func _run_prebattle_test() -> void:
         push_error("[PREBATTLE-SMOKE] No AI soldier was bound to the actual humanoid skeleton IK rig")
         quit(1)
         return
+
+    var fp_weapon_root := battlefield.get("first_person_weapon_root") as Node3D
+    if fp_weapon_root == null or not bool(fp_weapon_root.get_meta("has_two_hand_viewmodel_grip", false)):
+        push_error("[PREBATTLE-SMOKE] First-person weapon is missing its two-hand viewmodel grip")
+        quit(1)
+        return
+    for fp_node in ["FP_RightHand", "FP_LeftHand", "FP_RightForearm", "FP_LeftForearm"]:
+        if fp_weapon_root.get_node_or_null(fp_node) == null:
+            push_error("[PREBATTLE-SMOKE] First-person grip component missing: " + fp_node)
+            quit(1)
+            return
 
     var selected := battlefield.get("selected_unit") as Node3D
     if selected == null or int(battlefield.get("player_team")) != 0:
