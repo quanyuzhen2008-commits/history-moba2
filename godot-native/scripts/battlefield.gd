@@ -2094,6 +2094,24 @@ func _is_paved_surface(x: float, z: float) -> bool:
         return true
     return false
 
+func _cached_unit_ground_height(unit: Dictionary, actor: Node3D, delta: float) -> float:
+    # Runtime actors do not need to re-run the full crater + trench spatial query
+    # every physics frame. Refresh at 12.5 Hz, or immediately after meaningful
+    # movement, while leaving terrain mesh sampling at full precision.
+    var timer := float(unit.get("ground_sample_timer", 0.0)) - delta
+    var sample_position := Vector2(actor.global_position.x, actor.global_position.z)
+    var previous_position: Vector2 = unit.get("ground_sample_position", Vector2(INF, INF))
+    var needs_sample := timer <= 0.0 or sample_position.distance_squared_to(previous_position) >= 0.64
+    if needs_sample:
+        var sampled_height := _terrain_height(sample_position.x, sample_position.y)
+        unit.ground_sample_y = sampled_height
+        unit.ground_sample_position = sample_position
+        unit.ground_sample_timer = 0.08
+        return sampled_height
+    unit.ground_sample_timer = timer
+    return float(unit.get("ground_sample_y", _terrain_height(sample_position.x, sample_position.y)))
+
+
 func _terrain_height(x: float, z: float) -> float:
     # Keep the complete street corridor level so asphalt, curbs and sidewalks
     # cannot be pierced by the procedural hills or crater bowls underneath.
@@ -3808,7 +3826,7 @@ func _physics_process(delta: float) -> void:
                 actor.velocity.y = player_vertical_speed
             actor.move_and_slide()
             if kind == "INFANTRY" and actor == selected_unit:
-                var floor_y := _terrain_height(actor.global_position.x, actor.global_position.z)
+                var floor_y := _cached_unit_ground_height(unit, actor, delta)
                 if actor.global_position.y <= floor_y + 0.04:
                     actor.global_position.y = floor_y
                     player_vertical_speed = 0.0
@@ -3825,7 +3843,7 @@ func _physics_process(delta: float) -> void:
                 player_vertical_speed -= 22.0 * delta
                 actor.velocity.y = player_vertical_speed
                 actor.move_and_slide()
-                var idle_floor_y := _terrain_height(actor.global_position.x, actor.global_position.z)
+                var idle_floor_y := _cached_unit_ground_height(unit, actor, delta)
                 if actor.global_position.y <= idle_floor_y + 0.04:
                     actor.global_position.y = idle_floor_y
                     player_vertical_speed = 0.0
@@ -3876,7 +3894,7 @@ func _physics_process(delta: float) -> void:
                 if health_material:
                     health_material.albedo_color = Color(0.24, 0.78, 0.32) if health_ratio > 0.65 else Color(0.95, 0.68, 0.18) if health_ratio > 0.3 else Color(0.92, 0.20, 0.16)
             unit.last_health_ratio = health_ratio
-        var ground_y := _terrain_height(actor.position.x, actor.position.z)
+        var ground_y := _cached_unit_ground_height(unit, actor, delta)
         if not (actor == selected_unit and kind == "INFANTRY"):
             actor.position.y = lerpf(actor.position.y, ground_y, minf(1.0, delta * 8.0))
         actor.position.x = clampf(actor.position.x, -350, 350)
