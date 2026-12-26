@@ -49,11 +49,36 @@ func _run_prebattle_test() -> void:
         push_error("[PREBATTLE-SMOKE] Incorrect north/south spawn totals: %d / %d" % [north_count, south_count])
         quit(1)
         return
+    var checked_grips := 0
+    var checked_tanks := {}
     for record in spawned_units:
+        var actor := record.get("actor") as Node3D
         if int(record.get("team", -1)) == 1 and String(record.get("kind", "")) == "INFANTRY" and String(record.get("weapon_name", "")) != "M4A1":
             push_error("[PREBATTLE-SMOKE] Ukrainian AI infantry did not receive its faction rifle")
             quit(1)
             return
+        if String(record.get("kind", "")) == "INFANTRY":
+            var rifle_visual := actor.get_node_or_null("WeaponAttachmentVisual") as Node3D
+            if rifle_visual == null or not bool(rifle_visual.get_meta("two_hand_grip", false)):
+                push_error("[PREBATTLE-SMOKE] AI infantry rifle is missing its two-hand grip rig")
+                quit(1)
+                return
+            if rifle_visual.get_node_or_null("LeftGlovedHand") == null or rifle_visual.get_node_or_null("RightGlovedHand") == null:
+                push_error("[PREBATTLE-SMOKE] AI infantry rifle grip is missing a visible hand")
+                quit(1)
+                return
+            checked_grips += 1
+        elif String(record.get("kind", "")) == "TANK":
+            var variant := String(record.get("vehicle_variant", ""))
+            if variant.is_empty() or actor.get_node_or_null("VehicleVariant_" + variant) == null:
+                push_error("[PREBATTLE-SMOKE] Battlefield tank is missing its dedicated vehicle variant")
+                quit(1)
+                return
+            checked_tanks[variant] = true
+    if checked_grips != 8:
+        push_error("[PREBATTLE-SMOKE] Expected two-hand grip visuals on all 8 AI infantry, got %d" % checked_grips)
+        quit(1)
+        return
 
     var selected := battlefield.get("selected_unit") as Node3D
     if selected == null or int(battlefield.get("player_team")) != 0:
