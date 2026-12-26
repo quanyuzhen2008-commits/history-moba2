@@ -1297,6 +1297,8 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
     var detail_root := Node3D.new()
     detail_root.name = "VehicleVariant_" + variant
     actor.add_child(detail_root)
+    # Variant kit follows the same 3x scale as the imported tank hull.
+    detail_root.scale = Vector3.ONE * 3.0
     var armor_color := Color(0.30, 0.34, 0.27)
     var accent_color := Color(0.20, 0.23, 0.19)
     if variant == "M1A1":
@@ -1405,6 +1407,50 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
     for optic_index in range(3):
         var optic := _add_box_mesh(detail_root, Vector3(0.22, 0.16, 0.24), Vector3(-0.62 + float(optic_index) * 0.62, 2.42, -0.72), dark_metal)
         optic.rotation.y = float(optic_index) * 0.12
+    # Additional silhouette and surface detail: track guards, six road wheels,
+    # return rollers, segmented track pads, tow cables, hatch rims and grab rails.
+    var rubber := _make_material(Color(0.055, 0.060, 0.055), 0.96)
+    var wheel_metal := _make_material(Color(0.17, 0.18, 0.16), 0.82)
+    var edge_metal := _make_material(Color(0.34, 0.35, 0.30), 0.72)
+    for side in [-1.0, 1.0]:
+        _add_box_mesh(detail_root, Vector3(0.24, 0.72, 5.45), Vector3(side * 1.68, 0.66, 0.0), rubber)
+        for wheel_index in range(7):
+            var wheel_z := -2.30 + float(wheel_index) * 0.76
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.43 if wheel_index > 0 and wheel_index < 6 else 0.36
+            wheel_mesh.bottom_radius = wheel_mesh.top_radius
+            wheel_mesh.height = 0.20
+            wheel.mesh = wheel_mesh
+            wheel.rotation.z = PI * 0.5
+            wheel.position = Vector3(side * 1.78, 0.58, wheel_z)
+            wheel.material_override = wheel_metal
+            detail_root.add_child(wheel)
+            var hub := MeshInstance3D.new()
+            var hub_mesh := CylinderMesh.new()
+            hub_mesh.top_radius = 0.14
+            hub_mesh.bottom_radius = 0.14
+            hub_mesh.height = 0.22
+            hub.mesh = hub_mesh
+            hub.rotation.z = PI * 0.5
+            hub.position = Vector3(side * 1.80, 0.58, wheel_z)
+            hub.material_override = edge_metal
+            detail_root.add_child(hub)
+        for pad_index in range(22):
+            var pad := _add_box_mesh(detail_root, Vector3(0.07, 0.10, 0.20), Vector3(side * 1.83, 0.20, -2.58 + float(pad_index) * 0.245), wheel_metal)
+            pad.rotation.x = 0.0
+        for grab_index in range(4):
+            var grab := _add_box_mesh(detail_root, Vector3(0.055, 0.06, 0.34), Vector3(side * 1.54, 1.62, -1.32 + float(grab_index) * 0.82), edge_metal)
+            grab.rotation.z = side * 0.12
+    # Raised commander hatch, loader hatch, exhaust covers and tow fittings.
+    for hatch_data in [
+        [Vector3(0.78, 0.12, 0.78), Vector3(-0.62, 2.46, -0.42)],
+        [Vector3(0.66, 0.12, 0.66), Vector3(0.66, 2.46, 0.28)]
+    ]:
+        _add_box_mesh(detail_root, hatch_data[0], hatch_data[1], edge_metal)
+    for exhaust_side in [-1.0, 1.0]:
+        _add_box_mesh(detail_root, Vector3(0.42, 0.18, 0.62), Vector3(exhaust_side * 0.92, 1.48, 2.36), rubber)
+        _add_box_mesh(detail_root, Vector3(0.12, 0.12, 0.72), Vector3(exhaust_side * 1.92, 0.82, 2.48), edge_metal)
 
 func _aim_vehicle_turret() -> void:
     if not is_instance_valid(mounted_vehicle):
@@ -2872,9 +2918,12 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
         collision.position.y = 0.95
     else:
         var box_shape := BoxShape3D.new()
-        box_shape.size = Vector3(2.8, 2.5, 6.0)
+        # Main battle tanks are intentionally 3x the previous prototype scale.
+        # Collision, visuals and crew camera are kept on the same world scale.
+        var vehicle_scale := 3.0 if kind == "TANK" else 1.0
+        box_shape.size = Vector3(2.8, 2.5, 6.0) * vehicle_scale
         collision.shape = box_shape
-        collision.position.y = 1.25
+        collision.position.y = 1.25 * vehicle_scale
     actor.add_child(collision)
     var model := _load_child_model(actor, model_file, kind)
     if model == null:
@@ -3020,7 +3069,8 @@ func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3
     parent.add_child(model)
     if kind == "TANK":
         _apply_tank_triplanar_materials(model)
-    var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(3.2, 2.8, 6.8) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
+    # Tank visual bounds are tripled relative to the old 3.2 x 2.8 x 6.8 prototype.
+    var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(9.6, 8.4, 20.4) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
     var combined := AABB()
     var has_bounds := false
     for visual in model.find_children("*", "VisualInstance3D", true, false):
