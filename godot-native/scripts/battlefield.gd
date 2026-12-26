@@ -3100,6 +3100,24 @@ func _spawn_units() -> void:
                 selected_unit = unit.actor
                 break
 
+func _ensure_vehicle_collision_box(actor: CharacterBody3D, kind: String) -> void:
+    if kind != "TANK":
+        return
+    var collision := actor.get_node_or_null("VehicleCollisionShape3D") as CollisionShape3D
+    if collision == null:
+        collision = CollisionShape3D.new()
+        collision.name = "VehicleCollisionShape3D"
+        actor.add_child(collision)
+    # Dedicated gameplay collider authored independently of the imported GLB.
+    # It encloses the tank hull at the requested 1.5x prototype scale.
+    var tank_box := BoxShape3D.new()
+    tank_box.size = Vector3(4.8, 4.2, 10.2)
+    collision.shape = tank_box
+    collision.position = Vector3(0.0, 2.1, 0.0)
+    collision.disabled = false
+    actor.set_meta("has_authored_tank_collision_box", true)
+
+
 func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: String) -> void:
     var actor := CharacterBody3D.new()
     actor.name = ("RU_" if team == TEAM_RU else "UA_") + kind + "_" + str(units.size() + 1)
@@ -3130,6 +3148,9 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
         collision.position.y = 1.4 * vehicle_scale
     actor.add_child(collision)
     var model := _load_child_model(actor, model_file, kind)
+    # Reassert the independent tank collider after importing the visual model;
+    # imported GLB hierarchy and naming cannot replace the gameplay hitbox.
+    _ensure_vehicle_collision_box(actor, kind)
     if model == null:
         var fallback := MeshInstance3D.new()
         fallback.mesh = CapsuleMesh.new() if kind == "INFANTRY" else BoxMesh.new()
