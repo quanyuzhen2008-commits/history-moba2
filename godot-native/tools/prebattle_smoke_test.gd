@@ -32,6 +32,22 @@ func _run_prebattle_test() -> void:
         quit(1)
         return
 
+    # The runtime actor-ID index must map every live actor to its exact stable
+    # unit-array slot; this protects the hot-path lookup optimization.
+    var actor_lookup: Dictionary = battlefield.get("unit_index_by_actor_id")
+    for unit_index in range(spawned_units.size()):
+        var indexed_actor := spawned_units[unit_index].get("actor") as Node3D
+        var mapped_index := int(actor_lookup.get(indexed_actor.get_instance_id(), -1))
+        if mapped_index != unit_index:
+            push_error("[PREBATTLE-SMOKE] Actor-ID lookup index mismatch at unit %d: %d" % [unit_index, mapped_index])
+            quit(1)
+            return
+        var indexed_record: Dictionary = battlefield.call("_find_unit_record", indexed_actor)
+        if indexed_record.get("actor") != indexed_actor:
+            push_error("[PREBATTLE-SMOKE] Actor-ID lookup did not return the expected unit record")
+            quit(1)
+            return
+
     var north_count := 0
     var south_count := 0
     for record in spawned_units:
