@@ -3109,6 +3109,10 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     actor.collision_mask = 3
     add_child(actor)
     var collision := CollisionShape3D.new()
+    # Use stable explicit names: imported vehicle scenes may contain their own
+    # CollisionShape3D nodes, so runtime checks and vehicle systems must never
+    # depend on Godot's automatic duplicate-name suffixing.
+    collision.name = "InfantryCollisionShape3D" if kind == "INFANTRY" else "VehicleCollisionShape3D"
     if kind == "INFANTRY":
         var capsule := CapsuleShape3D.new()
         capsule.radius = 0.42
