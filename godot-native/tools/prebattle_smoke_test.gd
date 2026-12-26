@@ -64,9 +64,9 @@ func _run_prebattle_test() -> void:
                 quit(1)
                 return
             var rig_mode := String(actor.get_meta("weapon_rig_mode", ""))
-            if rig_mode == "bone_attachment_two_bone_ik":
+            if rig_mode == "bone_attachment_skeleton_ik":
                 var skeletons := actor.find_children("*", "Skeleton3D", true, false)
-                if skeletons.is_empty() or skeletons[0].get_node_or_null("WeaponRightHandAttachment") == null or skeletons[0].get_node_or_null("WeaponLeftArmTwoBoneIK") == null:
+                if skeletons.is_empty() or skeletons[0].get_node_or_null("WeaponRightHandAttachment") == null or skeletons[0].get_node_or_null("WeaponLeftArmSkeletonIK") == null:
                     push_error("[PREBATTLE-SMOKE] Skeleton-bound weapon or left-arm IK node is missing")
                     quit(1)
                     return
