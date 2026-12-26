@@ -1172,6 +1172,7 @@ func _add_soldier_hand_fingers(hand_attachment: Node3D, side: String) -> void:
     # Thumb folds across the opposite side of the pistol grip.
     _add_arm_segment(detail, Vector3(0.040, 0.010, -0.025), Vector3(0.057, -0.014, 0.012), 0.010, glove, side + "Thumb_Proximal")
     _add_arm_segment(detail, Vector3(0.057, -0.014, 0.012), Vector3(0.025, -0.032, 0.047), 0.0085, seam, side + "Thumb_Distal")
+    detail.set_meta("has_closed_grip_pose", true)
     hand_attachment.set_meta("has_individual_fingers", true)
     hand_attachment.set_meta("has_closed_grip_pose", true)
 
