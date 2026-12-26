@@ -58,20 +58,38 @@ func _run_prebattle_test() -> void:
             quit(1)
             return
         if String(record.get("kind", "")) == "INFANTRY":
-            var rifle_visual := actor.get_node_or_null("WeaponAttachmentVisual") as Node3D
+            var rifle_visual := actor.find_child("WeaponAttachmentVisual", true, false) as Node3D
             if rifle_visual == null or not bool(rifle_visual.get_meta("two_hand_grip", false)):
                 push_error("[PREBATTLE-SMOKE] AI infantry rifle is missing its two-hand grip rig")
                 quit(1)
                 return
-            if rifle_visual.get_node_or_null("LeftGlovedHand") == null or rifle_visual.get_node_or_null("RightGlovedHand") == null:
-                push_error("[PREBATTLE-SMOKE] AI infantry rifle grip is missing a visible hand")
-                quit(1)
-                return
+            var rig_mode := String(actor.get_meta("weapon_rig_mode", ""))
+            if rig_mode == "bone_attachment_two_bone_ik":
+                var skeletons := actor.find_children("*", "Skeleton3D", true, false)
+                if skeletons.is_empty() or skeletons[0].get_node_or_null("WeaponRightHandAttachment") == null or skeletons[0].get_node_or_null("WeaponLeftArmTwoBoneIK") == null:
+                    push_error("[PREBATTLE-SMOKE] Skeleton-bound weapon or left-arm IK node is missing")
+                    quit(1)
+                    return
+            else:
+                if rifle_visual.get_node_or_null("LeftGlovedHand") == null or rifle_visual.get_node_or_null("RightGlovedHand") == null:
+                    push_error("[PREBATTLE-SMOKE] Fallback rifle grip is missing visible hands")
+                    quit(1)
+                    return
             checked_grips += 1
         elif String(record.get("kind", "")) == "TANK":
             var variant := String(record.get("vehicle_variant", ""))
-            if variant.is_empty() or actor.get_node_or_null("VehicleVariant_" + variant) == null:
+            var variant_root := actor.get_node_or_null("VehicleVariant_" + variant) as Node3D
+            if variant.is_empty() or variant_root == null:
                 push_error("[PREBATTLE-SMOKE] Battlefield tank is missing its dedicated vehicle variant")
+                quit(1)
+                return
+            if not variant_root.scale.is_equal_approx(Vector3.ONE * 3.0):
+                push_error("[PREBATTLE-SMOKE] Tank variant detail kit is not at 3x scale")
+                quit(1)
+                return
+            var tank_collision := actor.get_node_or_null("CollisionShape3D") as CollisionShape3D
+            if tank_collision == null or not (tank_collision.shape as BoxShape3D).size.is_equal_approx(Vector3(8.4, 7.5, 18.0)):
+                push_error("[PREBATTLE-SMOKE] Tank collision bounds are not scaled to 3x")
                 quit(1)
                 return
             checked_tanks[variant] = true
