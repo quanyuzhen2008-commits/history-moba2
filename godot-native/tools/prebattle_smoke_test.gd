@@ -165,7 +165,7 @@ func _run_prebattle_test() -> void:
         battlefield.call("_refresh_weapon_visual", rig_test_actor, test_profile, [])
         battlefield.call("_refresh_first_person_weapon", test_profile, [])
         await process_frame
-        var test_visual := rig_test_actor.get_node_or_null("WeaponAttachmentVisual") as Node3D
+        var test_visual := rig_test_actor.find_child("WeaponAttachmentVisual", true, false) as Node3D
         var test_model := test_visual.get_node_or_null("ImportedWeaponModel") as Node3D if test_visual != null else null
         if test_model == null:
             push_error("[PREBATTLE-SMOKE] Imported GLB missing for profile: " + test_profile)
