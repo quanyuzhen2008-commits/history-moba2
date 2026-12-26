@@ -1025,7 +1025,7 @@ func _find_skeleton_bone(skeleton: Skeleton3D, candidates: Array[String]) -> Str
     return ""
 
 
-func _add_soldier_hand_fingers(hand_attachment: BoneAttachment3D, side: String) -> void:
+func _add_soldier_hand_fingers(hand_attachment: Node3D, side: String) -> void:
     # Glove/palm silhouette and individually modeled finger joints follow each hand bone.
     if hand_attachment.get_node_or_null("FingerDetail_" + side) != null:
         return
@@ -1172,6 +1172,16 @@ func _build_two_hand_weapon_grip(weapon_root: Node3D, actor: Node3D) -> void:
     var right_hand := _add_box_mesh(weapon_root, Vector3(0.13, 0.09, 0.14), right_wrist, glove)
     right_hand.name = "RightGlovedHand"
     right_hand.rotation.x = 0.12
+    var left_finger_anchor := Node3D.new()
+    left_finger_anchor.name = "LeftFallbackFingerAnchor"
+    left_finger_anchor.position = left_wrist
+    weapon_root.add_child(left_finger_anchor)
+    _add_soldier_hand_fingers(left_finger_anchor, "LeftFallback")
+    var right_finger_anchor := Node3D.new()
+    right_finger_anchor.name = "RightFallbackFingerAnchor"
+    right_finger_anchor.position = right_wrist
+    weapon_root.add_child(right_finger_anchor)
+    _add_soldier_hand_fingers(right_finger_anchor, "RightFallback")
     for wrist in [left_wrist, right_wrist]:
         var cuff_mesh := MeshInstance3D.new()
         var cuff_shape := CylinderMesh.new()
