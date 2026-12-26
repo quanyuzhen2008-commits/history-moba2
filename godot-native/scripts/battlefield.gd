@@ -887,13 +887,13 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
                 var sleeve := _make_material(Color(0.19, 0.22, 0.18), 0.96)
                 var grip_anchor := _weapon_grip_anchor_for_profile(profile)
                 var support_anchor := _weapon_support_anchor_for_profile(profile)
-                _add_arm_segment(imported_model, Vector3(0.34, -0.28, 0.02), grip_anchor, 0.075, sleeve, "FP_RightForearm")
+                _add_arm_segment(imported_model, Vector3(-0.34, -0.28, 0.02), grip_anchor, 0.075, sleeve, "FP_RightForearm")
                 var right_hand := Node3D.new()
                 right_hand.name = "FP_RightHand"
                 imported_model.add_child(right_hand)
                 _add_soldier_hand_fingers(right_hand, "FP_Right")
                 right_hand.position = grip_anchor
-                _add_arm_segment(imported_model, Vector3(-0.32, -0.30, 0.04), support_anchor, 0.073, sleeve, "FP_LeftForearm")
+                _add_arm_segment(imported_model, Vector3(0.32, -0.30, 0.04), support_anchor, 0.073, sleeve, "FP_LeftForearm")
                 var left_hand := Node3D.new()
                 left_hand.name = "FP_LeftHand"
                 imported_model.add_child(left_hand)
