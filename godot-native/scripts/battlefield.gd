@@ -2461,9 +2461,9 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
         var center := Vector3(px, _terrain_height(px, pz) + 0.045, pz)
         # Dark impact bowl follows the actual deformed terrain rather than
         # appearing as a flat decal floating above the crater.
-        for segment in range(48):
-            var a0 := TAU * float(segment) / 48.0
-            var a1 := TAU * float(segment + 1) / 48.0
+        for segment in range(96):
+            var a0 := TAU * float(segment) / 96.0
+            var a1 := TAU * float(segment + 1) / 96.0
             var r0 := radius * (0.62 + 0.018 * sin(float(segment) * 2.7))
             var r1 := radius * (0.62 + 0.018 * sin(float(segment + 1) * 2.7))
             var p0 := Vector3(px + cos(a0) * r0, 0.0, pz + sin(a0) * r0)
@@ -2493,8 +2493,8 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             edge_surface.add_vertex(q1)
             edge_surface.add_vertex(r_out1)
             edge_surface.add_vertex(r_out0)
-        for segment in range(36):
-            var angle := TAU * float(segment) / 36.0
+        for segment in range(48):
+            var angle := TAU * float(segment) / 48.0
             var lip_radius := radius * (0.94 + rng.randf_range(-0.07, 0.10))
             var lip_size := rng.randf_range(0.8, 1.8)
             var lip_height := rng.randf_range(0.25, 0.65)
@@ -2502,7 +2502,7 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var lip_z := pz + sin(angle) * lip_radius
             var lip_basis := Basis.from_euler(Vector3(0.0, angle + rng.randf_range(-0.5, 0.5), 0.0)).scaled(Vector3(lip_size, lip_height, lip_size * 0.72))
             lip_transforms.append(Transform3D(lip_basis, Vector3(lip_x, _terrain_height(lip_x, lip_z) + 0.18, lip_z)))
-        for rock_index in range(16):
+        for rock_index in range(20):
             var rock_radius := rng.randf_range(0.22, 0.62)
             var rock_height := rock_radius * rng.randf_range(0.65, 1.25)
             var rock_angle := rng.randf_range(0.0, TAU)
@@ -2512,7 +2512,7 @@ func _add_chunk_crater_visuals(cx: int, cz: int) -> void:
             var rock_scale := Vector3(rng.randf_range(0.7, 1.5), rng.randf_range(0.45, 0.9), rng.randf_range(0.7, 1.4))
             var rock_basis := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rock_angle, rng.randf_range(-0.5, 0.5))).scaled(Vector3(rock_radius * 2.0 * rock_scale.x, rock_height * 2.0 * rock_scale.y, rock_radius * 2.0 * rock_scale.z))
             rock_transforms.append(Transform3D(rock_basis, Vector3(rock_x, _terrain_height(rock_x, rock_z) + rock_radius * 0.35, rock_z)))
-        for debris_index in range(10):
+        for debris_index in range(12):
             var debris_angle := rng.randf_range(0.0, TAU)
             var debris_distance := rng.randf_range(radius * 0.55, radius * 1.42)
             var debris_x := px + cos(debris_angle) * debris_distance
