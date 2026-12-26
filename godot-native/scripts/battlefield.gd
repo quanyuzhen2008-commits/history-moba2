@@ -999,15 +999,24 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
         _build_two_hand_weapon_grip(visual, actor)
 
 
+func _normalize_bone_label(value: String) -> String:
+    var normalized := value.to_lower()
+    for prefix in ["mixamorig:", "mixamorig_", "armature|", "bip01_", "bip_"]:
+        normalized = normalized.replace(prefix, "")
+    for separator in ["_", "-", ".", ":", "|", " "]:
+        normalized = normalized.replace(separator, "")
+    return normalized
+
+
 func _find_skeleton_bone(skeleton: Skeleton3D, candidates: Array[String]) -> String:
     for candidate in candidates:
         var index := skeleton.find_bone(candidate)
         if index >= 0:
             return candidate
     for bone_index in range(skeleton.get_bone_count()):
-        var bone_name := String(skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("mixamorig_", "")
+        var bone_name := _normalize_bone_label(String(skeleton.get_bone_name(bone_index)))
         for candidate in candidates:
-            var normalized := candidate.to_lower().replace("mixamorig:", "").replace("mixamorig_", "")
+            var normalized := _normalize_bone_label(candidate)
             if bone_name == normalized or bone_name.ends_with(normalized):
                 return String(skeleton.get_bone_name(bone_index))
     return ""
@@ -1019,10 +1028,10 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
         push_warning("[WEAPON-RIG] No Skeleton3D found; using fallback grip mesh.")
         return false
     var skeleton := skeleton_nodes[0] as Skeleton3D
-    var right_hand_name := _find_skeleton_bone(skeleton, ["RightHand", "hand_r", "Hand_R", "mixamorig:RightHand", "right_hand"])
-    var left_upper_name := _find_skeleton_bone(skeleton, ["LeftArm", "upperarm_l", "UpperArm_L", "mixamorig:LeftArm", "left_upper_arm"])
-    var left_lower_name := _find_skeleton_bone(skeleton, ["LeftForeArm", "lowerarm_l", "LowerArm_L", "mixamorig:LeftForeArm", "left_forearm"])
-    var left_hand_name := _find_skeleton_bone(skeleton, ["LeftHand", "hand_l", "Hand_L", "mixamorig:LeftHand", "left_hand"])
+    var right_hand_name := _find_skeleton_bone(skeleton, ["RightHand", "hand_r", "Hand_R", "mixamorig:RightHand", "right_hand", "handright", "righthand", "bip01_r_hand", "r_hand"])
+    var left_upper_name := _find_skeleton_bone(skeleton, ["LeftArm", "upperarm_l", "UpperArm_L", "mixamorig:LeftArm", "left_upper_arm", "upperarmleft", "leftupperarm", "bip01_l_upperarm", "l_upperarm"])
+    var left_lower_name := _find_skeleton_bone(skeleton, ["LeftForeArm", "lowerarm_l", "LowerArm_L", "mixamorig:LeftForeArm", "left_forearm", "forearmleft", "leftforearm", "bip01_l_forearm", "l_forearm"])
+    var left_hand_name := _find_skeleton_bone(skeleton, ["LeftHand", "hand_l", "Hand_L", "mixamorig:LeftHand", "left_hand", "handleft", "lefthand", "bip01_l_hand", "l_hand"])
     if right_hand_name.is_empty() or left_upper_name.is_empty() or left_lower_name.is_empty() or left_hand_name.is_empty():
         var discovered: Array[String] = []
         for bone_index in range(skeleton.get_bone_count()):
