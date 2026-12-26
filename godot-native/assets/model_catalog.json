@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "project_version": "0.101",
+  "models": [
+    {
+      "file": "main-battle-tank.glb",
+      "label": "Generic modern MBT",
+      "source": "https://tevy.dev/models/main-battle-tank/v1/lod0.glb",
+      "license": "CC0-1.0",
+      "runtime": "active tank visual"
+    },
+    {
+      "file": "armored-carrier-8x8.glb",
+      "label": "8x8 armored carrier",
+      "source": "https://models.vinish.dev/military/apc-8x8.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library"
+    },
+    {
+      "file": "patrol-vehicle-4x4.glb",
+      "label": "4x4 patrol vehicle",
+      "source": "https://models.vinish.dev/military/mrap-4x4.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library"
+    },
+    {
+      "file": "cargo-truck-6x6.glb",
+      "label": "6x6 cargo truck",
+      "source": "https://models.vinish.dev/military/cargo-truck-6x6.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library"
+    },
+    {
+      "file": "weapon-pistol.glb",
+      "label": "pistol",
+      "source": "https://models.vinish.dev/weapons/pistol.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "weapon-assault-rifle.glb",
+      "label": "assault rifle",
+      "source": "https://models.vinish.dev/weapons/assault-rifle.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "weapon-submachine-gun.glb",
+      "label": "submachine gun",
+      "source": "https://models.vinish.dev/weapons/submachine-gun.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "weapon-pump-shotgun.glb",
+      "label": "pump shotgun",
+      "source": "https://models.vinish.dev/weapons/pump-shotgun.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "weapon-sniper-rifle.glb",
+      "label": "sniper rifle",
+      "source": "https://models.vinish.dev/weapons/sniper-rifle.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "weapon-rocket-launcher.glb",
+      "label": "rocket launcher",
+      "source": "https://models.vinish.dev/weapons/rocket-launcher.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "weapon-hand-grenade.glb",
+      "label": "hand grenade",
+      "source": "https://models.vinish.dev/weapons/hand-grenade.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "weapon-combat-knife.glb",
+      "label": "combat knife",
+      "source": "https://models.vinish.dev/weapons/combat-knife.glb",
+      "license": "CC-BY-4.0",
+      "runtime": "asset library; not yet bound to active weapon viewmodel"
+    }
+  ]
+}
