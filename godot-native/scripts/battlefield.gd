@@ -1728,7 +1728,8 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
     var wheel_metal := _make_material(Color(0.17, 0.18, 0.16), 0.82)
     var edge_metal := _make_material(Color(0.34, 0.35, 0.30), 0.72)
     for side in [-1.0, 1.0]:
-        _add_box_mesh(detail_root, Vector3(0.24, 0.72, 5.45), Vector3(side * 1.68, 0.66, 0.0), rubber)
+        # Keep the exposed road wheels and track pads; omit the oversized solid
+        # rubber side rail that appeared as a black rectangular cage around the hull.
         for wheel_index in range(7):
             var wheel_z := -2.30 + float(wheel_index) * 0.76
             var wheel := MeshInstance3D.new()
@@ -1817,6 +1818,12 @@ func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
         for antenna_side in [-1.0, 1.0]:
             var antenna := _add_box_mesh(detail_root, Vector3(0.025, 1.10, 0.025), Vector3(antenna_side * 0.96, 3.05, 0.58), dark_metal)
             antenna.rotation.z = antenna_side * -0.03
+    # The imported tank hull remains the primary high-quality shadow caster.
+    # Tiny procedural fittings do not need individual shadow-map draws.
+    for detail_mesh_node in detail_root.find_children("*", "MeshInstance3D", true, false):
+        var detail_mesh := detail_mesh_node as MeshInstance3D
+        if is_instance_valid(detail_mesh):
+            detail_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _aim_vehicle_turret() -> void:
     if not is_instance_valid(mounted_vehicle):
