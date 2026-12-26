@@ -112,6 +112,10 @@ func _run_prebattle_test() -> void:
                 return
             var tank_collision := actor.get_node_or_null("VehicleCollisionShape3D") as CollisionShape3D
             var tank_box := tank_collision.shape as BoxShape3D if tank_collision != null else null
+            if not bool(actor.get_meta("has_authored_tank_collision_box", false)):
+                push_error("[PREBATTLE-SMOKE] Tank did not receive the independently authored collision box")
+                quit(1)
+                return
             if tank_box == null:
                 push_error("[PREBATTLE-SMOKE] Tank collision shape is missing or is not a BoxShape3D")
                 quit(1)
