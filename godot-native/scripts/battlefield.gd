@@ -919,6 +919,24 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
         _add_box_mesh(first_person_weapon_root, Vector3(0.145, 0.012, 0.025), Vector3(0.0, 0.09, -0.24 - float(rib_index) * 0.085), metal)
     for mag_rib in range(3):
         _add_box_mesh(first_person_weapon_root, Vector3(0.124, 0.012, 0.012), Vector3(0.0, -0.13 - float(mag_rib) * 0.045, -0.185), metal)
+    # First-person viewmodel arms: right hand closes around the pistol grip,
+    # while the left hand supports the fore-end. Both are rebuilt with the weapon.
+    var sleeve := _make_material(Color(0.19, 0.22, 0.18), 0.96)
+    var fp_right_arm := _add_arm_segment(first_person_weapon_root, Vector3(0.34, -0.34, 0.50), Vector3(0.055, -0.16, 0.18), 0.075, sleeve, "FP_RightForearm")
+    fp_right_arm.set_meta("viewmodel_arm", "right")
+    var fp_right_hand := Node3D.new()
+    fp_right_hand.name = "FP_RightHand"
+    first_person_weapon_root.add_child(fp_right_hand)
+    _add_soldier_hand_fingers(fp_right_hand, "FP_Right")
+    fp_right_hand.position = Vector3(0.0, -0.16, 0.17)
+    var fp_left_arm := _add_arm_segment(first_person_weapon_root, Vector3(-0.34, -0.35, -0.18), Vector3(-0.035, -0.075, -0.48), 0.073, sleeve, "FP_LeftForearm")
+    fp_left_arm.set_meta("viewmodel_arm", "left")
+    var fp_left_hand := Node3D.new()
+    fp_left_hand.name = "FP_LeftHand"
+    first_person_weapon_root.add_child(fp_left_hand)
+    _add_soldier_hand_fingers(fp_left_hand, "FP_Left")
+    fp_left_hand.position = Vector3(-0.035, -0.075, -0.48)
+    first_person_weapon_root.set_meta("has_two_hand_viewmodel_grip", true)
 
 func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) -> void:
     if not is_instance_valid(actor):
