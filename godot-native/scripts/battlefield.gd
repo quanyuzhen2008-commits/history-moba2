@@ -1048,6 +1048,12 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     right_attachment.name = "WeaponRightHandAttachment"
     right_attachment.bone_name = right_hand_name
     skeleton.add_child(right_attachment)
+    # A Node can have only one parent. Detach the rifle from the actor before
+    # moving it beneath the hand socket; otherwise it silently stays on the torso
+    # and the IK target path resolves through the wrong hierarchy.
+    var previous_parent := weapon_root.get_parent()
+    if previous_parent:
+        previous_parent.remove_child(weapon_root)
     right_attachment.add_child(weapon_root)
     weapon_root.position = Vector3(0.02, 0.015, -0.035)
     weapon_root.rotation = Vector3(0.0, PI, 0.0)
