@@ -1026,7 +1026,7 @@ func _find_skeleton_bone(skeleton: Skeleton3D, candidates: Array[String]) -> Str
 
 
 func _add_soldier_hand_fingers(hand_attachment: Node3D, side: String) -> void:
-    # Glove/palm silhouette and individually modeled finger joints follow each hand bone.
+    # Closed tactical grip: fingers curl around the grip instead of remaining straight/open.
     if hand_attachment.get_node_or_null("FingerDetail_" + side) != null:
         return
     var detail := Node3D.new()
@@ -1034,19 +1034,22 @@ func _add_soldier_hand_fingers(hand_attachment: Node3D, side: String) -> void:
     hand_attachment.add_child(detail)
     var glove := _make_material(Color(0.075, 0.085, 0.073), 0.94)
     var seam := _make_material(Color(0.12, 0.135, 0.11), 0.96)
-    var palm := _add_box_mesh(detail, Vector3(0.075, 0.025, 0.095), Vector3(0.0, -0.005, 0.018), glove)
+    var palm := _add_box_mesh(detail, Vector3(0.082, 0.031, 0.088), Vector3.ZERO, glove)
     palm.name = side + "GlovePalm"
     for finger_index in range(4):
-        var x := -0.029 + float(finger_index) * 0.019
-        var spread := (float(finger_index) - 1.5) * 0.004
-        var proximal_start := Vector3(x, -0.018, 0.055 + spread)
-        var proximal_end := Vector3(x + spread, -0.052, 0.063 + spread)
-        var distal_end := Vector3(x + spread * 1.4, -0.079, 0.055 + spread)
-        _add_arm_segment(detail, proximal_start, proximal_end, 0.0085, glove, side + "Finger%d_Proximal" % finger_index)
-        _add_arm_segment(detail, proximal_end, distal_end, 0.0075, seam, side + "Finger%d_Distal" % finger_index)
-    _add_arm_segment(detail, Vector3(0.034, -0.012, 0.015), Vector3(0.052, -0.039, 0.043), 0.010, glove, side + "Thumb_Proximal")
-    _add_arm_segment(detail, Vector3(0.052, -0.039, 0.043), Vector3(0.043, -0.060, 0.065), 0.0085, seam, side + "Thumb_Distal")
+        var x := -0.030 + float(finger_index) * 0.020
+        var spread := (float(finger_index) - 1.5) * 0.003
+        var proximal_start := Vector3(x, -0.006, 0.030 + spread)
+        var proximal_end := Vector3(x + spread, -0.034, 0.060 + spread)
+        var distal_end := Vector3(x + spread * 1.3, -0.052, 0.020 + spread)
+        _add_arm_segment(detail, proximal_start, proximal_end, 0.009, glove, side + "Finger%d_Proximal" % finger_index)
+        _add_arm_segment(detail, proximal_end, distal_end, 0.008, seam, side + "Finger%d_Distal" % finger_index)
+        var fingertip := _add_arm_segment(detail, distal_end, distal_end + Vector3(0.0, 0.008, -0.014), 0.0075, glove, side + "Finger%d_Tip" % finger_index)
+    # Thumb folds across the opposite side of the pistol grip.
+    _add_arm_segment(detail, Vector3(0.040, 0.010, -0.025), Vector3(0.057, -0.014, 0.012), 0.010, glove, side + "Thumb_Proximal")
+    _add_arm_segment(detail, Vector3(0.057, -0.014, 0.012), Vector3(0.025, -0.032, 0.047), 0.0085, seam, side + "Thumb_Distal")
     hand_attachment.set_meta("has_individual_fingers", true)
+    hand_attachment.set_meta("has_closed_grip_pose", true)
 
 
 func _add_rifle_trigger_detail(parent: Node3D, metal: Material, polymer: Material) -> void:
