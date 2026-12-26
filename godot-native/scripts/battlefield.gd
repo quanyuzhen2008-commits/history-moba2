@@ -39,6 +39,7 @@ var terrain_chunks_built: Dictionary = {}
 var terrain_chunks_requested: Dictionary = {}
 var terrain_chunk_build_state: Dictionary = {}
 var detail_material_cache: Dictionary = {}
+var model_bounds_cache: Dictionary = {}
 var unit_spatial_timer := 0.0
 var terrain_worker_load: Array[int] = []
 var terrain_worker_cursor := 0
@@ -3287,14 +3288,22 @@ func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3
     var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(4.8, 4.2, 10.2) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
     var combined := AABB()
     var has_bounds := false
-    for visual in model.find_children("*", "VisualInstance3D", true, false):
-        var visual_instance := visual as VisualInstance3D
-        var bounds: AABB = visual_instance.transform * visual_instance.get_aabb()
-        if not has_bounds:
-            combined = bounds
-            has_bounds = true
-        else:
-            combined = combined.merge(bounds)
+    if model_bounds_cache.has(file_name):
+        var cached_bounds: Dictionary = model_bounds_cache[file_name]
+        combined = cached_bounds.get("bounds", AABB())
+        has_bounds = bool(cached_bounds.get("has_bounds", false))
+    else:
+        # Imported mesh bounds are identical for every instance of this asset.
+        # Calculate once per model file instead of walking every mesh on every spawn.
+        for visual in model.find_children("*", "VisualInstance3D", true, false):
+            var visual_instance := visual as VisualInstance3D
+            var bounds: AABB = visual_instance.transform * visual_instance.get_aabb()
+            if not has_bounds:
+                combined = bounds
+                has_bounds = true
+            else:
+                combined = combined.merge(bounds)
+        model_bounds_cache[file_name] = {"bounds": combined, "has_bounds": has_bounds}
     if has_bounds and combined.size.length() > 0.001:
         var factor := minf(desired.x / maxf(combined.size.x, 0.001), minf(desired.y / maxf(combined.size.y, 0.001), desired.z / maxf(combined.size.z, 0.001)))
         model.scale = Vector3.ONE * factor
