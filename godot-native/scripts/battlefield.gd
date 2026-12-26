@@ -1057,21 +1057,23 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     weapon_root.add_child(left_target)
     left_target.position = Vector3(0.07, 0.0, -0.76)
 
-    var left_ik := TwoBoneIK3D.new()
-    left_ik.name = "WeaponLeftArmTwoBoneIK"
-    left_ik.set_setting_count(1)
-    left_ik.set_root_bone_name(0, left_upper_name)
-    left_ik.set_middle_bone_name(0, left_lower_name)
-    left_ik.set_end_bone_name(0, left_hand_name)
-    left_ik.set_target_node(0, skeleton.get_path_to(left_target))
-    left_ik.set_pole_node(0, skeleton.get_path_to(left_pole))
-    left_ik.set_pole_direction_vector(0, Vector3(0.0, 0.0, 1.0))
+    # Godot 4.4.1 does not ship TwoBoneIK3D; SkeletonIK3D is the supported
+    # chain solver in this project version and drives the full upper-arm/forearm/hand chain.
+    var left_ik := SkeletonIK3D.new()
+    left_ik.name = "WeaponLeftArmSkeletonIK"
+    left_ik.root_bone = left_upper_name
+    left_ik.tip_bone = left_hand_name
+    left_ik.target_node = skeleton.get_path_to(left_target)
+    left_ik.magnet = left_pole.global_position - skeleton.global_position
+    left_ik.use_magnet = true
+    left_ik.max_iterations = 16
+    left_ik.min_distance = 0.008
     skeleton.add_child(left_ik)
-    left_ik.set("influence", 1.0)
+    left_ik.start()
     weapon_root.set_meta("two_hand_grip", true)
-    weapon_root.set_meta("rig_mode", "bone_attachment_two_bone_ik")
-    actor.set_meta("weapon_rig_mode", "bone_attachment_two_bone_ik")
-    print("[WEAPON-RIG] Weapon attached to ", right_hand_name, "; left arm IK ", left_upper_name, " -> ", left_lower_name, " -> ", left_hand_name)
+    weapon_root.set_meta("rig_mode", "bone_attachment_skeleton_ik")
+    actor.set_meta("weapon_rig_mode", "bone_attachment_skeleton_ik")
+    print("[WEAPON-RIG] Weapon attached to ", right_hand_name, "; SkeletonIK left arm ", left_upper_name, " -> ", left_lower_name, " -> ", left_hand_name)
     return true
 
 
