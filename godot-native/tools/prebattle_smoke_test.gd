@@ -68,11 +68,11 @@ func _run_prebattle_test() -> void:
                 push_error("[PREBATTLE-SMOKE] AI infantry is not using its imported weapon GLB")
                 quit(1)
                 return
-            for trigger_node in ["PistolGrip", "TriggerGuardLeft", "TriggerGuardRight", "TriggerGuardBottom", "TriggerBlade"]:
-                if rifle_visual.find_child(trigger_node, true, false) == null:
-                    push_error("[PREBATTLE-SMOKE] Rifle is missing detailed trigger component: " + trigger_node)
-                    quit(1)
-                    return
+            var imported_weapon := rifle_visual.get_node_or_null("ImportedWeaponModel") as Node3D
+            if imported_weapon == null or imported_weapon.find_children("*", "MeshInstance3D", true, false).is_empty():
+                push_error("[PREBATTLE-SMOKE] Imported rifle GLB has no renderable mesh components")
+                quit(1)
+                return
             var rig_mode := String(actor.get_meta("weapon_rig_mode", ""))
             if rig_mode == "bone_attachment_skeleton_ik":
                 var skeletons := actor.find_children("*", "Skeleton3D", true, false)
