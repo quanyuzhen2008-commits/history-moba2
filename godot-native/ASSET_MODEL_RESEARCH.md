@@ -66,3 +66,21 @@ These are the preferred candidates after comparing model identity, polygon count
 - Import checks still required: downloadable archive access, texture completeness, separate turret/gun pivots, scale and Godot GLB conversion.
 
 The two candidates above are preferred over the AiZity converted Leopard download for a game build because the Sketchfab source is explicitly CC BY 4.0; AiZity's page also carries editorial/personal-use wording and asks for separate brand permission for commercial games. Do not substitute the AiZity copy into a distributable build without resolving that restriction.
+
+
+## Weapon GLB integration status — 2026-12-26
+
+The following imported weapon models are now selected by the live infantry weapon profile and attached to the soldier's right-hand bone socket. The left support hand is driven by SkeletonIK3D toward a per-model fore-end anchor.
+
+| In-game profiles | Imported model | Calibration |
+|---|---|---|
+| AK-12, AK-74M, M4A1, HK416, SCAR-L, RPK-16, VSS, G36, AUG, PKM, M249, MG3 | `weapon-assault-rifle.glb` | 1.00×; right grip near (0, 0.12, -0.075); support near (0, 0.22, 0.28) |
+| MP5 | `weapon-submachine-gun.glb` | 1.00×; right grip near (0, 0.105, -0.065); support near (0, 0.17, 0.17) |
+| SVD, M110 | `weapon-sniper-rifle.glb` | 0.86×; right grip near (0, 0.075, -0.18); support near (0, 0.17, 0.30) |
+
+- GLB axis inspection confirms these selected long guns have the barrel along local +Z; the game mount rotates them so the muzzle points forward along the soldier/camera -Z axis.
+- Third-person right-hand fingers use a closed grip pose and are transformed from the actual weapon grip anchor. Left support hand uses a model-specific IK target.
+- First-person viewmodels now instantiate the same imported GLBs and include matching right/left hands and forearms.
+- The smoke test now requires the imported model, right-hand grip anchor, closed-grip metadata, active left-arm IK and first-person two-hand viewmodel nodes.
+- This is a structural and coordinate-calibration pass. Headless tests cannot prove pixel-perfect hand/mesh clearance on a physical phone; final visual confirmation still requires an in-game screenshot or device capture.
+- Pistol, pump shotgun, rocket launcher, grenade and knife GLBs remain packaged library assets; the current faction loadout does not yet expose those as selectable profiles.
