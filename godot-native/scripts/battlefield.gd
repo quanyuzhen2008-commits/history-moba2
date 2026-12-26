@@ -1023,8 +1023,8 @@ func _refresh_first_person_weapon(profile: String, attachments: Array) -> void:
 func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) -> void:
     if not is_instance_valid(actor):
         return
-    var old_visual := actor.get_node_or_null("WeaponAttachmentVisual")
-    if old_visual:
+    var old_visual := actor.find_child("WeaponAttachmentVisual", true, false)
+    if old_visual != null:
         old_visual.queue_free()
     var visual := Node3D.new()
     visual.name = "WeaponAttachmentVisual"
