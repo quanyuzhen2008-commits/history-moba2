@@ -1234,21 +1234,30 @@ func _setup_soldier_weapon_skeleton(actor: Node3D, weapon_root: Node3D) -> bool:
     weapon_root.position = Vector3(0.02, 0.015, -0.035)
     weapon_root.rotation = Vector3(0.0, PI, 0.0)
     weapon_root.scale = Vector3.ONE
-    # The right palm/fingers are placed from the actual pistol-grip anchor,
-    # so the hand follows the weapon grip rather than floating beside it.
+    # The right palm/fingers are placed from the model-specific grip point.
+    # Imported GLBs carry their own grip and support anchors; procedural fallback
+    # keeps its original authored grip location.
+    var weapon_profile := String(weapon_root.get_meta("weapon_profile", "AK-12"))
+    var imported_model := weapon_root.get_node_or_null("ImportedWeaponModel") as Node3D
     var right_grip_anchor := Node3D.new()
     right_grip_anchor.name = "WeaponRightGripAnchor"
-    right_grip_anchor.position = Vector3(0.0, -0.16, 0.17)
-    weapon_root.add_child(right_grip_anchor)
+    var left_target := Node3D.new()
+    left_target.name = "WeaponLeftGripTarget"
+    if imported_model != null:
+        right_grip_anchor.position = _weapon_grip_anchor_for_profile(weapon_profile)
+        imported_model.add_child(right_grip_anchor)
+        left_target.position = _weapon_support_anchor_for_profile(weapon_profile)
+        imported_model.add_child(left_target)
+    else:
+        right_grip_anchor.position = Vector3(0.0, -0.16, 0.17)
+        weapon_root.add_child(right_grip_anchor)
+        left_target.position = Vector3(0.07, 0.0, -0.76)
+        weapon_root.add_child(left_target)
     var right_hand_detail := right_attachment.get_node_or_null("FingerDetail_Right") as Node3D
     if right_hand_detail != null:
         right_hand_detail.transform = weapon_root.transform * right_grip_anchor.transform
         right_hand_detail.set_meta("aligned_to_weapon_grip", true)
     weapon_root.set_meta("right_hand_aligned_to_grip", right_hand_detail != null)
-    var left_target := Node3D.new()
-    left_target.name = "WeaponLeftGripTarget"
-    weapon_root.add_child(left_target)
-    left_target.position = Vector3(0.07, 0.0, -0.76)
 
     # Godot 4.4.1 does not ship TwoBoneIK3D; SkeletonIK3D is the supported
     # chain solver in this project version and drives the full upper-arm/forearm/hand chain.
