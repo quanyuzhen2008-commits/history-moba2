@@ -245,7 +245,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p godot-native/build
-          zip -qr godot-native/build/ordinary-frontline-project.zip godot-native -x 'godot-native/.godot/*' 'godot-native/build/*'
+          zip -9 -qr godot-native/build/ordinary-frontline-project.zip godot-native -x 'godot-native/.godot/*' 'godot-native/build/*'
           PROJECT_BYTES=$(stat -c%s godot-native/build/ordinary-frontline-project.zip)
           echo "Project ZIP bytes: $PROJECT_BYTES"
           echo "Project ZIP KB: $((PROJECT_BYTES / 1024))"
@@ -263,14 +263,22 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p godot-native/build
-          godot --headless --verbose --path godot-native --export-debug Android build/ordinary-frontline-v0.101.apk 2>&1 | tee /tmp/godot-export.log
+          # Use the same CI-generated key for debug and release signing. Release
+          # export strips development/debug payloads without changing game assets.
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="android"
+          godot --headless --verbose --path godot-native --export-release Android build/ordinary-frontline-v0.101.apk 2>&1 | tee /tmp/godot-export.log
           if grep -E 'Cannot export project|Export:.*(ERROR|Error)|ERROR:.*(Android SDK|JDK|keystore)' /tmp/godot-export.log; then
-            echo 'Android export reported configuration errors.'
+            echo 'Android release export reported configuration errors.'
             exit 1
           fi
           test -s godot-native/build/ordinary-frontline-v0.101.apk
           APK_BYTES=$(stat -c%s godot-native/build/ordinary-frontline-v0.101.apk)
           echo "Native APK bytes: $APK_BYTES"
+          echo "Native APK MiB: $(awk -v n="$APK_BYTES" 'BEGIN {printf "%.2f", n/1048576}')"
+          echo "Largest APK entries (uncompressed bytes):"
+          unzip -l godot-native/build/ordinary-frontline-v0.101.apk | sort -nr | head -n 18
           test "$APK_BYTES" -gt 500000
 
       - name: Upload native APK
