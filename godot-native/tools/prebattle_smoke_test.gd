@@ -96,8 +96,16 @@ func _run_prebattle_test() -> void:
                 quit(1)
                 return
             var tank_collision := actor.get_node_or_null("CollisionShape3D") as CollisionShape3D
-            if tank_collision == null or not (tank_collision.shape as BoxShape3D).size.is_equal_approx(Vector3(4.8, 4.2, 10.2)):
-                push_error("[PREBATTLE-SMOKE] Tank collision bounds are not scaled to 1.5x")
+            var tank_box := tank_collision.shape as BoxShape3D if tank_collision != null else null
+            if tank_box == null:
+                push_error("[PREBATTLE-SMOKE] Tank collision shape is missing or is not a BoxShape3D")
+                quit(1)
+                return
+            print("[PREBATTLE-SMOKE] Tank %s collision size: %s" % [variant, str(tank_box.size)])
+            if not tank_box.size.is_equal_approx(Vector3(4.8, 4.2, 10.2)):
+                push_error("[PREBATTLE-SMOKE] Tank collision bounds expected (4.8, 4.2, 10.2), got %s" % str(tank_box.size))
+                quit(1)
+                return
                 quit(1)
                 return
             checked_tanks[variant] = true
