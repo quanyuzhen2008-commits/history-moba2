@@ -91,13 +91,13 @@ func _run_prebattle_test() -> void:
                 push_error("[PREBATTLE-SMOKE] Battlefield tank is missing its dedicated vehicle variant")
                 quit(1)
                 return
-            if not variant_root.scale.is_equal_approx(Vector3.ONE * 3.0):
-                push_error("[PREBATTLE-SMOKE] Tank variant detail kit is not at 3x scale")
+            if not variant_root.scale.is_equal_approx(Vector3.ONE * 1.5):
+                push_error("[PREBATTLE-SMOKE] Tank variant detail kit is not at 1.5x scale")
                 quit(1)
                 return
             var tank_collision := actor.get_node_or_null("CollisionShape3D") as CollisionShape3D
-            if tank_collision == null or not (tank_collision.shape as BoxShape3D).size.is_equal_approx(Vector3(8.4, 7.5, 18.0)):
-                push_error("[PREBATTLE-SMOKE] Tank collision bounds are not scaled to 3x")
+            if tank_collision == null or not (tank_collision.shape as BoxShape3D).size.is_equal_approx(Vector3(4.8, 4.2, 10.2)):
+                push_error("[PREBATTLE-SMOKE] Tank collision bounds are not scaled to 1.5x")
                 quit(1)
                 return
             checked_tanks[variant] = true
