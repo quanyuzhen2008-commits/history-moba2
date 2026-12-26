@@ -54,7 +54,6 @@ var road_material: StandardMaterial3D
 var building_materials: Array[StandardMaterial3D] = []
 var dirt_albedo_texture: Texture2D
 var dirt_roughness_texture: Texture2D
-var tank_triplanar_shader: Shader
 var ui_label: Label
 var unit_label: Label
 var move_vector := Vector2.ZERO
@@ -305,39 +304,6 @@ void fragment() {
     var rough := _load_visual_texture("res://assets/textures/dirt_rough_4k.jpg")
     dirt_albedo_texture = dirt
     dirt_roughness_texture = rough
-    tank_triplanar_shader = Shader.new()
-    tank_triplanar_shader.code = """
-shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D roughness_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec4 tint : source_color = vec4(0.32, 0.36, 0.25, 1.0);
-uniform float texture_scale = 0.82;
-uniform float roughness_base = 0.72;
-uniform float metallic_base = 0.12;
-varying vec3 world_pos;
-varying vec3 world_nrm;
-void vertex() {
-    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-    world_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-}
-void fragment() {
-    vec3 n = normalize(world_nrm);
-    vec3 weights = pow(abs(n), vec3(4.0));
-    weights /= max(weights.x + weights.y + weights.z, 0.0001);
-    vec3 tex_x = texture(albedo_tex, world_pos.zy * texture_scale).rgb;
-    vec3 tex_y = texture(albedo_tex, world_pos.xz * texture_scale).rgb;
-    vec3 tex_z = texture(albedo_tex, world_pos.xy * texture_scale).rgb;
-    vec3 surface_color = tex_x * weights.x + tex_y * weights.y + tex_z * weights.z;
-    float rough_x = texture(roughness_tex, world_pos.zy * texture_scale).r;
-    float rough_y = texture(roughness_tex, world_pos.xz * texture_scale).r;
-    float rough_z = texture(roughness_tex, world_pos.xy * texture_scale).r;
-    float surface_roughness = rough_x * weights.x + rough_y * weights.y + rough_z * weights.z;
-    ALBEDO = tint.rgb * (0.72 + surface_color * 0.45);
-    ROUGHNESS = clamp(roughness_base * (0.80 + surface_roughness * 0.40), 0.28, 1.0);
-    METALLIC = metallic_base;
-}
-"""
     stone_material = _make_material(Color(0.31, 0.33, 0.31), 0.98)
     road_material = _make_material(Color(0.18, 0.19, 0.18), 0.98)
     var asphalt := _load_visual_texture("res://assets/textures/asphalt_01_diff_4k.jpg")
@@ -1647,242 +1613,18 @@ func _spawn_garage_vehicle_variant(variant: String) -> void:
             record.weapon_damage = 49.0
             record.speed = 12.5
     units[index] = record
-    _decorate_tank_variant(record.actor, variant)
     selected_unit = record.actor
     _refresh_hud()
     _refresh_loadout_status()
 
-func _decorate_tank_variant(actor: Node3D, variant: String) -> void:
-    # Replacing a garage vehicle's variant must not stack duplicate armor kits.
-    for existing_detail in actor.get_children():
-        if String(existing_detail.name).begins_with("VehicleVariant_"):
-            existing_detail.queue_free()
-    var detail_root := Node3D.new()
-    detail_root.name = "VehicleVariant_" + variant
-    actor.add_child(detail_root)
-    # Variant kit follows the same 3x scale as the imported tank hull.
-    detail_root.scale = Vector3.ONE * 1.5
-    var armor_color := Color(0.30, 0.34, 0.27)
-    var accent_color := Color(0.20, 0.23, 0.19)
-    if variant == "M1A1":
-        armor_color = Color(0.38, 0.39, 0.31)
-        accent_color = Color(0.25, 0.26, 0.22)
-    elif variant == "豹2A6":
-        armor_color = Color(0.43, 0.42, 0.33)
-        accent_color = Color(0.29, 0.28, 0.23)
-    var armor := _make_material(armor_color, 0.88)
-    var dark_metal := _make_material(accent_color, 0.72)
-    # Distinct add-on armor packages, turret cheeks, smoke launchers and optics.
-    var turret_width := 2.25 if variant == "M1A1" or variant == "豹2A6" else 1.95
-    var turret_length := 2.75 if variant == "豹2A6" else 2.35
-    _add_box_mesh(detail_root, Vector3(turret_width, 0.58, turret_length), Vector3(0, 2.05, -0.15), armor)
-    _add_box_mesh(detail_root, Vector3(0.32, 0.50, 1.05), Vector3(-turret_width * 0.5 - 0.12, 2.02, 0.05), dark_metal)
-    _add_box_mesh(detail_root, Vector3(0.32, 0.50, 1.05), Vector3(turret_width * 0.5 + 0.12, 2.02, 0.05), dark_metal)
-    var barrel := MeshInstance3D.new()
-    var barrel_mesh := CylinderMesh.new()
-    barrel_mesh.top_radius = 0.095
-    barrel_mesh.bottom_radius = 0.13
-    barrel_mesh.height = 2.6
-    barrel.mesh = barrel_mesh
-    barrel.rotation.x = PI * 0.5
-    barrel.position = Vector3(0, 2.15, -1.95)
-    barrel.material_override = dark_metal
-    detail_root.add_child(barrel)
-    for side in [-1.0, 1.0]:
-        for launcher in range(3):
-            var tube := MeshInstance3D.new()
-            var tube_mesh := CylinderMesh.new()
-            tube_mesh.top_radius = 0.075
-            tube_mesh.bottom_radius = 0.075
-            tube_mesh.height = 0.42
-            tube.mesh = tube_mesh
-            tube.rotation.x = PI * 0.5
-            tube.position = Vector3(side * 1.15, 2.08, 0.62 + float(launcher) * 0.22)
-            tube.material_override = dark_metal
-            detail_root.add_child(tube)
-    if variant == "T-90M" or variant == "T-72B3":
-        for side in [-1.0, 1.0]:
-            for block in range(4):
-                _add_box_mesh(detail_root, Vector3(0.52, 0.42, 0.62), Vector3(side * 1.48, 1.72, -1.25 + float(block) * 0.78), armor)
-    else:
-        _add_box_mesh(detail_root, Vector3(2.35, 0.30, 0.50), Vector3(0, 1.82, 1.58), armor)
-    # Model-specific silhouette cues: turret cheeks, bustle, ERA and sensor housings.
-    if variant == "T-72B3":
-        for side in [-1.0, 1.0]:
-            for block in range(3):
-                var era := _add_box_mesh(detail_root, Vector3(0.46, 0.34, 0.48), Vector3(side * 1.24, 2.36, -0.82 + float(block) * 0.72), armor)
-                era.rotation.z = side * -0.12
-        _add_box_mesh(detail_root, Vector3(0.72, 0.34, 0.72), Vector3(0.0, 2.42, 0.62), dark_metal)
-    elif variant == "T-90M":
-        for side in [-1.0, 1.0]:
-            var cheek := _add_box_mesh(detail_root, Vector3(0.54, 0.48, 1.38), Vector3(side * 1.24, 2.20, -0.35), armor)
-            cheek.rotation.z = side * -0.18
-            _add_box_mesh(detail_root, Vector3(0.12, 0.78, 1.85), Vector3(side * 1.78, 1.88, -0.15), dark_metal)
-        _add_box_mesh(detail_root, Vector3(1.85, 0.36, 0.62), Vector3(0.0, 1.88, 1.72), armor)
-        _add_box_mesh(detail_root, Vector3(0.34, 0.34, 0.42), Vector3(0.72, 2.55, 0.20), dark_metal)
-    elif variant == "M1A1":
-        for side in [-1.0, 1.0]:
-            var cheek := _add_box_mesh(detail_root, Vector3(0.72, 0.62, 1.48), Vector3(side * 1.28, 2.10, -0.42), armor)
-            cheek.rotation.z = side * -0.10
-        _add_box_mesh(detail_root, Vector3(2.10, 0.58, 0.86), Vector3(0.0, 2.02, 1.42), armor)
-        _add_box_mesh(detail_root, Vector3(0.40, 0.42, 0.58), Vector3(-0.86, 2.55, 0.18), dark_metal)
-    elif variant == "豹2A6":
-        for side in [-1.0, 1.0]:
-            var cheek := _add_box_mesh(detail_root, Vector3(0.66, 0.54, 1.56), Vector3(side * 1.30, 2.16, -0.34), armor)
-            cheek.rotation.z = side * -0.14
-        _add_box_mesh(detail_root, Vector3(2.28, 0.48, 0.96), Vector3(0.0, 1.98, 1.48), armor)
-        _add_box_mesh(detail_root, Vector3(0.32, 0.28, 0.50), Vector3(0.78, 2.54, 0.12), dark_metal)
-    # Variant-specific hull kits make each garage choice readable beyond its paint color.
-    if variant == "T-72B3":
-        _add_box_mesh(detail_root, Vector3(2.62, 0.42, 1.10), Vector3(0, 1.22, -2.38), armor)
-        for side in [-1.0, 1.0]:
-            _add_box_mesh(detail_root, Vector3(0.22, 0.54, 3.45), Vector3(side * 1.53, 1.18, -0.12), dark_metal)
-            _add_box_mesh(detail_root, Vector3(0.62, 0.44, 0.52), Vector3(side * 1.62, 1.66, 1.78), armor)
-    elif variant == "T-90M":
-        _add_box_mesh(detail_root, Vector3(2.72, 0.54, 1.16), Vector3(0, 1.30, -2.32), armor)
-        for side in [-1.0, 1.0]:
-            _add_box_mesh(detail_root, Vector3(0.24, 0.62, 3.62), Vector3(side * 1.58, 1.22, -0.08), dark_metal)
-            for slat in range(4):
-                var slat_bar := _add_box_mesh(detail_root, Vector3(0.08, 0.58, 0.08), Vector3(side * 1.82, 1.35, 0.82 + float(slat) * 0.30), armor)
-                slat_bar.rotation.x = -0.18
-    elif variant == "M1A1":
-        _add_box_mesh(detail_root, Vector3(2.82, 0.48, 1.20), Vector3(0, 1.32, -2.25), armor)
-        for side in [-1.0, 1.0]:
-            for skirt_panel in range(4):
-                var skirt := _add_box_mesh(detail_root, Vector3(0.20, 0.68, 0.86), Vector3(side * 1.64, 1.12, -1.30 + float(skirt_panel) * 0.90), armor)
-                skirt.rotation.z = side * -0.035
-            _add_box_mesh(detail_root, Vector3(0.30, 0.52, 0.58), Vector3(side * 1.48, 1.74, 1.88), dark_metal)
-    elif variant == "豹2A6":
-        _add_box_mesh(detail_root, Vector3(2.90, 0.52, 1.26), Vector3(0, 1.34, -2.28), armor)
-        for side in [-1.0, 1.0]:
-            for skirt_panel in range(5):
-                var leopard_skirt := _add_box_mesh(detail_root, Vector3(0.22, 0.72, 0.72), Vector3(side * 1.68, 1.15, -1.52 + float(skirt_panel) * 0.78), armor)
-                leopard_skirt.rotation.z = side * -0.045
-        _add_box_mesh(detail_root, Vector3(2.10, 0.48, 0.84), Vector3(0, 1.70, 2.00), dark_metal)
-    # Common functional-looking fittings: headlights, tow eyes and engine-deck grilles.
-    var lamp_material := _make_material(Color(0.78, 0.69, 0.42), 0.28)
-    for lamp_side in [-1.0, 1.0]:
-        _add_box_mesh(detail_root, Vector3(0.18, 0.16, 0.12), Vector3(lamp_side * 1.08, 1.25, -2.72), lamp_material)
-        _add_box_mesh(detail_root, Vector3(0.20, 0.12, 0.18), Vector3(lamp_side * 1.38, 0.88, 2.78), dark_metal)
-    for grille_index in range(5):
-        _add_box_mesh(detail_root, Vector3(0.09, 0.035, 0.62), Vector3(-0.38 + float(grille_index) * 0.19, 1.54, 2.16), dark_metal)
-    # Shared visible periscope and commander optic blocks.
-    for optic_index in range(3):
-        var optic := _add_box_mesh(detail_root, Vector3(0.22, 0.16, 0.24), Vector3(-0.62 + float(optic_index) * 0.62, 2.42, -0.72), dark_metal)
-        optic.rotation.y = float(optic_index) * 0.12
-    # Additional silhouette and surface detail: track guards, six road wheels,
-    # return rollers, segmented track pads, tow cables, hatch rims and grab rails.
-    var rubber := _make_material(Color(0.055, 0.060, 0.055), 0.96)
-    var wheel_metal := _make_material(Color(0.17, 0.18, 0.16), 0.82)
-    var edge_metal := _make_material(Color(0.34, 0.35, 0.30), 0.72)
-    for side in [-1.0, 1.0]:
-        # Keep the exposed road wheels and track pads; omit the oversized solid
-        # rubber side rail that appeared as a black rectangular cage around the hull.
-        for wheel_index in range(7):
-            var wheel_z := -2.30 + float(wheel_index) * 0.76
-            var wheel := MeshInstance3D.new()
-            var wheel_mesh := CylinderMesh.new()
-            wheel_mesh.top_radius = 0.43 if wheel_index > 0 and wheel_index < 6 else 0.36
-            wheel_mesh.bottom_radius = wheel_mesh.top_radius
-            wheel_mesh.height = 0.20
-            wheel.mesh = wheel_mesh
-            wheel.rotation.z = PI * 0.5
-            wheel.position = Vector3(side * 1.78, 0.58, wheel_z)
-            wheel.material_override = wheel_metal
-            detail_root.add_child(wheel)
-            var hub := MeshInstance3D.new()
-            var hub_mesh := CylinderMesh.new()
-            hub_mesh.top_radius = 0.14
-            hub_mesh.bottom_radius = 0.14
-            hub_mesh.height = 0.22
-            hub.mesh = hub_mesh
-            hub.rotation.z = PI * 0.5
-            hub.position = Vector3(side * 1.80, 0.58, wheel_z)
-            hub.material_override = edge_metal
-            detail_root.add_child(hub)
-        for pad_index in range(22):
-            var pad := _add_box_mesh(detail_root, Vector3(0.07, 0.10, 0.20), Vector3(side * 1.83, 0.20, -2.58 + float(pad_index) * 0.245), wheel_metal)
-            pad.rotation.x = 0.0
-        for grab_index in range(4):
-            var grab := _add_box_mesh(detail_root, Vector3(0.055, 0.06, 0.34), Vector3(side * 1.54, 1.62, -1.32 + float(grab_index) * 0.82), edge_metal)
-            grab.rotation.z = side * 0.12
-    # Raised commander hatch, loader hatch, exhaust covers and tow fittings.
-    for hatch_data in [
-        [Vector3(0.78, 0.12, 0.78), Vector3(-0.62, 2.46, -0.42)],
-        [Vector3(0.66, 0.12, 0.66), Vector3(0.66, 2.46, 0.28)]
-    ]:
-        _add_box_mesh(detail_root, hatch_data[0], hatch_data[1], edge_metal)
-    for exhaust_side in [-1.0, 1.0]:
-        _add_box_mesh(detail_root, Vector3(0.42, 0.18, 0.62), Vector3(exhaust_side * 0.92, 1.48, 2.36), rubber)
-        _add_box_mesh(detail_root, Vector3(0.12, 0.12, 0.72), Vector3(exhaust_side * 1.92, 0.82, 2.48), edge_metal)
-
-    # Model-specific sighting and weapon fittings. These are separate meshes so
-    # the Abrams and Leopard silhouettes do not collapse into a recolored generic tank.
-    var glass_lens := _make_material(Color(0.12, 0.28, 0.24), 0.18)
-    var barrel_sleeve := _make_material(Color(0.24, 0.25, 0.22), 0.76)
-    var coax_barrel := MeshInstance3D.new()
-    var coax_mesh := CylinderMesh.new()
-    coax_mesh.top_radius = 0.035
-    coax_mesh.bottom_radius = 0.035
-    coax_mesh.height = 1.28
-    coax_barrel.mesh = coax_mesh
-    coax_barrel.rotation.x = PI * 0.5
-    coax_barrel.position = Vector3(-0.36, 2.12, -1.78)
-    coax_barrel.material_override = dark_metal
-    detail_root.add_child(coax_barrel)
-    if variant == "M1A1":
-        # Abrams: angular bustle, thermal sleeve, commander's cupola and CITV-style optic.
-        _add_box_mesh(detail_root, Vector3(1.72, 0.48, 1.52), Vector3(0.0, 2.12, 1.52), armor)
-        _add_box_mesh(detail_root, Vector3(0.56, 0.18, 0.64), Vector3(-0.62, 2.57, -0.32), dark_metal)
-        _add_box_mesh(detail_root, Vector3(0.34, 0.28, 0.32), Vector3(0.76, 2.66, -0.62), glass_lens)
-        var sleeve := MeshInstance3D.new()
-        var sleeve_mesh := CylinderMesh.new()
-        sleeve_mesh.top_radius = 0.19
-        sleeve_mesh.bottom_radius = 0.19
-        sleeve_mesh.height = 0.78
-        sleeve.mesh = sleeve_mesh
-        sleeve.rotation.x = PI * 0.5
-        sleeve.position = Vector3(0.0, 2.15, -1.20)
-        sleeve.material_override = barrel_sleeve
-        detail_root.add_child(sleeve)
-        for antenna_side in [-1.0, 1.0]:
-            var antenna := _add_box_mesh(detail_root, Vector3(0.025, 1.18, 0.025), Vector3(antenna_side * 0.82, 3.12, 0.62), dark_metal)
-            antenna.rotation.z = antenna_side * -0.035
-    elif variant == "豹2A6":
-        # Leopard 2A6: longer L/55 gun profile, wedge-shaped cheeks and rear bustle.
-        _add_box_mesh(detail_root, Vector3(1.96, 0.42, 1.72), Vector3(0.0, 2.08, 1.62), armor)
-        _add_box_mesh(detail_root, Vector3(0.46, 0.24, 0.46), Vector3(0.88, 2.56, -0.54), glass_lens)
-        _add_box_mesh(detail_root, Vector3(0.48, 0.20, 0.52), Vector3(-0.84, 2.52, -0.42), dark_metal)
-        var muzzle_ring := MeshInstance3D.new()
-        var ring_mesh := CylinderMesh.new()
-        ring_mesh.top_radius = 0.15
-        ring_mesh.bottom_radius = 0.15
-        ring_mesh.height = 0.16
-        muzzle_ring.mesh = ring_mesh
-        muzzle_ring.rotation.x = PI * 0.5
-        muzzle_ring.position = Vector3(0.0, 2.15, -3.22)
-        muzzle_ring.material_override = edge_metal
-        detail_root.add_child(muzzle_ring)
-        for antenna_side in [-1.0, 1.0]:
-            var antenna := _add_box_mesh(detail_root, Vector3(0.025, 1.10, 0.025), Vector3(antenna_side * 0.96, 3.05, 0.58), dark_metal)
-            antenna.rotation.z = antenna_side * -0.03
-    # The imported tank hull remains the primary high-quality shadow caster.
-    # Tiny procedural fittings do not need individual shadow-map draws.
-    for detail_mesh_node in detail_root.find_children("*", "MeshInstance3D", true, false):
-        var detail_mesh := detail_mesh_node as MeshInstance3D
-        if is_instance_valid(detail_mesh):
-            detail_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
 func _aim_vehicle_turret() -> void:
     if not is_instance_valid(mounted_vehicle):
         return
-    var parts := mounted_vehicle.find_children("*", "Node3D", true, false)
-    for part in parts:
-        var lower_name := String(part.name).to_lower()
-        if lower_name.contains("turret") or lower_name.contains("炮塔") or lower_name.contains("tower"):
-            part.rotation.y = wrapf(camera_yaw - mounted_vehicle.rotation.y, -PI, PI)
-            part.rotation.x = camera_pitch
-            return
+    # Imported turret node is cached once during model loading.
+    var turret := mounted_vehicle.get_meta("cached_turret_node", null) as Node3D
+    if is_instance_valid(turret):
+        turret.rotation.y = wrapf(camera_yaw - mounted_vehicle.rotation.y, -PI, PI)
+        turret.rotation.x = camera_pitch
 
 func _toggle_vehicle_crew(button: Button) -> void:
     if is_instance_valid(mounted_vehicle) and is_instance_valid(mounted_soldier):
@@ -3526,44 +3268,6 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     units.append(unit_record)
     if kind == "INFANTRY":
         _refresh_weapon_visual(actor, default_infantry_weapon, [])
-    elif kind == "TANK":
-        _decorate_tank_variant(actor, String(unit_record.vehicle_variant))
-
-func _apply_tank_triplanar_materials(model: Node3D) -> void:
-    if tank_triplanar_shader == null or dirt_albedo_texture == null or dirt_roughness_texture == null:
-        push_error("[MODEL-TEXTURE] Tank PBR textures or triplanar shader are unavailable.")
-        return
-    var mesh_nodes := model.find_children("*", "MeshInstance3D", true, false)
-    var overridden_surfaces := 0
-    for mesh_node in mesh_nodes:
-        var mesh_instance := mesh_node as MeshInstance3D
-        if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
-            continue
-        for surface_index in range(mesh_instance.mesh.get_surface_count()):
-            var original := mesh_instance.mesh.surface_get_material(surface_index)
-            var tint := Color(0.32, 0.36, 0.25, 1.0)
-            var roughness_base := 0.72
-            var metallic_base := 0.12
-            if original is StandardMaterial3D:
-                var source_material := original as StandardMaterial3D
-                tint = source_material.albedo_color
-                roughness_base = source_material.roughness
-                metallic_base = source_material.metallic
-            var textured_material := ShaderMaterial.new()
-            textured_material.shader = tank_triplanar_shader
-            textured_material.set_shader_parameter("albedo_tex", dirt_albedo_texture)
-            textured_material.set_shader_parameter("roughness_tex", dirt_roughness_texture)
-            textured_material.set_shader_parameter("tint", tint)
-            textured_material.set_shader_parameter("roughness_base", roughness_base)
-            textured_material.set_shader_parameter("metallic_base", metallic_base)
-            textured_material.set_shader_parameter("texture_scale", 0.82)
-            mesh_instance.set_surface_override_material(surface_index, textured_material)
-            overridden_surfaces += 1
-    if overridden_surfaces == 0:
-        push_error("[MODEL-TEXTURE] Tank model contains no mesh surfaces to texture.")
-    else:
-        print("[MODEL-TEXTURE] Applied 4K triplanar PBR to tank surfaces: ", overridden_surfaces)
-
 
 func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3D:
     var packed := load("res://assets/models/" + file_name) as PackedScene
@@ -3572,7 +3276,12 @@ func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3
     var model := packed.instantiate() as Node3D
     parent.add_child(model)
     if kind == "TANK":
-        _apply_tank_triplanar_materials(model)
+        # Keep all authored tank meshes and cache turret lookup for runtime.
+        for part in model.find_children("*", "Node3D", true, false):
+            var lower_name := String(part.name).to_lower()
+            if lower_name.contains("turret") or lower_name.contains("炮塔") or lower_name.contains("tower"):
+                parent.set_meta("cached_turret_node", part)
+                break
     # Tank visual bounds are tripled relative to the old 3.2 x 2.8 x 6.8 prototype.
     # Tank dimensions use a moderate 1.5x visual enlargement over the former prototype.
     var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(4.8, 4.2, 10.2) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
