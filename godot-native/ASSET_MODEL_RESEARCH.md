@@ -45,3 +45,24 @@ This file distinguishes models now included in the Android build pipeline from r
 4. Preserve the requested moderate 1.5x visual scale; do not apply the earlier rejected 3x enlargement.
 5. Run Godot headless import/runtime tests and Android export before distributing a new APK.
 6. Do not claim an emailed or public model has been integrated until its binary file is downloaded, validated and present in the build artifact.
+
+
+## Preferred real tank models selected for the next import pass
+
+These are the preferred candidates after comparing model identity, polygon count and stated license. They are selected for compatibility testing, not yet integrated binaries.
+
+### M1A1 Abrams — preferred: Quasar
+- Model: https://sketchfab.com/3d-models/abrams-m1a1-free-1b4a0b196df14e67bce38ed6fef7d944
+- Exact model label: Abrams M1A1 [Free], by Quasar.
+- About 29,000 triangles; CC BY attribution license.
+- Why selected: correct M1A1 identity and moderate triangle count, making it a better mobile candidate than multi-million-polygon PBR scans.
+- Import checks still required: downloadable archive access, texture completeness, hull/turret/gun node pivots, scale and Godot GLB conversion.
+
+### Leopard 2A6 — preferred: buh
+- Model: https://sketchfab.com/3d-models/leopard-2-a6-7cb23d5322df4b409a880de635826067
+- Exact model label: Leopard 2 A6, by buh.
+- About 119,800 triangles; CC BY attribution license.
+- Why selected: correct Leopard 2A6 identity, game-oriented mesh and moderate texture guidance (author recommends 2K maps).
+- Import checks still required: downloadable archive access, texture completeness, separate turret/gun pivots, scale and Godot GLB conversion.
+
+The two candidates above are preferred over the AiZity converted Leopard download for a game build because the Sketchfab source is explicitly CC BY 4.0; AiZity's page also carries editorial/personal-use wording and asks for separate brand permission for commercial games. Do not substitute the AiZity copy into a distributable build without resolving that restriction.
