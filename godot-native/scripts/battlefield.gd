@@ -3241,6 +3241,8 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     health_back_mesh.size = Vector3(1.35 if kind == "INFANTRY" else 2.4, 0.12, 0.08)
     health_back.mesh = health_back_mesh
     health_back.material_override = _make_material(Color(0.12, 0.10, 0.09), 0.9)
+    # Health indicators are tiny UI-like meshes; casting shadows wastes draw work.
+    health_back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     health_bar.add_child(health_back)
     var health_fill := MeshInstance3D.new()
     var health_fill_mesh := BoxMesh.new()
@@ -3248,6 +3250,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     health_fill.mesh = health_fill_mesh
     health_fill.position.z = -0.055
     health_fill.material_override = _make_material(Color(0.22, 0.78, 0.32) if team == TEAM_RU else Color(0.28, 0.62, 0.96), 0.7)
+    health_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     health_bar.add_child(health_fill)
     var max_hp := 100.0 if kind == "INFANTRY" else 520.0 if kind == "TANK" else 360.0 if kind == "IFV" else 300.0
     var speed := 4.8 if kind == "INFANTRY" else 2.0 if kind == "TANK" else 3.1
@@ -3947,6 +3950,7 @@ func _launch_projectile(source: Dictionary, target: CharacterBody3D) -> void:
     sphere.radius = 0.10 if source.kind == "INFANTRY" else 0.25
     sphere.height = sphere.radius * 2.0
     projectile.mesh = sphere
+    projectile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     var ammo_name := String(source.get("ammo", "标准弹"))
     var projectile_color := Color(1.0, 0.62, 0.24)
     if ammo_name == "穿甲弹" or ammo_name == "反装甲火箭":
@@ -4012,6 +4016,7 @@ func _fire_selected() -> void:
             tracer_mesh.radius = 0.12 if String(unit.kind) != "INFANTRY" else 0.035
             tracer_mesh.height = tracer_mesh.radius * 2.0
             tracer.mesh = tracer_mesh
+            tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             tracer.material_override = _make_material(Color(1.0, 0.72, 0.30), 0.28)
             add_child(tracer)
             tracer.global_position = origin
@@ -4047,6 +4052,7 @@ func _spawn_impact_effect(position_value: Vector3, radius: float) -> void:
     sphere.radius = 0.35
     sphere.height = 0.7
     flash.mesh = sphere
+    flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     var material := StandardMaterial3D.new()
     material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     material.albedo_color = Color(1.0, 0.52, 0.18, 0.92)
