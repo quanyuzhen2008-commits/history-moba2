@@ -928,9 +928,11 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
     visual.name = "WeaponAttachmentVisual"
     # A compact procedural rifle sits in the soldier's hands; attachment pieces
     # are separate meshes so the loadout changes are visible in the battlefield.
-    visual.position = Vector3(0.34, 1.12, -0.28)
+    # Center the rifle across the chest so both hands can reach their actual grip points.
+    visual.position = Vector3(0.10, 1.22, -0.28)
     visual.rotation.x = -0.08
     actor.add_child(visual)
+    _build_two_hand_weapon_grip(visual, actor)
     var metal := _make_material(Color(0.075, 0.085, 0.082), 0.66)
     var polymer := _make_material(Color(0.16, 0.17, 0.15), 0.9)
     var rail := _make_material(Color(0.045, 0.05, 0.048), 0.72)
@@ -992,6 +994,59 @@ func _refresh_weapon_visual(actor: Node3D, profile: String, attachments: Array) 
         for side in [-1.0, 1.0]:
             var leg := _add_box_mesh(visual, Vector3(0.035, 0.28, 0.04), Vector3(side * 0.07, -0.14, -0.78), metal)
             leg.rotation.x = -0.24
+
+
+func _add_arm_segment(parent: Node3D, start_point: Vector3, end_point: Vector3, radius: float, material: Material, node_name: String) -> MeshInstance3D:
+    var segment := MeshInstance3D.new()
+    segment.name = node_name
+    var mesh := CapsuleMesh.new()
+    mesh.radius = radius
+    mesh.height = maxf(start_point.distance_to(end_point), radius * 2.0)
+    segment.mesh = mesh
+    segment.position = (start_point + end_point) * 0.5
+    segment.quaternion = Quaternion(Vector3.UP, (end_point - start_point).normalized())
+    segment.material_override = material
+    segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    parent.add_child(segment)
+    return segment
+
+
+func _build_two_hand_weapon_grip(weapon_root: Node3D, actor: Node3D) -> void:
+    # Procedural sleeves/gloves are attached to the same rifle anchor. This gives
+    # every AI soldier a visible two-handed hold even when source GLBs lack hand IK.
+    var sleeve := _make_material(Color(0.20, 0.23, 0.18), 0.96)
+    var glove := _make_material(Color(0.075, 0.082, 0.073), 0.92)
+    var cuff := _make_material(Color(0.13, 0.15, 0.12), 0.9)
+    var left_shoulder := Vector3(-0.22, 1.43, 0.10) - weapon_root.position
+    var right_shoulder := Vector3(0.22, 1.43, 0.10) - weapon_root.position
+    var left_elbow := Vector3(-0.19, 1.25, -0.12) - weapon_root.position
+    var right_elbow := Vector3(0.17, 1.25, 0.20) - weapon_root.position
+    # Left hand supports the forward handguard; right hand wraps the pistol grip.
+    var left_wrist := Vector3(0.07, 1.17, -0.76) - weapon_root.position
+    var right_wrist := Vector3(0.10, 1.15, -0.02) - weapon_root.position
+    _add_arm_segment(weapon_root, left_shoulder, left_elbow, 0.085, sleeve, "LeftUpperSleeve")
+    _add_arm_segment(weapon_root, left_elbow, left_wrist, 0.068, sleeve, "LeftForearm")
+    _add_arm_segment(weapon_root, right_shoulder, right_elbow, 0.085, sleeve, "RightUpperSleeve")
+    _add_arm_segment(weapon_root, right_elbow, right_wrist, 0.068, sleeve, "RightForearm")
+    var left_hand := _add_box_mesh(weapon_root, Vector3(0.13, 0.085, 0.16), left_wrist, glove)
+    left_hand.name = "LeftGlovedHand"
+    left_hand.rotation.x = -0.18
+    var right_hand := _add_box_mesh(weapon_root, Vector3(0.13, 0.09, 0.14), right_wrist, glove)
+    right_hand.name = "RightGlovedHand"
+    right_hand.rotation.x = 0.12
+    for wrist in [left_wrist, right_wrist]:
+        var cuff_mesh := MeshInstance3D.new()
+        var cuff_shape := CylinderMesh.new()
+        cuff_shape.top_radius = 0.073
+        cuff_shape.bottom_radius = 0.073
+        cuff_shape.height = 0.075
+        cuff_mesh.mesh = cuff_shape
+        cuff_mesh.position = wrist
+        cuff_mesh.material_override = cuff
+        weapon_root.add_child(cuff_mesh)
+    weapon_root.set_meta("two_hand_grip", true)
+    weapon_root.set_meta("left_hand_target", left_wrist)
+    weapon_root.set_meta("right_hand_target", right_wrist)
 
 
 func _set_weapon_profile(profile: String) -> void:
