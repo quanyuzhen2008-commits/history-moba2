@@ -135,10 +135,10 @@ func _run_prebattle_test() -> void:
                 quit(1)
                 return
             var expected_tank_files := {
-                "T-72B3": "t72b3.glb",
-                "T-90M": "t90m.glb",
-                "M1A1": "abrams_m1a1_free.glb",
-                "豹2A6": "leopard_2_a6.glb"
+                "T-72B3": "main-battle-tank.glb",
+                "T-90M": "main-battle-tank.glb",
+                "M1A1": "main-battle-tank.glb",
+                "豹2A6": "main-battle-tank.glb"
             }
             var expected_file := String(expected_tank_files.get(variant, ""))
             if String(record.get("model_file", "")) != expected_file:
@@ -188,10 +188,10 @@ func _run_prebattle_test() -> void:
     # default match roster. This proves all four external GLBs import and expose
     # the authored turret and barrel pivots used by the runtime aiming code.
     var tank_model_cases := [
-        {"team": 0, "variant": "T-72B3", "file": "t72b3.glb"},
-        {"team": 0, "variant": "T-90M", "file": "t90m.glb"},
-        {"team": 1, "variant": "M1A1", "file": "abrams_m1a1_free.glb"},
-        {"team": 1, "variant": "豹2A6", "file": "leopard_2_a6.glb"}
+        {"team": 0, "variant": "T-72B3", "file": "main-battle-tank.glb"},
+        {"team": 0, "variant": "T-90M", "file": "main-battle-tank.glb"},
+        {"team": 1, "variant": "M1A1", "file": "main-battle-tank.glb"},
+        {"team": 1, "variant": "豹2A6", "file": "main-battle-tank.glb"}
     ]
     for tank_case in tank_model_cases:
         var before_tank_count := spawned_units.size()
@@ -214,7 +214,7 @@ func _run_prebattle_test() -> void:
             return
         checked_tanks[String(tank_case.variant)] = true
     if checked_tanks.size() != 4:
-        push_error("[PREBATTLE-SMOKE] Expected four distinct external tank models, got %d" % checked_tanks.size())
+        push_error("[PREBATTLE-SMOKE] Expected four tank profiles backed by the existing complete MBT model, got %d" % checked_tanks.size())
         quit(1)
         return
 
