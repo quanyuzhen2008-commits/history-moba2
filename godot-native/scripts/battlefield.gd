@@ -3675,7 +3675,22 @@ func _physics_process(delta: float) -> void:
             else:
                 unit.has_target = false
         if input_direction.length_squared() > 0.0001:
-            input_direction = _apply_unit_avoidance(actor, input_direction, kind)
+            if player_controls_actor:
+                # Keep direct player movement and collision response at full physics rate.
+                input_direction = _apply_unit_avoidance(actor, input_direction, kind)
+            else:
+                # AI separation is cached for 80 ms; steering and movement still run
+                # every physics tick, but neighborhood scans are cut to ~12.5 Hz.
+                var avoidance_timer := float(unit.get("avoidance_timer", 0.0)) - delta
+                if avoidance_timer <= 0.0 or not unit.has("cached_avoidance_direction"):
+                    input_direction = _apply_unit_avoidance(actor, input_direction, kind)
+                    unit.cached_avoidance_direction = input_direction
+                    avoidance_timer = 0.08
+                else:
+                    input_direction = unit.get("cached_avoidance_direction", input_direction)
+                unit.avoidance_timer = avoidance_timer
+        else:
+            unit.avoidance_timer = 0.0
         var moving := input_direction.length_squared() > 0.0001
         if moving:
             if kind == "INFANTRY":
