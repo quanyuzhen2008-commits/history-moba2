@@ -176,6 +176,7 @@ jobs:
           if len(tank_data) < 50000 or tank_data[:4] != b"glTF":
               raise SystemExit(f"Invalid or truncated existing tank GLB: {len(tank_data)} bytes")
           print(f"[TANK-GLB] Existing generic MBT: {len(tank_data)} bytes sha256={hashlib.sha256(tank_data).hexdigest()}")
+          PY
           # Decode those source models to ordinary GLB while retaining mesh names/materials.
           for f in godot-native/assets/models/*.glb; do
             if strings "$f" | grep -Eq 'EXT_meshopt_compression|KHR_mesh_quantization'; then
