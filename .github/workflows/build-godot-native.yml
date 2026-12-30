@@ -195,6 +195,13 @@ jobs:
           test "$(find godot-native/assets/textures -type f -name '*.jpg' | wc -l)" -eq 9
           test "$(du -sb godot-native/assets/textures | cut -f1)" -gt 10000000
 
+      - name: Install virtual OpenGL display for asset validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+
       - name: Import project and validate native scene
         shell: bash
         run: |
@@ -213,15 +220,15 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
           set -o pipefail
-          godot --headless --editor --path godot-native --import --quit 2>&1 | tee /tmp/godot-import.log
-          godot --headless --path godot-native --editor --quit 2>&1 | tee /tmp/godot-validate.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|Unable to open file|No loader found' /tmp/godot-import.log /tmp/godot-validate.log; then
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --rendering-driver opengl3 --editor --path godot-native --import --quit 2>&1 | tee /tmp/godot-import.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --rendering-driver opengl3 --path godot-native --editor --quit 2>&1 | tee /tmp/godot-validate.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:|Failed to load script|Unable to open file|No loader found' /tmp/godot-import.log /tmp/godot-validate.log; then
             echo 'Godot script or external model texture validation failed.'
             exit 1
           fi
           # Run the actual main scene headlessly for several seconds so _ready(),
           # terrain generation, unit spawning, and the first physics frames are exercised.
-          godot --headless --path godot-native --quit-after 300 2>&1 | tee /tmp/godot-runtime.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --rendering-driver opengl3 --path godot-native --quit-after 300 2>&1 | tee /tmp/godot-runtime.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:|Invalid call|Invalid get index' /tmp/godot-runtime.log; then
             echo 'Godot runtime smoke test failed.'
             exit 1
