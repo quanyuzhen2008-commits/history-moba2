@@ -3178,9 +3178,11 @@ func _ensure_vehicle_collision_box(actor: CharacterBody3D, kind: String) -> void
         collision = CollisionShape3D.new()
         collision.name = "VehicleCollisionShape3D"
         actor.add_child(collision)
-    # Dedicated gameplay collider authored independently of the imported GLB.
-    # It encloses the tank hull at the requested 1.5x prototype scale.
-    var tank_box := BoxShape3D.new()
+    # Dedicated gameplay collider is independent of the imported tank visual.
+    # Reuse the shape on respawn/reconfiguration instead of allocating duplicates.
+    var tank_box := collision.shape as BoxShape3D
+    if tank_box == null:
+        tank_box = BoxShape3D.new()
     tank_box.size = Vector3(4.8, 4.2, 10.2)
     collision.shape = tank_box
     collision.position = Vector3(0.0, 2.1, 0.0)
@@ -3220,13 +3222,11 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
         collision.position.y = 0.95
     else:
         var box_shape := BoxShape3D.new()
-        # Tank gameplay envelope is set to the requested 1.5x prototype scale.
-        # Collision, visuals and crew camera must use the same world scale.
-        var vehicle_scale := 1.5 if kind == "TANK" else 1.0
-        # Keep the collider aligned with the 1.5x tank visual envelope.
-        box_shape.size = Vector3(3.2, 2.8, 6.8) * vehicle_scale
+        # The tank collider follows the fixed 4.8 × 4.2 × 10.2 m gameplay envelope.
+        # Other vehicle types keep their own independent smaller collision box.
+        box_shape.size = Vector3(4.8, 4.2, 10.2) if kind == "TANK" else Vector3(3.2, 2.8, 6.8)
         collision.shape = box_shape
-        collision.position.y = 1.4 * vehicle_scale
+        collision.position.y = 2.1 if kind == "TANK" else 1.4
     actor.add_child(collision)
     var model := _load_child_model(actor, model_file, kind)
     # Reassert the independent tank collider after importing the visual model;
@@ -3337,6 +3337,10 @@ func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3
     var model := packed.instantiate() as Node3D
     parent.add_child(model)
     if kind == "TANK":
+        # The gameplay collider is authored separately; imported GLB collision
+        # shapes are disabled so they cannot double up or distort hit detection.
+        for imported_collision in model.find_children("*", "CollisionShape3D", true, false):
+            (imported_collision as CollisionShape3D).set_deferred("disabled", true)
         # Use only authored pivots from the complete external tank model.
         var turret_node: Node3D
         var gun_node: Node3D
