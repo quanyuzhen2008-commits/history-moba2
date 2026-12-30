@@ -780,6 +780,29 @@ func _show_mission_panel() -> void:
         mission_panel.visible = true
 
 
+func _default_tank_variant_for_team(team: int) -> String:
+    var existing_tanks := 0
+    for unit in units:
+        if String(unit.get("kind", "")) == "TANK" and int(unit.get("team", -1)) == team:
+            existing_tanks += 1
+    if team == TEAM_RU:
+        return "T-90M" if existing_tanks % 2 == 0 else "T-72B3"
+    return "M1A1" if existing_tanks % 2 == 0 else "豹2A6"
+
+
+func _tank_model_file_for_variant(variant: String) -> String:
+    match variant:
+        "T-72B3":
+            return "t72b3.glb"
+        "T-90M":
+            return "t90m.glb"
+        "M1A1":
+            return "abrams_m1a1_free.glb"
+        "豹2A6":
+            return "leopard_2_a6.glb"
+    return ""
+
+
 func _deploy_mission_unit(kind: String) -> void:
     if not mission_deployment:
         if ui_label:
@@ -793,8 +816,11 @@ func _deploy_mission_unit(kind: String) -> void:
     if is_instance_valid(selected_unit):
         origin = selected_unit.global_position
     var offset := Vector3(7.0 + float(units.size() % 3) * 2.8, 0.0, 8.0 + float(units.size() % 4) * 2.5)
-    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "armored-carrier-8x8.glb" if kind == "APC" else "tracked-ifv.glb"
+    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "armored-carrier-8x8.glb" if kind == "APC" else "tracked-ifv.glb"
+    var before_count := units.size()
     _spawn_unit(TEAM_RU, kind, origin + offset, model_file)
+    if units.size() == before_count:
+        return
     selected_unit = units[-1].actor
     _refresh_hud()
     if ui_label:
@@ -1578,8 +1604,11 @@ func _spawn_garage_unit(kind: String) -> void:
                 break
     var origin := selected_unit.global_position if is_instance_valid(selected_unit) else Vector3(-12, 0, -12)
     var offset := Vector3(8.0 + float(units.size() % 3) * 3.0, 0, 8.0 + float(units.size() % 4) * 2.0)
-    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "main-battle-tank.glb" if kind == "TANK" else "armored-carrier-8x8.glb" if kind == "APC" else "tracked-ifv.glb"
+    var model_file := "infantry-soldier.glb" if kind == "INFANTRY" else "armored-carrier-8x8.glb" if kind == "APC" else "tracked-ifv.glb"
+    var before_count := units.size()
     _spawn_unit(team, kind, origin + offset, model_file)
+    if units.size() == before_count:
+        return
     selected_unit = units[-1].actor
     _refresh_hud()
     _refresh_loadout_status()
@@ -1594,7 +1623,10 @@ func _spawn_garage_vehicle_variant(variant: String) -> void:
     if not _find_unit_record(selected_unit).is_empty():
         team = int(_find_unit_record(selected_unit).team)
     var origin := selected_unit.global_position if is_instance_valid(selected_unit) else Vector3(-12, 0, -12)
-    _spawn_unit(team, "TANK", origin + Vector3(12.0, 0.0, 9.0), "main-battle-tank.glb")
+    var before_count := units.size()
+    _spawn_unit(team, "TANK", origin + Vector3(12.0, 0.0, 9.0), "", variant)
+    if units.size() == before_count:
+        return
     var index := units.size() - 1
     var record: Dictionary = units[index]
     record.vehicle_variant = variant
@@ -1627,7 +1659,9 @@ func _aim_vehicle_turret() -> void:
     var turret := mounted_vehicle.get_meta("cached_turret_node", null) as Node3D
     if is_instance_valid(turret):
         turret.rotation.y = wrapf(camera_yaw - mounted_vehicle.rotation.y, -PI, PI)
-        turret.rotation.x = camera_pitch
+    var gun := mounted_vehicle.get_meta("cached_gun_node", null) as Node3D
+    if is_instance_valid(gun):
+        gun.rotation.x = clampf(camera_pitch, -0.38, 0.28)
 
 func _toggle_vehicle_crew(button: Button) -> void:
     if is_instance_valid(mounted_vehicle) and is_instance_valid(mounted_soldier):
@@ -3106,8 +3140,12 @@ func _spawn_units() -> void:
             var vehicle_x := side * (28.0 + float(vehicle_row) * 10.0)
             var vehicle_z := base_z + inward * (18.0 + float(vehicle_row) * 9.0)
             var vehicle_kind := "TANK" if vehicle_index % 3 == 0 else "IFV" if vehicle_index % 3 == 1 else "APC"
-            var vehicle_model := "main-battle-tank.glb" if vehicle_kind == "TANK" else "armored-carrier-8x8.glb" if vehicle_kind == "APC" else "tracked-ifv.glb"
-            _spawn_unit(team, vehicle_kind, Vector3(vehicle_x, 0.0, vehicle_z), vehicle_model)
+            if vehicle_kind == "TANK":
+                var tank_variant := _default_tank_variant_for_team(team)
+                _spawn_unit(team, vehicle_kind, Vector3(vehicle_x, 0.0, vehicle_z), _tank_model_file_for_variant(tank_variant), tank_variant)
+            else:
+                var vehicle_model := "armored-carrier-8x8.glb" if vehicle_kind == "APC" else "tracked-ifv.glb"
+                _spawn_unit(team, vehicle_kind, Vector3(vehicle_x, 0.0, vehicle_z), vehicle_model)
 
     var difficulty_index := int(match_config.get("difficulty_index", 0))
     var enemy_damage_multiplier := 1.0 if difficulty_index == 0 else 1.12 if difficulty_index == 1 else 1.25
@@ -3150,7 +3188,18 @@ func _ensure_vehicle_collision_box(actor: CharacterBody3D, kind: String) -> void
     actor.set_meta("has_authored_tank_collision_box", true)
 
 
-func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: String) -> void:
+func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: String, vehicle_variant: String = "") -> void:
+    if kind == "TANK":
+        if vehicle_variant.is_empty():
+            vehicle_variant = _default_tank_variant_for_team(team)
+        model_file = _tank_model_file_for_variant(vehicle_variant)
+        var tank_asset_path := "res://assets/models/" + model_file
+        if model_file.is_empty() or not FileAccess.file_exists(tank_asset_path):
+            var missing_variant := vehicle_variant if not vehicle_variant.is_empty() else "unknown"
+            push_error("[TANK-ASSET] Missing finished external tank model for %s: %s" % [missing_variant, tank_asset_path])
+            if loadout_status:
+                loadout_status.text = "缺少成品坦克模型：" + missing_variant + "，未生成占位坦克"
+            return
     var actor := CharacterBody3D.new()
     actor.name = ("RU_" if team == TEAM_RU else "UA_") + kind + "_" + str(units.size() + 1)
     actor.position = spawn_position
@@ -3184,6 +3233,10 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     # imported GLB hierarchy and naming cannot replace the gameplay hitbox.
     _ensure_vehicle_collision_box(actor, kind)
     if model == null:
+        if kind == "TANK":
+            push_error("[TANK-ASSET] Imported tank model failed to load: " + model_file)
+            actor.queue_free()
+            return
         var fallback := MeshInstance3D.new()
         fallback.mesh = CapsuleMesh.new() if kind == "INFANTRY" else BoxMesh.new()
         fallback.position.y = 1.0
@@ -3214,7 +3267,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
                 animation_player.play(idle_animation)
     var damage_visual := Node3D.new()
     damage_visual.name = "DamageState"
-    damage_visual.position = Vector3(0, 7.2 if kind == "TANK" else 2.4, 0)
+    damage_visual.position = Vector3(0, 3.75 if kind == "TANK" else 2.4, 0)
     damage_visual.visible = false
     actor.add_child(damage_visual)
     var smoke_particles := GPUParticles3D.new()
@@ -3244,7 +3297,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     damage_visual.add_child(fire_light)
     var health_bar := Node3D.new()
     health_bar.name = "HealthBar"
-    health_bar.position = Vector3(0, 2.65 if kind == "INFANTRY" else 9.45 if kind == "TANK" else 3.15, 0)
+    health_bar.position = Vector3(0, 2.65 if kind == "INFANTRY" else 5.0 if kind == "TANK" else 3.15, 0)
     actor.add_child(health_bar)
     var health_back := MeshInstance3D.new()
     var health_back_mesh := BoxMesh.new()
@@ -3269,16 +3322,9 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
     var scan_phase := fposmod(float(units.size()) * ai_scan_interval / 12.0, ai_scan_interval)
     var default_infantry_weapon := "AK-12" if team == TEAM_RU else "M4A1"
-    var unit_record := {"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": default_infantry_weapon if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "ai_scan_timer": scan_phase, "cached_target": null, "model": model, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true}
+    var unit_record := {"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": default_infantry_weapon if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "ai_scan_timer": scan_phase, "cached_target": null, "model": model, "model_file": model_file, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true}
     if kind == "TANK":
-        var variant := "T-90M" if team == TEAM_RU else "M1A1"
-        if team == TEAM_UA:
-            var allied_tank_count := 0
-            for existing_unit in units:
-                if int(existing_unit.team) == TEAM_UA and String(existing_unit.kind) == "TANK":
-                    allied_tank_count += 1
-            variant = "M1A1" if allied_tank_count % 2 == 0 else "豹2A6"
-        unit_record.vehicle_variant = variant
+        unit_record.vehicle_variant = vehicle_variant
     units.append(unit_record)
     unit_index_by_actor_id[actor.get_instance_id()] = units.size() - 1
     if kind == "INFANTRY":
@@ -3291,14 +3337,22 @@ func _load_child_model(parent: Node3D, file_name: String, kind: String) -> Node3
     var model := packed.instantiate() as Node3D
     parent.add_child(model)
     if kind == "TANK":
-        # Keep all authored tank meshes and cache turret lookup for runtime.
+        # Use only authored pivots from the complete external tank model.
+        var turret_node: Node3D
+        var gun_node: Node3D
         for part in model.find_children("*", "Node3D", true, false):
             var lower_name := String(part.name).to_lower()
-            if lower_name.contains("turret") or lower_name.contains("炮塔") or lower_name.contains("tower"):
-                parent.set_meta("cached_turret_node", part)
-                break
-    # Tank visual bounds are tripled relative to the old 3.2 x 2.8 x 6.8 prototype.
-    # Tank dimensions use a moderate 1.5x visual enlargement over the former prototype.
+            if turret_node == null and (lower_name.contains("turret") or lower_name.contains("炮塔") or lower_name.contains("tower")):
+                turret_node = part
+            if gun_node == null and (lower_name.contains("barrel") or lower_name.contains("cannon") or lower_name.contains("gun") or lower_name.contains("炮管")):
+                gun_node = part
+        if turret_node != null:
+            parent.set_meta("cached_turret_node", turret_node)
+        if gun_node != null:
+            parent.set_meta("cached_gun_node", gun_node)
+        parent.set_meta("tank_has_authored_turret_pivot", turret_node != null)
+        parent.set_meta("tank_has_authored_gun_pivot", gun_node != null)
+    # Imported finished models are fitted to the fixed tank gameplay envelope.
     var desired := Vector3(0.9, 1.9, 0.9) if kind == "INFANTRY" else Vector3(4.8, 4.2, 10.2) if kind == "TANK" else Vector3(2.8, 2.7, 6.0)
     var combined := AABB()
     var has_bounds := false
