@@ -3824,6 +3824,7 @@ func _nearby_unit_indices(center: Vector3, radius: float) -> Array[int]:
 func _apply_unit_avoidance(actor: CharacterBody3D, desired_direction: Vector3, kind: String) -> Vector3:
     var separation := Vector3.ZERO
     var minimum_distance := 7.0 if kind != "INFANTRY" else 2.8
+    var minimum_distance_sq := minimum_distance * minimum_distance
     for other_index in _nearby_unit_indices(actor.global_position, minimum_distance):
         if other_index < 0 or other_index >= units.size():
             continue
@@ -3836,11 +3837,12 @@ func _apply_unit_avoidance(actor: CharacterBody3D, desired_direction: Vector3, k
         var offset := actor.global_position - other.global_position
         offset.y = 0.0
         var distance_sq := offset.length_squared()
-        if distance_sq > 0.0001 and distance_sq < minimum_distance * minimum_distance:
-            var distance := sqrt(distance_sq)
-            var strength := (minimum_distance - distance) / minimum_distance
-            separation += offset * (strength / distance)
-    if separation.length() < 0.01:
+        if distance_sq > 0.0001 and distance_sq < minimum_distance_sq:
+            # Direction-weighted inverse-square separation avoids a square-root
+            # for every nearby actor while preserving stronger close-range repulsion.
+            var proximity := 1.0 - distance_sq / minimum_distance_sq
+            separation += offset * (proximity / distance_sq)
+    if separation.length_squared() < 0.0001:
         return desired_direction.normalized()
     return (desired_direction.normalized() + separation.normalized() * 0.85).normalized()
 
@@ -3900,20 +3902,18 @@ func _repair_selected_unit() -> void:
 
 func _find_cover_position(actor: CharacterBody3D, threat: CharacterBody3D) -> Vector3:
     var best_position := Vector3.ZERO
-    var best_distance := 38.0
     var threat_point := threat.global_position + Vector3(0, 1.1, 0)
     var actor_position := actor.global_position
-    var best_distance_sq := best_distance * best_distance
+    var best_distance_sq := 38.0 * 38.0
     for candidate in cover_positions:
         var distance_sq := actor_position.distance_squared_to(candidate)
         if distance_sq < 4.0 or distance_sq >= best_distance_sq:
             continue
-        var distance := sqrt(distance_sq)
         var cover_point := candidate + Vector3(0, 1.1, 0)
         var query := PhysicsRayQueryParameters3D.create(threat_point, cover_point)
         query.collision_mask = 1
         if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-            best_distance = distance
+            best_distance_sq = distance_sq
             best_position = candidate
     return best_position
 
@@ -3970,7 +3970,7 @@ func _cached_target_line_of_sight(actor: CharacterBody3D, target: CharacterBody3
 
 func _find_enemy_target(actor: CharacterBody3D, team: int, max_distance: float, source_kind: String = "") -> CharacterBody3D:
     var best: CharacterBody3D
-    var best_score_sq := pow(max_distance * 1.5, 2.0)
+    var best_score_sq := max_distance * max_distance * 2.25
     var origin := actor.global_position
     var max_distance_sq := max_distance * max_distance
     for unit_index in _nearby_unit_indices(origin, max_distance):
