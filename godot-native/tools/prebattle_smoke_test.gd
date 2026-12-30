@@ -134,12 +134,36 @@ func _run_prebattle_test() -> void:
                 push_error("[PREBATTLE-SMOKE] Battlefield tank has an unknown vehicle profile")
                 quit(1)
                 return
-            # The current imported generic MBT is intentionally not decorated
-            # with procedural per-variant geometry. Verify the external model
-            # is present and renderable, and keep variant identity in gameplay data.
+            var expected_tank_files := {
+                "T-72B3": "t72b3.glb",
+                "T-90M": "t90m.glb",
+                "M1A1": "abrams_m1a1_free.glb",
+                "豹2A6": "leopard_2_a6.glb"
+            }
+            var expected_file := String(expected_tank_files.get(variant, ""))
+            if String(record.get("model_file", "")) != expected_file:
+                push_error("[PREBATTLE-SMOKE] %s is not using its dedicated model file: %s" % [variant, String(record.get("model_file", ""))])
+                quit(1)
+                return
             var tank_model := record.get("model") as Node3D
             if tank_model == null or tank_model.find_children("*", "MeshInstance3D", true, false).is_empty():
                 push_error("[PREBATTLE-SMOKE] Tank is missing its imported external GLB mesh")
+                quit(1)
+                return
+            if tank_model.find_children("*", "MeshInstance3D", true, false).size() < 1:
+                push_error("[PREBATTLE-SMOKE] Tank has no authored renderable external geometry")
+                quit(1)
+                return
+            if not bool(actor.get_meta("tank_has_authored_turret_pivot", false)):
+                push_error("[PREBATTLE-SMOKE] External tank model has no authored turret pivot")
+                quit(1)
+                return
+            if not bool(actor.get_meta("tank_has_authored_gun_pivot", false)):
+                push_error("[PREBATTLE-SMOKE] External tank model has no authored gun/barrel pivot")
+                quit(1)
+                return
+            if tank_model.name.to_lower().contains("fallback") or actor.find_child("TankFallback", true, false) != null:
+                push_error("[PREBATTLE-SMOKE] Procedural tank fallback geometry must not exist")
                 quit(1)
                 return
             var tank_collision := actor.get_node_or_null("VehicleCollisionShape3D") as CollisionShape3D
