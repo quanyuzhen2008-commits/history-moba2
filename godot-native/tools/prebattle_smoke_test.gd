@@ -184,6 +184,40 @@ func _run_prebattle_test() -> void:
                 quit(1)
                 return
             checked_tanks[variant] = true
+    # Exercise every tank variant explicitly, not just the two selected by the
+    # default match roster. This proves all four external GLBs import and expose
+    # the authored turret and barrel pivots used by the runtime aiming code.
+    var tank_model_cases := [
+        {"team": 0, "variant": "T-72B3", "file": "t72b3.glb"},
+        {"team": 0, "variant": "T-90M", "file": "t90m.glb"},
+        {"team": 1, "variant": "M1A1", "file": "abrams_m1a1_free.glb"},
+        {"team": 1, "variant": "豹2A6", "file": "leopard_2_a6.glb"}
+    ]
+    for tank_case in tank_model_cases:
+        var before_tank_count := spawned_units.size()
+        battlefield.call("_spawn_unit", int(tank_case.team), "TANK", Vector3(40.0 + float(before_tank_count), 0.0, 20.0), String(tank_case.file), String(tank_case.variant))
+        spawned_units = battlefield.get("units")
+        if spawned_units.size() != before_tank_count + 1:
+            push_error("[PREBATTLE-SMOKE] Could not spawn external tank model: " + String(tank_case.variant))
+            quit(1)
+            return
+        var tank_record: Dictionary = spawned_units[-1]
+        var tank_actor := tank_record.get("actor") as Node3D
+        var tank_model := tank_record.get("model") as Node3D
+        if String(tank_record.get("model_file", "")) != String(tank_case.file) or tank_model == null or tank_model.find_children("*", "MeshInstance3D", true, false).is_empty():
+            push_error("[PREBATTLE-SMOKE] Tank variant did not load its dedicated GLB: " + String(tank_case.variant))
+            quit(1)
+            return
+        if not bool(tank_actor.get_meta("tank_has_authored_turret_pivot", false)) or not bool(tank_actor.get_meta("tank_has_authored_gun_pivot", false)):
+            push_error("[PREBATTLE-SMOKE] Tank model is missing its authored turret or barrel pivot: " + String(tank_case.variant))
+            quit(1)
+            return
+        checked_tanks[String(tank_case.variant)] = true
+    if checked_tanks.size() != 4:
+        push_error("[PREBATTLE-SMOKE] Expected four distinct external tank models, got %d" % checked_tanks.size())
+        quit(1)
+        return
+
     if checked_grips != 8:
         push_error("[PREBATTLE-SMOKE] Expected two-hand grip visuals on all 8 AI infantry, got %d" % checked_grips)
         quit(1)
