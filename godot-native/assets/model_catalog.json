@@ -3,13 +3,6 @@
   "project_version": "0.101",
   "models": [
     {
-      "file": "main-battle-tank.glb",
-      "label": "Generic modern MBT",
-      "source": "https://tevy.dev/models/main-battle-tank/v1/lod0.glb",
-      "license": "CC0-1.0",
-      "runtime": "active tank visual"
-    },
-    {
       "file": "armored-carrier-8x8.glb",
       "label": "8x8 armored carrier",
       "source": "https://models.vinish.dev/military/apc-8x8.glb",
@@ -85,6 +78,34 @@
       "source": "https://models.vinish.dev/weapons/combat-knife.glb",
       "license": "CC-BY-4.0",
       "runtime": "asset library; not yet bound to active weapon viewmodel"
+    },
+    {
+      "file": "t72b3.glb",
+      "label": "T-72B3",
+      "source": "https://sketchfab.com/3d-models/t-72b3-f1b3dae02bd1442b94df4c389bc45beb",
+      "license": "CC-BY-4.0",
+      "runtime": "dedicated Russian MBT visual; binary pending import"
+    },
+    {
+      "file": "t90m.glb",
+      "label": "T-90M",
+      "source": "https://sketchfab.com/3d-models/t-90m-with-interior-free-f465e873d8d0468abd5d84b1ecc22f19",
+      "license": "CC-BY-4.0",
+      "runtime": "dedicated Russian MBT visual; binary pending import"
+    },
+    {
+      "file": "abrams_m1a1_free.glb",
+      "label": "M1A1 Abrams",
+      "source": "https://sketchfab.com/3d-models/abrams-m1a1-free-1b4a0b196df14e67bce38ed6fef7d944",
+      "license": "CC-BY-4.0",
+      "runtime": "user-supplied emailed GLB; binary pending import"
+    },
+    {
+      "file": "leopard_2_a6.glb",
+      "label": "Leopard 2A6",
+      "source": "https://sketchfab.com/3d-models/leopard-2-a6-7cb23d5322df4b409a880de635826067",
+      "license": "CC-BY-4.0",
+      "runtime": "user-supplied emailed GLB; binary pending import"
     }
   ]
 }
