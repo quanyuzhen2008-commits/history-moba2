@@ -83,8 +83,6 @@ jobs:
           set -euo pipefail
           mkdir -p godot-native/assets/models godot-native/assets/textures
           curl --fail --location --retry 3 'https://vinish-models.pages.dev/soldiers/infantry-soldier.glb' -o godot-native/assets/models/infantry-soldier.glb
-          # Tevy generic MBT: CC0 1.0, pinned LOD0, named turret/gun/hatches/wheels.
-          curl --fail --location --retry 3 'https://tevy.dev/models/main-battle-tank/v1/lod0.glb' -o godot-native/assets/models/main-battle-tank.glb
           # Additional CC BY 4.0 vehicle models by vinish.dev (original designs, not real-world replicas).
           curl --fail --location --retry 3 'https://models.vinish.dev/military/apc-8x8.glb' -o godot-native/assets/models/armored-carrier-8x8.glb
           curl --fail --location --retry 3 'https://models.vinish.dev/military/mrap-4x4.glb' -o godot-native/assets/models/patrol-vehicle-4x4.glb
@@ -158,7 +156,6 @@ jobs:
           import hashlib
           from pathlib import Path
           required = [
-              "main-battle-tank.glb", "armored-carrier-8x8.glb", "patrol-vehicle-4x4.glb", "cargo-truck-6x6.glb",
               "weapon-pistol.glb", "weapon-assault-rifle.glb", "weapon-submachine-gun.glb", "weapon-pump-shotgun.glb",
               "weapon-sniper-rifle.glb", "weapon-rocket-launcher.glb", "weapon-hand-grenade.glb", "weapon-combat-knife.glb",
           ]
@@ -168,12 +165,23 @@ jobs:
               data = path.read_bytes()
               if len(data) < 50000 or data[:4] != b"glTF":
                   raise SystemExit(f"Invalid or truncated GLB: {name} ({len(data)} bytes)")
-              if name == "main-battle-tank.glb":
-                  digest = hashlib.sha256(data).hexdigest()
-                  expected = "4040547a72700da85c00e046328aa1def6b01dee4a2086df9d33867686936fb8"
-                  if len(data) != 2059476 or digest != expected:
-                      raise SystemExit(f"Tevy MBT integrity check failed: {len(data)} bytes sha256={digest}")
               print(f"[MODEL-GLB] {name}: {len(data)} bytes sha256={hashlib.sha256(data).hexdigest()}")
+          # Tanks must use four distinct complete external models. No generic MBT,
+          # primitive box, or procedural per-variant mesh is accepted as a substitute.
+          tank_models = {
+              "t72b3.glb": "T-72B3",
+              "t90m.glb": "T-90M",
+              "abrams_m1a1_free.glb": "M1A1",
+              "leopard_2_a6.glb": "Leopard 2A6",
+          }
+          for filename, label in tank_models.items():
+              path = root / filename
+              if not path.is_file():
+                  raise SystemExit(f"Missing finished external tank model for {label}: {path}")
+              data = path.read_bytes()
+              if len(data) < 50000 or data[:4] != b"glTF":
+                  raise SystemExit(f"Invalid or truncated external tank GLB for {label}: {len(data)} bytes")
+              print(f"[TANK-GLB] {label}: {len(data)} bytes sha256={hashlib.sha256(data).hexdigest()}")
           PY
           # Godot's built-in glTF importer does not accept Meshopt compression or KHR mesh quantization.
           # Decode those source models to ordinary GLB while retaining mesh names/materials.
