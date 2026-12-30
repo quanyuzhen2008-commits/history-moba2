@@ -790,17 +790,10 @@ func _default_tank_variant_for_team(team: int) -> String:
     return "M1A1" if existing_tanks % 2 == 0 else "豹2A6"
 
 
-func _tank_model_file_for_variant(variant: String) -> String:
-    match variant:
-        "T-72B3":
-            return "t72b3.glb"
-        "T-90M":
-            return "t90m.glb"
-        "M1A1":
-            return "abrams_m1a1_free.glb"
-        "豹2A6":
-            return "leopard_2_a6.glb"
-    return ""
+func _tank_model_file_for_variant(_variant: String) -> String:
+    # All current tank profiles use the existing complete generic MBT visual.
+    # Dedicated real-world variants are deferred until their assets are actually integrated.
+    return "main-battle-tank.glb"
 
 
 func _deploy_mission_unit(kind: String) -> void:
