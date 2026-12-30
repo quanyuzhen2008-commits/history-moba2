@@ -3246,6 +3246,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var walk_animation := ""
     var crouch_animation := ""
     var prone_animation := ""
+    var vehicle_move_animation := ""
     if model:
         var animation_nodes := model.find_children("*", "AnimationPlayer", true, false)
         if not animation_nodes.is_empty():
@@ -3260,6 +3261,8 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
                     crouch_animation = animation_name
                 if prone_animation.is_empty() and lower_name.contains("prone"):
                     prone_animation = animation_name
+                if kind == "TANK" and vehicle_move_animation.is_empty() and (lower_name.contains("track") or lower_name.contains("drive") or lower_name.contains("move") or lower_name.contains("rolling")):
+                    vehicle_move_animation = animation_name
             if not idle_animation.is_empty():
                 animation_player.play(idle_animation)
             elif not animation_player.get_animation_list().is_empty():
@@ -3322,7 +3325,7 @@ func _spawn_unit(team: int, kind: String, spawn_position: Vector3, model_file: S
     var magazine_size := 30 if kind == "INFANTRY" or kind == "APC" else 20 if kind == "IFV" else 8
     var scan_phase := fposmod(float(units.size()) * ai_scan_interval / 12.0, ai_scan_interval)
     var default_infantry_weapon := "AK-12" if team == TEAM_RU else "M4A1"
-    var unit_record := {"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": default_infantry_weapon if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "ai_scan_timer": scan_phase, "cached_target": null, "model": model, "model_file": model_file, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true}
+    var unit_record := {"actor": actor, "team": team, "kind": kind, "hp": max_hp, "max_hp": max_hp, "armor": armor, "weapon_damage": base_damage, "weapon_radius": 1.2 if kind == "TANK" else 0.9, "armor_penetration": 28.0 if kind == "TANK" else 18.0 if kind == "IFV" else 12.0, "ammo": "标准弹", "weapon_name": default_infantry_weapon if kind == "INFANTRY" else "车载主炮", "attachments": [], "base_weapon_damage": base_damage, "weapon_range": 90.0, "base_weapon_spread": 0.035, "weapon_spread": 0.035, "base_magazine_size": magazine_size, "base_reload_duration": 2.4, "magazine_size": magazine_size, "ammo_in_mag": magazine_size, "reserve_ammo": magazine_size * 5, "reload_timer": 0.0, "speed": speed, "base_speed": speed, "base_damage": base_damage, "target": Vector3.ZERO, "has_target": false, "cooldown": rng.randf_range(0.1, 1.0), "ai_scan_timer": scan_phase, "cached_target": null, "model": model, "model_file": model_file, "animation_player": animation_player, "idle_animation": idle_animation, "walk_animation": walk_animation, "vehicle_move_animation": vehicle_move_animation, "crouch_animation": crouch_animation, "prone_animation": prone_animation, "animation_state": "idle", "health_fill": health_fill, "health_bar_width": health_back_mesh.size.x, "damage_visual": damage_visual, "smoke_particles": smoke_particles, "fire_light": fire_light, "mounted": false, "alive": true}
     if kind == "TANK":
         unit_record.vehicle_variant = vehicle_variant
     units.append(unit_record)
@@ -3745,6 +3748,8 @@ func _physics_process(delta: float) -> void:
         var animation_player: AnimationPlayer = unit.animation_player
         if animation_player:
             var next_animation := "walk" if moving and not String(unit.walk_animation).is_empty() else "idle"
+            if kind == "TANK" and moving and not String(unit.get("vehicle_move_animation", "")).is_empty():
+                next_animation = "vehicle_move"
             if kind == "INFANTRY" and float(unit.hp) < float(unit.max_hp) * 0.32 and not String(unit.get("prone_animation", "")).is_empty():
                 next_animation = "prone"
             elif kind == "INFANTRY" and actor == selected_unit and player_crouched and not String(unit.get("crouch_animation", "")).is_empty():
@@ -3752,7 +3757,7 @@ func _physics_process(delta: float) -> void:
             elif not moving and kind == "INFANTRY" and squad_stance == 1 and not String(unit.get("crouch_animation", "")).is_empty():
                 next_animation = "crouch"
             if next_animation != String(unit.animation_state):
-                var animation_name := String(unit.walk_animation) if next_animation == "walk" else String(unit.get("crouch_animation", "")) if next_animation == "crouch" else String(unit.get("prone_animation", "")) if next_animation == "prone" else String(unit.idle_animation)
+                var animation_name := String(unit.get("vehicle_move_animation", "")) if next_animation == "vehicle_move" else String(unit.walk_animation) if next_animation == "walk" else String(unit.get("crouch_animation", "")) if next_animation == "crouch" else String(unit.get("prone_animation", "")) if next_animation == "prone" else String(unit.idle_animation)
                 if not animation_name.is_empty():
                     animation_player.play(animation_name, 0.2)
                 unit.animation_state = next_animation
