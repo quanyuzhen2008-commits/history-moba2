@@ -4,14 +4,13 @@ This file distinguishes models now included in the Android build pipeline from r
 
 ## Integrated in the build pipeline
 
-### Dedicated real-world tank models selected for runtime
-The previous generic Tevy MBT is no longer accepted as a tank visual and has been removed from the tank build pipeline. Each tank variant now resolves to its own external GLB:
-- T-72B3 → `t72b3.glb`, MartusMartus7878, CC BY 4.0: https://sketchfab.com/3d-models/t-72b3-f1b3dae02bd1442b94df4c389bc45beb
-- T-90M → `t90m.glb`, Quasar, CC BY 4.0: https://sketchfab.com/3d-models/t-90m-with-interior-free-f465e873d8d0468abd5d84b1ecc22f19
-- M1A1 → `abrams_m1a1_free.glb`, Quasar, CC BY 4.0: https://sketchfab.com/3d-models/abrams-m1a1-free-1b4a0b196df14e67bce38ed6fef7d944
-- Leopard 2A6 → `leopard_2_a6.glb`, buh, CC BY 4.0: https://sketchfab.com/3d-models/leopard-2-a6-7cb23d5322df4b409a880de635826067
-
-The M1A1 and Leopard GLBs were previously received as Gmail attachments, but the current file connector cannot expose their binary bytes for repository import. The two Russian tank model binaries also still need to be supplied/downloaded. The build now hard-fails if any of the four GLBs is missing; it will not fall back to the generic tank or a procedural primitive.
+### Active tank visual — existing model restored
+- Generic modern MBT by tevy.dev — pinned GLB LOD0, 2,059,476 bytes, 63,420 triangles, CC0 1.0.
+- Direct source: https://tevy.dev/models/main-battle-tank/v1/lod0.glb
+- Source dimensions: 3.784 × 4.449 × 9.680 m; +Y up, +Z forward.
+- Authored independent components include turret, gun, weapon station, hatches, road wheels, sprockets and idlers.
+- This is the existing model already used by the earlier game build. It is restored as the single active tank visual for all current tank profiles.
+- The independent gameplay collision box and vehicle control code remain attached to the tank actor.
 
 ### Additional vehicle library
 - Vinish.dev 8x8 armoured carrier, 4x4 patrol vehicle and 6x6 cargo truck.
@@ -23,7 +22,7 @@ The M1A1 and Leopard GLBs were previously received as Gmail attachments, but the
 - Vinish.dev pistol, assault rifle, submachine gun, pump shotgun, sniper rifle, rocket launcher, hand grenade and combat knife.
 - Generic original designs, not copies of named real firearms.
 - CC BY 4.0; attribution is recorded in assets/ASSET_CREDITS.md.
-- Included in the project asset library and imported by Godot CI. Existing faction weapon profiles and procedural first-person viewmodels remain active until each GLB has passed hand alignment, animation, sight alignment and firing/reload visual tests.
+- Included in the project asset library and imported by Godot CI.
 
 ## Real-world tank candidates still pending
 
